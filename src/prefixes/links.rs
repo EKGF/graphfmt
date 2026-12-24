@@ -49,6 +49,23 @@ impl LinkNamespaces {
         Ok(self.rows.push_with_size(key, value, bytes).await?)
     }
 
+    /// Those of the namespaces that `is_known` accepts.
+    pub(super) async fn known(
+        mut self,
+        is_known: impl Fn(&str) -> bool,
+    ) -> Result<Vec<String>, FormatError> {
+        // bounded: by what is known.
+        let mut known = Vec::new();
+        let mut rows = self.rows.finish().await?;
+        while let Some(namespace) = rows.try_next().await? {
+            if is_known(&namespace) {
+                known.push(namespace);
+            }
+        }
+        rows.close().await?;
+        Ok(known)
+    }
+
     /// Offer each namespace to `resolver`, which has all declarations and
     /// keeps only what is declared.
     pub(super) async fn offer(

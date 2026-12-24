@@ -4,9 +4,13 @@ use {
     super::{fingerprint::statements, random::Random},
     graphfmt::{
         CanonicalFormatter,
+        CanonicalOptions,
         Comments,
+        EditorialNote,
         FormatBudget,
         FormatError,
+        LostComments,
+        PrefixPrecedence,
         ProjectPrefixes,
         Syntax as Language,
         WriterSink,
@@ -54,6 +58,46 @@ impl Canonical {
         self.convert(text, Language::Turtle, Language::Turtle).await
     }
 
+    const fn options(comments: Comments) -> CanonicalOptions {
+        let precedence = PrefixPrecedence::DocumentFirst;
+        CanonicalOptions { comments, precedence }
+    }
+
+    /// Format a document as the command does by default. Returns the comments
+    /// that became notes too.
+    pub async fn with_notes(
+        &self,
+        text: &str,
+        syntax: Language,
+    ) -> (String, Vec<EditorialNote>) {
+        let made = self.convert_with_notes(text, (syntax, syntax)).await;
+        let (output, notes, lost) = made.unwrap();
+        assert_eq!(lost.count(), 0);
+        (output, notes)
+    }
+
+    /// Convert a document as the command does by default.
+    pub async fn convert_with_notes(
+        &self,
+        text: &str,
+        syntaxes: (Language, Language),
+    ) -> Result<(String, Vec<EditorialNote>, LostComments), FormatError> {
+        let project = ProjectPrefixes::default();
+        let text = text.as_bytes();
+        let options = Self::options(Comments::ToNotes);
+        let document = self.0.prepare(text, None, syntaxes, &project, options);
+        let mut document = Box::pin(document).await?;
+        let lost = document.lost_comments();
+        let mut taken = document.take_notes();
+        let mut notes = Vec::new();
+        while let Some(note) = taken.next().await? {
+            notes.push(note);
+        }
+        let mut sink = WriterSink(Vec::new());
+        document.write(&mut sink).await?;
+        Ok((String::from_utf8(sink.0).unwrap(), notes, lost))
+    }
+
     pub async fn convert(
         &self,
         text: &str,
@@ -62,9 +106,9 @@ impl Canonical {
     ) -> Result<String, FormatError> {
         let project = ProjectPrefixes::default();
         let text = text.as_bytes();
-        let document =
-            self.0
-                .prepare(text, None, (from, to), &project, Comments::Keep);
+        let options = Self::options(Comments::Keep);
+        let syntaxes = (from, to);
+        let document = self.0.prepare(text, None, syntaxes, &project, options);
         let mut sink = WriterSink(Vec::new());
         Box::pin(document).await?.write(&mut sink).await?;
         Ok(String::from_utf8(sink.0).unwrap())
@@ -126,6 +170,19 @@ impl Graph {
     pub fn iter(&self) -> impl Iterator<Item = &Triple> { self.0.iter() }
 
     pub fn len(&self) -> usize { self.0.len() }
+
+    /// These statements, and the `notes` that comments became.
+    pub async fn with_notes(self, notes: &[EditorialNote]) -> Self {
+        let mut lines = String::new();
+        for note in notes {
+            let text = note.text().replace('\\', "\\\\");
+            let text = text.replace('"', "\\\"").replace('\n', "\\n");
+            let (subject, property) = (note.subject(), EditorialNote::PROPERTY);
+            writeln!(lines, "<{subject}> <{property}> \"{text}\" .").unwrap();
+        }
+        let notes = Self::read(&lines).await;
+        Self::new(self.0.into_iter().chain(notes.0))
+    }
 
     /// The statements one by one, without any prefix.
     pub fn lines(&self) -> Vec<String> { self.0.iter().map(line).collect() }

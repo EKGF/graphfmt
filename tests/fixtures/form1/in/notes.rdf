@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- Copyright 2026 The Example Shop. -->
+
+<!-- The rules for our data.
+     Ada wrote them. -->
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl="http://www.w3.org/2002/07/owl#"
+  xmlns:schema="http://schema.org/" xmlns:sh="http://www.w3.org/ns/shacl#">
+
+<owl:Ontology rdf:about="http://example.com/shapes"/>
+
+<!-- Shapes for the orders -->
+
+<!-- Every order needs a customer. -->
+<sh:NodeShape rdf:about="http://example.com/shapes#Order">
+  <!-- We could also check the date. -->
+  <sh:targetClass rdf:resource="http://schema.org/Order"/>
+</sh:NodeShape>
+
+<!-- <sh:NodeShape rdf:about="http://example.com/shapes#Old"/> -->
+<rdf:Description rdf:about="http://example.com/shapes#Person">
+  <!-- This was a class before. -->
+  <rdf:type rdf:resource="http://www.w3.org/ns/shacl#NodeShape"/>
+</rdf:Description>
+</rdf:RDF>

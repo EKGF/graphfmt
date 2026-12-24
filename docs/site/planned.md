@@ -1,8 +1,8 @@
 ---
 title: "Planned features"
-description: "Features planned for graphfmt: shared prefixes, editor support and conversion between formats."
+description: "Features planned for graphfmt: ready-made packages and editor support."
 permalink: /planned/
-nav_order: 11
+nav_order: 13
 grapharch:
   subject: urn:graphfmt:website:page:planned
 ---
@@ -13,9 +13,6 @@ These are plans, not current features. None of them has a date.
 
 - **Ready-made packages.** Install graphfmt with uv, pip, pipx, Homebrew, Cargo or
   npm, without compiling it. See [Install](install.md).
-- **A command for shared prefixes.** Create a `.namespaces` file for a whole
-  repository, and keep it up to date. See [Namespaces](namespaces.md).
 - **Editor support.** Format a file from your editor.
-- **Conversion.** Read one RDF format and write another.
 
 To ask for something else, [open an issue](https://github.com/EKGF/graphfmt/issues).

@@ -2,22 +2,28 @@
 
 use {
     super::{
+        CanonicalOptions,
         Comments,
         PreparedDocument,
         document_comments::DocumentComments,
+        intake::Intake,
+        loose_comments::LooseComments,
         source::Source,
     },
     crate::{
+        EditorialNotes,
         FormatBudget,
         FormatError,
+        NamespacesSurvey,
         ProjectPrefixes,
         Syntax,
-        prefixes::PrefixCollector,
+        notes::NoteTaker,
+        prefixes::{ChosenPrefixes, PrefixCollector},
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
     rdf_turtle_codec::RdfVersion,
     sort_governor::SorterHandle,
-    std::path::PathBuf,
+    std::path::{Path, PathBuf},
     tokio::io::AsyncRead,
 };
 
@@ -60,46 +66,135 @@ impl CanonicalFormatter {
         length: Option<u64>,
         (from, to): (Syntax, Syntax),
         project: &ProjectPrefixes,
-        comments: Comments,
+        CanonicalOptions { precedence, comments }: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
         let mut source =
             Source::new(source, from, length, &self.budget, comments);
-        let mut held =
-            DocumentComments::new(&self.sorter, self.budget.name_bytes(), to);
-        let mut stage = OrderingStage::open(
-            self.sorter.clone(),
-            DocumentOrder::Form1,
-            self.budget.ordering(),
-        )
-        .await?;
-        let limit = self.budget.name_bytes();
-        let mut prefixes =
-            PrefixCollector::open(&self.sorter, limit, to).await?;
+        let intake = self.intake((from, to), comments);
+        let mut intake = Box::pin(intake).await?;
+        let read = Self::read(&mut source, &mut intake);
+        let version = Box::pin(read).await?;
+        let has_ontology = Box::pin(intake.finish_top()).await?;
+        let Intake { held, stage, prefixes, notes, .. } = intake;
+        let (converted, notes) = match notes {
+            Some(notes) => notes.close().await?,
+            None => (0, EditorialNotes::NONE),
+        };
+        let (read, omissions) = source.omissions(comments);
+        let ChosenPrefixes { resolution, renames } = prefixes
+            .resolve(source.prefixes(), project, precedence)
+            .await?;
+        Ok(PreparedDocument {
+            graph: Box::pin(stage.finish()).await?,
+            prefixes: resolution,
+            renames,
+            version,
+            omissions,
+            kept: read - converted - held.carrier.lost().count(),
+            lost: held.carrier.lost(),
+            comments: held,
+            notes,
+            has_ontology,
+            syntax: to,
+            scratch: self.scratch.clone(),
+        })
+    }
+
+    /// Where the parts of a document wait. It is a function of its own, as
+    /// [`Self::read`] is, so that the stack that they need is small.
+    async fn intake(
+        &self,
+        (from, to): (Syntax, Syntax),
+        comments: Comments,
+    ) -> Result<Intake, FormatError> {
+        Ok(Intake {
+            held:     DocumentComments::new(
+                &self.sorter,
+                self.budget.name_bytes(),
+                (from, to),
+            ),
+            top:      LooseComments::new(self.sorter.clone()),
+            stage:    OrderingStage::open(
+                self.sorter.clone(),
+                DocumentOrder::Form1,
+                self.budget.ordering(),
+            )
+            .await?,
+            prefixes: PrefixCollector::open(
+                &self.sorter,
+                self.budget.name_bytes(),
+                to,
+            )
+            .await?,
+            notes:    (comments == Comments::ToNotes)
+                .then(|| NoteTaker::new(self.sorter.clone(), (from, to))),
+        })
+    }
+
+    /// Read the whole document. Returns the version of RDF that it needs.
+    async fn read(
+        source: &mut Source<impl AsyncRead + Unpin + Send>,
+        intake: &mut Intake,
+    ) -> Result<RdfVersion, FormatError> {
         let mut version = RdfVersion::V11;
         while let Some(triple) = source.next().await? {
             if RdfVersion::of_triple(&triple) == RdfVersion::V12 {
                 version = RdfVersion::V12;
             }
-            prefixes.observe(&triple).await?;
-            stage.insert(triple).await?;
+            intake.statement(triple).await?;
             for comment in source.take_comments() {
-                held.add(comment, &mut stage).await?;
+                intake.comment(comment).await?;
             }
         }
         for comment in source.take_comments() {
-            held.add(comment, &mut stage).await?;
+            intake.comment(comment).await?;
         }
-        let (read, omissions) = source.omissions(comments);
-        let prefixes = prefixes.resolve(source.prefixes(), project).await?;
-        Ok(PreparedDocument {
-            graph: Box::pin(stage.finish()).await?,
-            prefixes,
-            version,
-            omissions,
-            comments: held,
-            read,
-            syntax: to,
-            scratch: self.scratch.clone(),
-        })
+        Ok(version)
+    }
+
+    /// A survey that keeps the namespaces of many documents in memory, within
+    /// the budget of one document.
+    #[must_use]
+    pub const fn new_survey(&self) -> NamespacesSurvey {
+        NamespacesSurvey::new(self.budget.name_bytes())
+    }
+
+    /// Read the document called `name` and add the namespaces that it uses to
+    /// `survey`. The files of `project` count for it. A namespace counts as
+    /// used if the document in Turtle would write a name in it.
+    ///
+    /// # Errors
+    ///
+    /// [`FormatError`].
+    pub async fn survey(
+        &self,
+        source: impl AsyncRead + Unpin + Send,
+        length: Option<u64>,
+        syntax: Syntax,
+        name: &Path,
+        project: &ProjectPrefixes,
+        survey: &mut NamespacesSurvey,
+    ) -> Result<(), FormatError> {
+        let mut source = Source::new(
+            source,
+            syntax,
+            length,
+            &self.budget,
+            Comments::Remove,
+        );
+        let limit = self.budget.name_bytes();
+        let mut prefixes =
+            PrefixCollector::open(&self.sorter, limit, Syntax::Turtle).await?;
+        while let Some(triple) = source.next().await? {
+            prefixes.observe(&triple).await?;
+        }
+        let declared = source.prefixes();
+        let is_known = |namespace: &str| {
+            let mut own = declared.iter();
+            own.any(|own| own.namespace().as_str() == namespace) ||
+                project.has(namespace)
+        };
+        let used = prefixes.used(is_known).await?;
+        survey.add(name, used, &declared, project)
     }
 }

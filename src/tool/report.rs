@@ -1,7 +1,15 @@
 //! What the tool prints.
 
 use {
-    crate::{ChangeObserver, LiteralChange, Omissions},
+    crate::{
+        ChangeObserver,
+        EditorialNotes,
+        FormatError,
+        LiteralChange,
+        LostComments,
+        Omissions,
+        PrefixRename,
+    },
     iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
     rdf_structural_model::{Literal, LiteralFacets, Subject},
     std::{fmt::Write as _, io, path::Path},
@@ -47,6 +55,79 @@ impl Console {
             first.line(),
         );
         self.warn(&line).await
+    }
+
+    /// Report the comments that XML cannot have.
+    pub(super) async fn lost(
+        &mut self,
+        name: &Path,
+        lost: LostComments,
+    ) -> io::Result<()> {
+        let Some(first) = lost.first() else {
+            return Ok(());
+        };
+        let (name, line) = (name.display(), first.line());
+        let comments = match lost.count() {
+            1 => "this comment is".to_owned(),
+            count => format!("{count} comments are"),
+        };
+        let line = format!(
+            "{name}:{line}: warning: {comments} left out, because XML allows \
+             no `--` and no control characters in a comment\n"
+        );
+        self.warn(&line).await
+    }
+
+    /// Report the comments that became notes, and how many are `kept`.
+    pub(super) async fn notes(
+        &mut self,
+        name: &Path,
+        mut notes: EditorialNotes,
+        kept: u64,
+    ) -> Result<(), FormatError> {
+        let name = name.display();
+        let mut is_any = false;
+        while let Some(note) = notes.next().await? {
+            is_any = true;
+            let (line, subject) = (note.line(), note.subject());
+            let text = if note.is_new() {
+                format!(
+                    "this comment is now a skos:editorialNote of <{subject}>"
+                )
+            } else {
+                format!(
+                    "this comment is left out, because <{subject}> has the \
+                     same skos:editorialNote"
+                )
+            };
+            self.warn(&format!("{name}:{line}: note: {text}\n"))
+                .await
+                .map_err(FormatError::Write)?;
+        }
+        if is_any && kept > 0 {
+            let stay = if kept == 1 {
+                "comment stays a comment"
+            } else {
+                "comments stay comments"
+            };
+            self.warn(&format!("{name}: note: {kept} {stay}\n"))
+                .await
+                .map_err(FormatError::Write)?;
+        }
+        Ok(())
+    }
+
+    /// Report the prefixes of a document that a `.namespaces` file replaces.
+    pub(super) async fn renames(
+        &mut self,
+        name: &Path,
+        renames: &[PrefixRename],
+    ) -> io::Result<()> {
+        for rename in renames {
+            let line = format!("{}: note: {rename}\n", name.display());
+            self.warn(&line).await?;
+        }
+        Ok(())
     }
 
     /// Report the prefixes that were generated for a document.

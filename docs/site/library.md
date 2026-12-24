@@ -2,7 +2,7 @@
 title: "Use as a library"
 description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
-nav_order: 10
+nav_order: 12
 grapharch:
   subject: urn:graphfmt:website:page:library
 ---
@@ -29,7 +29,10 @@ This program formats the Turtle document on standard input:
 
 ```rust
 use {
-    graphfmt::{CanonicalFormatter, Comments, FormatBudget, ProjectLookup, Syntax, WriterSink},
+    graphfmt::{
+        CanonicalFormatter, CanonicalOptions, Comments, FormatBudget, PrefixPrecedence,
+        ProjectLookup, Syntax, WriterSink,
+    },
     sort_governor::{SorterConfig, SorterHandle, StaticPressure},
     std::sync::Arc,
 };
@@ -52,10 +55,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let source = tokio::io::stdin();
     let syntaxes = (Syntax::Turtle, Syntax::Turtle);
-    let document = formatter
-        .prepare(source, None, syntaxes, &project, Comments::Keep)
+    let options = CanonicalOptions {
+        comments: Comments::ToNotes,
+        precedence: PrefixPrecedence::DocumentFirst,
+    };
+    let mut document = formatter
+        .prepare(source, None, syntaxes, &project, options)
         .await?;
     document.refuse_omissions()?;
+    let mut notes = document.take_notes();
+    while let Some(note) = notes.next().await? {
+        eprintln!("line {} is now a note of <{}>", note.line(), note.subject());
+    }
     let mut output = Vec::new();
     document.write(&mut WriterSink(&mut output)).await?;
     print!("{}", String::from_utf8(output)?);
@@ -64,11 +75,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
-  and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`.
+  and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`. If they differ,
+  `lost_comments` tells which comments XML cannot have.
+- `PrefixPrecedence::ProjectFirst` lets the `.namespaces` files
+  [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
+  has the prefixes that change.
+- `Comments` tells what happens to comments: `ToNotes` [makes notes](comments.md) of remarks,
+  as the command does; `Keep` and `Remove` leave the graph as it is.
 - Before you write anything, the `PreparedDocument` tells you about the prefixes
   (`prefixes`), and about what would be lost (`omissions`): the processing instructions of
-  XML and, with `Comments::Remove`, the comments. Leave `refuse_omissions` out to write the document without them.
+  XML and, with `Comments::Remove`, the comments. Leave
+  `refuse_omissions` out to write the document without them. `take_notes` has the comments
+  that became notes.
 - `ProjectPrefixes::default()` stands for no `.namespaces` file.
+- To create or update a `.namespaces` file, as `graphfmt namespaces` does, give each document
+  to `survey` with one `NamespacesSurvey` (`new_survey` makes it), and ask that for its
+  `plan`.
 - `ProjectPrefixes::excluding` tells whether a file is to be left alone. The formatter
   does not ask this itself, because it does not know the name of the file.
 

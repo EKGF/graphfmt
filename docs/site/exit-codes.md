@@ -2,12 +2,16 @@
 title: "Exit codes"
 description: "The exit codes of graphfmt, what each one means and what to do about it."
 permalink: /exit-codes/
-nav_order: 9
+nav_order: 11
 grapharch:
   subject: urn:graphfmt:website:page:exit-codes
 ---
 
 # Exit codes
+
+```sh
+graphfmt --check shop.ttl || echo "please run graphfmt"
+```
 
 When a command ends, it gives its caller a number: the *exit code*. Scripts and CI
 use it to decide what to do next. 0 means that all is well.
@@ -15,7 +19,7 @@ use it to decide what to do next. 0 means that all is well.
 | Code | Meaning | What you can do |
 | --- | --- | --- |
 | 0 | Every file was formatted, or was formatted already | Nothing |
-| 1 | `--check` found files that would change, or namespaces that are [almost the same](namespaces.md#namespaces-that-are-almost-the-same) | Run the same command without `--check`, and read the warnings |
+| 1 | `--check` found files that would change (a `.namespaces` file too, and also if only a comment would [become a note](comments.md)), or namespaces that are [almost the same](namespaces.md#namespaces-that-are-almost-the-same) | Run the same command without `--check`, and read the warnings |
 | 2 | The command line is not valid | Read the message; `graphfmt --help` lists the options |
 | 3 | A file is not valid. It can be a `.namespaces` file | Go to the line and column in the message |
 | 4 | The graph cannot be written in this layout, or something would be lost | See [comments](canonical-layout.md#comments), [what `--fibo` refuses](fibo-layout.md#what-is-refused) and [Namespaces](namespaces.md) |

@@ -3,7 +3,7 @@
 use {
     super::{ExitCode, column::Place},
     crate::{FormatError, ProjectError},
-    async_fs_io::FsError,
+    async_fs_io::{AsyncFile, FsError},
     std::{io, path::Path},
 };
 
@@ -23,25 +23,48 @@ pub(super) enum Failure {
          --syntax rdf-xml"
     )]
     UnknownSyntax,
+    #[error(
+        "the name of the output does not tell the syntax; pass --to turtle or \
+         --to rdf-xml"
+    )]
+    UnknownOutput,
+    #[error("another program made this file in the meantime")]
+    MadeMeanwhile,
     #[error(transparent)]
     File(#[from] FsError),
     #[error(transparent)]
     Stream(#[from] io::Error),
     #[error("not a regular file")]
     NotAFile,
+    #[error("not a folder")]
+    NotAFolder,
     #[error("changed by another program while it was being formatted")]
     ChangedMeanwhile,
 }
 
 impl Failure {
+    /// A failure to format `source`, with its place.
+    pub(super) async fn locate(
+        error: FormatError,
+        source: &mut AsyncFile,
+    ) -> Result<Self, FsError> {
+        let place = match error.position() {
+            Some(position) => Some(Place::locate(source, position).await?),
+            None => None,
+        };
+        Ok(Self::Format { error, place })
+    }
+
     pub(super) const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Format { error, .. } => error.exit_code(),
             Self::Project(error) => error.exit_code(),
-            Self::UnknownSyntax => ExitCode::Usage,
+            Self::UnknownSyntax | Self::UnknownOutput => ExitCode::Usage,
             Self::File(_) |
             Self::Stream(_) |
             Self::NotAFile |
+            Self::NotAFolder |
+            Self::MadeMeanwhile |
             Self::ChangedMeanwhile => ExitCode::Io,
         }
     }

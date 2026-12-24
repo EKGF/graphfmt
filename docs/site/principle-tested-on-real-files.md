@@ -2,7 +2,7 @@
 title: "Tested on real files"
 description: "What the tests of graphfmt cover: the W3C test files, all of FIBO, and random graphs."
 permalink: /principles/tested-on-real-files/
-nav_order: 15
+nav_order: 17
 grapharch:
   subject: urn:graphfmt:website:page:principle-tested-on-real-files
 ---

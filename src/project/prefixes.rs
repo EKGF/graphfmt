@@ -28,6 +28,13 @@ impl ProjectPrefixes {
         self.files().map(NamespacesFile::table)
     }
 
+    /// Whether one of the files has a prefix for `namespace`.
+    pub(crate) fn has(&self, namespace: &str) -> bool {
+        self.tables()
+            .flat_map(NamespacesTable::bindings)
+            .any(|line| line.namespace().as_str() == namespace)
+    }
+
     /// The file that says that the document at `path`, an absolute path, is
     /// not to be touched or checked.
     #[must_use]

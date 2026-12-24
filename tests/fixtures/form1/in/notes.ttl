@@ -1,0 +1,51 @@
+# baseURI: http://example.com/shop
+
+# Copyright 2026 The Example Shop.
+# Licence: CC0.
+
+# The products and orders of our shop.
+#   Ask Ada before you change a price.
+
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+# This one is for our own terms.
+@prefix shop: <http://example.com/shop#> .
+# We used this one in 2025.
+@prefix old: <http://example.com/old#> .
+@prefix schema: <http://schema.org/> .
+
+<http://example.com/shop#> a owl:Ontology .
+
+##### Orders of 2026 #####
+shop:order-6 a schema:Order .
+
+# Orders that came by telephone
+
+# The first order of the year.
+#
+#   Paid in cash.
+shop:order-7 a schema:Order ;
+  # This is not a real customer.
+  schema:customer shop:ada . # but she did pay
+
+# Ada
+shop:ada schema:name "Ada" .
+# She prefers to be called.
+shop:ada schema:telephone "123" .
+
+# Same words as the note.
+shop:cup skos:editorialNote "Same words as the note." ;
+  schema:name "Cup" .
+
+# shop:bob a schema:Person ;
+#     schema:name "Bob" .
+shop:teapot schema:offers [
+    # This price is too low.
+    schema:price 40 ;
+    schema:priceCurrency "EUR"
+  ] .
+
+# Nobody knows who this is.
+[] schema:name "Somebody" .
+
+# All of this is made up.

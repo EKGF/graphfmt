@@ -71,6 +71,18 @@ impl Suite {
             let source = read(&self.folder.join(name)).await;
             let source = Self::with_base(name, &source, syntax);
             let graph = Graph::read_as(&source, syntax).await;
+            // Only the notes are new, and a second run has none.
+            let (output, notes) = formatter.with_notes(&source, syntax).await;
+            let after = Graph::read_as(&output, syntax).await;
+            let (again, more) = formatter.with_notes(&output, syntax).await;
+            assert_eq!((again, more), (output, vec![]), "{name}");
+            let before = Graph::read_as(&source, syntax).await;
+            let before = before.with_notes(&notes).await;
+            assert_eq!(
+                after.fingerprint(),
+                before.fingerprint(),
+                "{name}"
+            );
             for to in [Syntax::Turtle, Syntax::RdfXml] {
                 let converted = formatter.convert(&source, syntax, to).await;
                 let output = match converted {

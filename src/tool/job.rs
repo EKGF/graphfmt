@@ -1,9 +1,10 @@
 //! [`Job`] — formats one input.
 
 use {
-    super::{column::Place, failure::Failure, report::Console},
+    super::{failure::Failure, report::Console},
     crate::{
         CanonicalFormatter,
+        CanonicalOptions,
         Comments,
         DocumentSink,
         FiboFormatter,
@@ -23,7 +24,11 @@ pub(super) enum Layout {
     /// The layout of FIBO, in RDF/XML.
     Fibo,
     /// Canonical form 1.
-    Canonical { syntax: Syntax, comments: Comments },
+    Canonical {
+        /// Those of the input and of the output.
+        syntaxes: (Syntax, Syntax),
+        options:  CanonicalOptions,
+    },
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -36,8 +41,8 @@ pub(super) enum Findings {
 
 /// The formatters of all layouts.
 pub(super) struct Formatters {
-    fibo:      FiboFormatter,
-    canonical: CanonicalFormatter,
+    fibo:                 FiboFormatter,
+    pub(super) canonical: CanonicalFormatter,
 }
 
 impl Formatters {
@@ -78,12 +83,12 @@ impl Job<'_> {
                 self.fibo(&formatters.fibo, &mut source, console, sink)
                     .await
             },
-            Layout::Canonical { syntax, comments } => {
+            Layout::Canonical { syntaxes, options } => {
                 let formatter = &formatters.canonical;
                 self.canonical(
                     formatter,
-                    syntax,
-                    comments,
+                    syntaxes,
+                    options,
                     &mut source,
                     console,
                     sink,
@@ -91,15 +96,10 @@ impl Job<'_> {
                 .await
             },
         };
-        let error = match result {
-            Ok(findings) => return Ok(findings),
-            Err(error) => error,
-        };
-        let place = match error.position() {
-            Some(position) => Some(Place::locate(&mut source, position).await?),
-            None => None,
-        };
-        Err(Failure::Format { error, place })
+        match result {
+            Ok(findings) => Ok(findings),
+            Err(error) => Err(Failure::locate(error, &mut source).await?),
+        }
     }
 
     async fn fibo(
@@ -124,24 +124,36 @@ impl Job<'_> {
     async fn canonical(
         &self,
         formatter: &CanonicalFormatter,
-        syntax: Syntax,
-        comments: Comments,
+        syntaxes: (Syntax, Syntax),
+        options: CanonicalOptions,
         source: &mut AsyncFile,
         console: &mut Console,
         sink: &mut impl DocumentSink,
     ) -> Result<Findings, FormatError> {
         let length = source.metadata().await?.len();
-        let document = Box::pin(formatter.prepare(
+        let mut document = Box::pin(formatter.prepare(
             source,
             Some(length),
-            (syntax, syntax),
+            syntaxes,
             self.project,
-            comments,
+            options,
         ))
         .await?;
-        if comments == Comments::Keep {
+        if options.comments != Comments::Remove {
             document.refuse_omissions()?;
         }
+        console
+            .lost(self.name, document.lost_comments())
+            .await
+            .map_err(FormatError::Write)?;
+        let kept = document.kept_comments();
+        console
+            .notes(self.name, document.take_notes(), kept)
+            .await?;
+        console
+            .renames(self.name, document.renames())
+            .await
+            .map_err(FormatError::Write)?;
         let is_doubtful = console
             .findings(self.name, document.prefixes())
             .await

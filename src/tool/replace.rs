@@ -12,14 +12,14 @@ use {
     tokio::io::{AsyncReadExt, AsyncSeekExt},
 };
 
-/// Compares the formatted document with the file it came from. From the
-/// first difference on it writes a new file beside the old one, which takes
+/// Compares the formatted document with the file that it is to replace. From
+/// the first difference on it writes a new file beside the old one, which takes
 /// its place only when the document is complete.
 pub(super) struct Replacement {
     target:   PathBuf,
     mode:     Mode,
-    original: AsyncFile,
-    version:  Version,
+    /// The file as it was, if there was one.
+    original: Option<(AsyncFile, Version)>,
     /// How many bytes of the original were the same so far.
     same:     u64,
     state:    State,
@@ -71,8 +71,10 @@ impl Replacement {
         mode: Mode,
     ) -> Result<Self, FsError> {
         Ok(Self {
-            version: Version::of(&target).await?,
-            original: AsyncFile::open(&target).await?,
+            original: Some((
+                AsyncFile::open(&target).await?,
+                Version::of(&target).await?,
+            )),
             target,
             mode,
             same: 0,
@@ -81,13 +83,31 @@ impl Replacement {
         })
     }
 
+    /// The new content of a file that does not exist yet.
+    pub(super) const fn create(target: PathBuf, mode: Mode) -> Self {
+        Self {
+            original: None,
+            target,
+            mode,
+            same: 0,
+            state: State::Same,
+            buffer: Vec::new(),
+        }
+    }
+
     /// The document is complete: replace the file if it differs, provided
     /// that no other program changed it since [`Self::open`].
     pub(super) async fn commit(mut self) -> Result<Outcome, Failure> {
-        if matches!(self.state, State::Same) &&
-            self.original.metadata().await?.len() != self.same
-        {
-            self.diverge().await?;
+        if matches!(self.state, State::Same) {
+            let is_same = match &self.original {
+                Some((original, _)) => {
+                    original.metadata().await?.len() == self.same
+                },
+                None => false,
+            };
+            if !is_same {
+                self.diverge().await?;
+            }
         }
         let State::Different(replacement) =
             std::mem::replace(&mut self.state, State::Same)
@@ -129,10 +149,17 @@ impl Replacement {
         let file = replacement.file_mut()?;
         file.flush().await?;
         file.sync_all().await?;
+        let Some((_, version)) = &self.original else {
+            return if async_fs_io::try_exists(&self.target).await? {
+                Err(Failure::MadeMeanwhile)
+            } else {
+                Ok(())
+            };
+        };
         let permissions =
             async_fs_io::metadata(&self.target).await?.permissions();
         async_fs_io::set_permissions(replacement.path(), permissions).await?;
-        if Version::of(&self.target).await? != self.version {
+        if Version::of(&self.target).await? != *version {
             return Err(Failure::ChangedMeanwhile);
         }
         Ok(())
@@ -140,8 +167,11 @@ impl Replacement {
 
     /// Whether the original goes on with `part`.
     async fn matches(&mut self, part: &[u8]) -> io::Result<bool> {
+        let Some((original, _)) = &mut self.original else {
+            return Ok(false);
+        };
         self.buffer.clear();
-        let mut next = (&mut self.original).take(part.len() as u64);
+        let mut next = original.take(part.len() as u64);
         next.read_to_end(&mut self.buffer).await?;
         Ok(self.buffer == part)
     }
@@ -166,8 +196,11 @@ impl Replacement {
     }
 
     async fn copy_same(&mut self, target: &mut AsyncFile) -> io::Result<()> {
-        AsyncSeekExt::rewind(&mut self.original).await?;
-        let mut same = (&mut self.original).take(self.same);
+        let Some((original, _)) = &mut self.original else {
+            return Ok(());
+        };
+        AsyncSeekExt::rewind(original).await?;
+        let mut same = original.take(self.same);
         tokio::io::copy(&mut same, target).await?;
         Ok(())
     }

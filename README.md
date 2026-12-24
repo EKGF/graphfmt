@@ -14,6 +14,7 @@ RDF/XML in its own canonical form, and RDF/XML also in the layout that FIBO uses
 graphfmt products.ttl ontology.rdf           # rewrite the files in place
 graphfmt --check *.ttl                       # list the files that would change
 graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
+graphfmt shop.rdf --output shop.ttl          # RDF/XML to Turtle, or back
 graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 ```
 
@@ -128,6 +129,16 @@ acme https://data.acme.example/ns/
 !vendor/**
 ```
 
+`graphfmt namespaces` creates or updates that file from the documents in the
+folder: it adds a line for each namespace that no `.namespaces` file has yet,
+and keeps the other lines. Where the documents do not agree on a prefix, it says
+so and adds nothing. `--prune` removes the lines that no document uses, and
+`--check` only tells whether something would change.
+
+The prefix of the document itself wins, because a document can come from
+somebody else. With `--override-prefixes` the nearest `.namespaces` file that has
+the namespace wins, and graphfmt reports each prefix that it replaces.
+
 A file that matches a line with `!` is not touched or checked. The patterns are
 those of `.gitignore`, relative to the folder of the `.namespaces` file.
 
@@ -137,8 +148,16 @@ fails.
 
 ### Comments
 
-Comments are not part of the graph, but graphfmt keeps them, each with what it
-belongs to:
+Comments are not part of the graph, so nobody who uses the graph sees them.
+graphfmt therefore turns a remark directly above a subject with an IRI into a
+`skos:editorialNote` of that subject, and one at the top of the file into a note
+of its only `owl:Ontology`. **This is the only case in which the canonical form
+changes the graph.** Each new note is reported, and `--check` fails if there is
+one to make. Notes are published with your graph: remove internal remarks first,
+or pass `--keep-comments`.
+
+Every other comment stays, with what it belongs to: code, headings, licences,
+labels of one or two words, and all comments on a property, value or prefix.
 
 - A comment on lines of its own belongs to what follows it: a subject, a property,
   a value or a prefix. It moves with that.
@@ -149,6 +168,16 @@ belongs to:
 The text never changes, apart from its indentation. `--remove-comments` leaves
 the comments out. XML processing instructions have no place in the canonical
 form: a file that has them is refused, unless you pass that option.
+
+### Conversion
+
+`graphfmt shop.rdf --output shop.ttl` writes the same graph in the other syntax,
+and leaves the input as it is. The names tell the syntaxes; `--to` does for
+standard output. With `--check`, exit code 1 says that the output is out of date.
+
+Comments go along. XML allows no `--` in a comment, so such a comment is left
+out, with a warning. A property whose IRI cannot be the name of an XML element
+is an error, and nothing is written.
 
 ## The layout of `--fibo`
 
@@ -193,7 +222,7 @@ in the other. The error names the node and the statements.
 | Code | Meaning |
 | --- | --- |
 | 0 | Every file was formatted, or was formatted already |
-| 1 | `--check` found files that would change, or namespaces that are almost equal |
+| 1 | `--check` found files that would change (`.namespaces` too), or namespaces that are almost equal |
 | 2 | The command line is not valid |
 | 3 | A file is not valid; the message has the line and column |
 | 4 | The graph cannot be written in this layout, or something would be lost |

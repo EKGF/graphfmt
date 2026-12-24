@@ -126,10 +126,10 @@ async fn the_command_keeps_or_removes_them() {
     folder.write(".git", "").await;
     for (name, [input, expected]) in [("a.ttl", TURTLE), ("a.rdf", RDF_XML)] {
         folder.write(name, input).await;
-        let kept = folder.run(&[name], "").await;
+        let kept = folder.run(&["--keep-comments", name], "").await;
         assert_eq!((kept.code, kept.errors.as_str()), (0, ""));
         assert_eq!(folder.read(name).await, expected);
-        let check = folder.run(&["--check", name], "").await;
+        let check = folder.run(&["--keep-comments", "--check", name], "").await;
         assert_eq!(check.code, 0);
         let removed = folder.run(&["--remove-comments", name], "").await;
         assert_eq!((removed.code, removed.errors.as_str()), (0, ""));

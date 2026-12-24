@@ -2,8 +2,8 @@
 
 use {
     super::{failure::Failure, job::Layout},
-    crate::{Comments, Syntax},
-    clap::Parser,
+    crate::{CanonicalOptions, Comments, PrefixPrecedence, Syntax},
+    clap::{Args, Parser, Subcommand},
     std::{
         ffi::OsStr,
         path::{Path, PathBuf},
@@ -16,36 +16,103 @@ use {
 /// completely. Without files, or with `-`, the tool reads standard input and
 /// writes to standard output.
 #[derive(Debug, Clone, Parser)]
-#[command(name = "graphfmt", version, max_term_width = 80)]
+#[command(
+    name = "graphfmt",
+    version,
+    max_term_width = 80,
+    args_conflicts_with_subcommands = true,
+    disable_help_subcommand = true
+)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag of its own on the command line"
+)]
 pub struct Arguments {
+    /// What to do instead of formatting
+    #[command(subcommand)]
+    pub command:           Option<Command>,
     /// Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO
     #[arg(long)]
-    pub fibo:            bool,
+    pub fibo:              bool,
     /// The syntax of the input. Without this option, the file name tells:
     /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
-    pub syntax:          Option<Syntax>,
+    pub syntax:            Option<Syntax>,
+    /// Write the result to this file, or with `-` to standard output, and
+    /// leave the input as it is. The extension tells the syntax: use this to
+    /// convert a file
+    #[arg(long, short, value_name = "FILE", conflicts_with = "fibo")]
+    pub output:            Option<PathBuf>,
+    /// The syntax of the output, if its name does not tell
+    #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
+    pub to:                Option<Syntax>,
+    /// Keep every comment as a comment. Without this option a remark above a
+    /// named subject becomes a `skos:editorialNote` of that subject
+    #[arg(long, conflicts_with_all = ["fibo", "remove_comments"])]
+    pub keep_comments:     bool,
     /// Leave out the comments, and also the processing instructions of XML.
-    /// Without this option comments stay with what they belong to, and a file
-    /// with processing instructions is refused
+    /// Without this option a file with processing instructions is refused
     #[arg(long, conflicts_with = "fibo")]
-    pub remove_comments: bool,
+    pub remove_comments:   bool,
+    /// Use the prefixes of the `.namespaces` files also where a file declares
+    /// others. Each change is reported
+    #[arg(long, conflicts_with = "fibo")]
+    pub override_prefixes: bool,
     /// Write nothing; list the files that would change and exit with code 1
     /// if there are any
     #[arg(long)]
-    pub check:           bool,
+    pub check:             bool,
     /// The files to format, or `-` for standard input
     #[arg(value_name = "FILE")]
-    pub files:           Vec<PathBuf>,
+    pub files:             Vec<PathBuf>,
+}
+
+/// What the tool can do beside formatting.
+#[derive(Debug, Clone, Subcommand)]
+pub enum Command {
+    /// Create or update a `.namespaces` file
+    ///
+    /// Reads the `.ttl`, `.rdf` and `.owl` files in a folder and the folders in
+    /// it, and adds a line for each namespace that they use and that no
+    /// `.namespaces` file has yet. All other lines stay as they are. A prefix
+    /// that the files do not agree on is reported and not added.
+    Namespaces(NamespacesArguments),
+}
+
+/// The command line of `graphfmt namespaces`.
+#[derive(Debug, Clone, Args)]
+pub struct NamespacesArguments {
+    /// The folder with the `.namespaces` file
+    #[arg(value_name = "FOLDER", default_value = ".")]
+    pub folder: PathBuf,
+    /// Remove the lines for namespaces that no file uses
+    #[arg(long)]
+    pub prune:  bool,
+    /// Write nothing; exit with code 1 if the `.namespaces` file would change
+    #[arg(long)]
+    pub check:  bool,
 }
 
 /// What the command line asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Input {
+#[derive(Debug, Clone)]
+pub(super) enum Work {
+    /// Update a `.namespaces` file.
+    Namespaces(NamespacesArguments),
     /// Standard input to standard output.
     Standard,
     /// Files, in this order.
     Files(Vec<PathBuf>),
+    /// One input to an output of its own.
+    Convert(Conversion),
+}
+
+/// One input, and where to write the result.
+#[derive(Debug, Clone)]
+pub(super) struct Conversion {
+    /// The input, unless it is standard input.
+    pub(super) input:  Option<PathBuf>,
+    /// The output, unless it is standard output.
+    pub(super) output: Option<PathBuf>,
 }
 
 /// A command line that asks for something the tool does not do.
@@ -55,41 +122,98 @@ pub(super) enum UsageError {
     StandardInputWithoutSyntax,
     #[error("`-` stands for standard input and cannot be used with files")]
     StandardInputWithFiles,
+    #[error("--output is for one input")]
+    OutputForFiles,
+    #[error("--to needs --output for a file; `--output -` is standard output")]
+    SyntaxWithoutOutput,
+    #[error("--check compares with a file; name it with --output")]
+    CheckWithoutFile,
 }
 
 impl Arguments {
-    pub(super) fn input(&self) -> Result<Input, UsageError> {
+    pub(super) fn work(&self) -> Result<Work, UsageError> {
+        if let Some(Command::Namespaces(arguments)) = &self.command {
+            return Ok(Work::Namespaces(arguments.clone()));
+        }
         let is_dash = |file: &PathBuf| file.as_os_str() == OsStr::new("-");
         let standard = || {
             if self.fibo || self.syntax.is_some() {
-                Ok(Input::Standard)
+                Ok(Work::Standard)
             } else {
                 Err(UsageError::StandardInputWithoutSyntax)
             }
         };
+        if self.output.is_some() || self.to.is_some() {
+            return self.conversion(is_dash).map(Work::Convert);
+        }
         match self.files.as_slice() {
             [] => standard(),
             [only] if is_dash(only) => standard(),
             files if files.iter().any(is_dash) => {
                 Err(UsageError::StandardInputWithFiles)
             },
-            files => Ok(Input::Files(files.to_vec())),
+            files => Ok(Work::Files(files.to_vec())),
         }
     }
 
-    /// What to write for the input called `name`.
-    pub(super) fn layout(&self, name: &Path) -> Result<Layout, Failure> {
+    fn conversion(
+        &self,
+        is_dash: impl Fn(&PathBuf) -> bool,
+    ) -> Result<Conversion, UsageError> {
+        let input = match self.files.as_slice() {
+            [] => None,
+            [only] => Some(only.clone()).filter(|file| !is_dash(file)),
+            _ => return Err(UsageError::OutputForFiles),
+        };
+        if input.is_none() && self.syntax.is_none() {
+            return Err(UsageError::StandardInputWithoutSyntax);
+        }
+        if input.is_some() && self.output.is_none() {
+            return Err(UsageError::SyntaxWithoutOutput);
+        }
+        let output = self.output.clone().filter(|file| !is_dash(file));
+        if output.is_none() && self.check {
+            return Err(UsageError::CheckWithoutFile);
+        }
+        Ok(Conversion { input, output })
+    }
+
+    /// What to write for the input called `name`, to the file `output` if it
+    /// has one of its own.
+    pub(super) fn layout(
+        &self,
+        name: &Path,
+        output: Option<&Path>,
+    ) -> Result<Layout, Failure> {
         if self.fibo {
             return Ok(Layout::Fibo);
         }
         let comments = if self.remove_comments {
             Comments::Remove
-        } else {
+        } else if self.keep_comments {
             Comments::Keep
+        } else {
+            Comments::ToNotes
         };
-        match self.syntax.or_else(|| Syntax::of_path(name)) {
-            Some(syntax) => Ok(Layout::Canonical { syntax, comments }),
-            None => Err(Failure::UnknownSyntax),
-        }
+        let options = CanonicalOptions {
+            comments,
+            precedence: if self.override_prefixes {
+                PrefixPrecedence::ProjectFirst
+            } else {
+                PrefixPrecedence::DocumentFirst
+            },
+        };
+        let from = self
+            .syntax
+            .or_else(|| Syntax::of_path(name))
+            .ok_or(Failure::UnknownSyntax)?;
+        let to = match (self.to, output) {
+            (Some(to), _) => to,
+            (None, Some(output)) => {
+                Syntax::of_path(output).ok_or(Failure::UnknownOutput)?
+            },
+            (None, None) => from,
+        };
+        Ok(Layout::Canonical { syntaxes: (from, to), options })
     }
 }
