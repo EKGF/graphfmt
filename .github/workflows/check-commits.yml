@@ -1,6 +1,7 @@
 name: Check commits
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
@@ -11,6 +12,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # The commits themselves, not the merge that GitHub makes of them.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: cocogitto/cocogitto-action@v4
         with:
-          command: check
+          install-only: true
+      - name: Check the new commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: ./.scripts/check-commits.sh "$BASE..HEAD"
