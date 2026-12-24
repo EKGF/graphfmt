@@ -7,6 +7,7 @@ use {
         PreparedDocument,
         document_comments::DocumentComments,
         intake::Intake,
+        loose_comments::LooseComments,
         source::Source,
     },
     crate::{
@@ -73,8 +74,8 @@ impl CanonicalFormatter {
         let mut intake = Box::pin(intake).await?;
         let read = Self::read(&mut source, &mut intake);
         let version = Box::pin(read).await?;
-        let has_ontology = Box::pin(intake.top(&self.sorter)).await?;
-        let Intake { held, stage, prefixes, notes } = intake;
+        let has_ontology = Box::pin(intake.finish_top()).await?;
+        let Intake { held, stage, prefixes, notes, .. } = intake;
         let (converted, notes) = match notes {
             Some(notes) => notes.close().await?,
             None => (0, EditorialNotes::NONE),
@@ -89,8 +90,9 @@ impl CanonicalFormatter {
             renames,
             version,
             omissions,
+            kept: read - converted - held.carrier.lost().count(),
+            lost: held.carrier.lost(),
             comments: held,
-            kept: read - converted,
             notes,
             has_ontology,
             syntax: to,
@@ -109,8 +111,9 @@ impl CanonicalFormatter {
             held:     DocumentComments::new(
                 &self.sorter,
                 self.budget.name_bytes(),
-                to,
+                (from, to),
             ),
+            top:      LooseComments::new(self.sorter.clone()),
             stage:    OrderingStage::open(
                 self.sorter.clone(),
                 DocumentOrder::Form1,

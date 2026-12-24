@@ -14,6 +14,7 @@ RDF/XML in its own canonical form, and RDF/XML also in the layout that FIBO uses
 graphfmt products.ttl ontology.rdf           # rewrite the files in place
 graphfmt --check *.ttl                       # list the files that would change
 graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
+graphfmt shop.rdf --output shop.ttl          # RDF/XML to Turtle, or back
 graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 ```
 
@@ -167,6 +168,16 @@ labels of one or two words, and all comments on a property, value or prefix.
 The text never changes, apart from its indentation. `--remove-comments` leaves
 the comments out. XML processing instructions have no place in the canonical
 form: a file that has them is refused, unless you pass that option.
+
+### Conversion
+
+`graphfmt shop.rdf --output shop.ttl` writes the same graph in the other syntax,
+and leaves the input as it is. The names tell the syntaxes; `--to` does for
+standard output. With `--check`, exit code 1 says that the output is out of date.
+
+Comments go along. XML allows no `--` in a comment, so such a comment is left
+out, with a warning. A property whose IRI cannot be the name of an XML element
+is an error, and nothing is written.
 
 ## The layout of `--fibo`
 

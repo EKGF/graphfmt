@@ -1,7 +1,7 @@
 //! [`DocumentComments`] — the comments that are not on a statement.
 
 use {
-    super::loose_comments::LooseComments,
+    super::{carrier::CommentCarrier, loose_comments::LooseComments},
     crate::{FormatError, Syntax},
     rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
     rdf_turtle_codec::PrefixComments,
@@ -20,8 +20,7 @@ pub(super) struct DocumentComments {
     pub(super) attached: Vec<Comment>,
     prefix_bytes:        usize,
     limit:               usize,
-    /// The syntax of the new document.
-    syntax:              Syntax,
+    pub(super) carrier:  CommentCarrier,
 }
 
 impl DocumentComments {
@@ -30,7 +29,7 @@ impl DocumentComments {
     pub(super) fn new(
         sorter: &SorterHandle,
         limit: usize,
-        syntax: Syntax,
+        syntaxes: (Syntax, Syntax),
     ) -> Self {
         Self {
             start: LooseComments::new(sorter.clone()),
@@ -39,7 +38,7 @@ impl DocumentComments {
             attached: Vec::new(),
             prefix_bytes: 0,
             limit,
-            syntax,
+            carrier: CommentCarrier::new(syntaxes),
         }
     }
 
@@ -52,8 +51,10 @@ impl DocumentComments {
     ) -> Result<(), FormatError> {
         let is_above =
             comments.last().is_some_and(|(_, last)| !last.is_detached());
-        if is_above && self.syntax == Syntax::Turtle {
-            let comments = comments.into_iter().map(|(_, comment)| comment);
+        if is_above && self.carrier.to() == Syntax::Turtle {
+            let comments = comments.into_iter();
+            let comments =
+                comments.filter_map(|(_, it)| self.carrier.carry(it));
             self.attached.extend(comments);
         } else {
             for comment in comments {
@@ -68,17 +69,21 @@ impl DocumentComments {
         (place, comment): (DocumentPlace, Comment),
         stage: &mut OrderingStage,
     ) -> Result<(), FormatError> {
+        let Some(comment) = self.carrier.carry(comment) else {
+            return Ok(());
+        };
         match place {
             DocumentPlace::Graph(place) => {
                 stage.comment(*place, comment).await?;
             },
             DocumentPlace::Start => self.start.add(&comment).await?,
             DocumentPlace::End => self.end.add(&comment).await?,
-            // In RDF/XML a prefix is an attribute, which has no comments.
+            // In RDF/XML a prefix is an attribute, which has no comments. At
+            // the top they would seem to be about the document.
             DocumentPlace::Prefix(_) | DocumentPlace::PrefixLine(_)
-                if self.syntax == Syntax::RdfXml =>
+                if self.carrier.to() == Syntax::RdfXml =>
             {
-                self.start.add(&comment).await?;
+                self.end.add(&comment).await?;
             },
             DocumentPlace::Prefix(namespace) => {
                 self.count_prefix(&namespace, &comment)?;

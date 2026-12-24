@@ -2,7 +2,7 @@
 title: "Nothing is lost"
 description: "graphfmt never drops anything silently. What a layout cannot write is an error, and the file stays as it was."
 permalink: /principles/nothing-is-lost/
-nav_order: 14
+nav_order: 15
 grapharch:
   subject: urn:graphfmt:website:page:principle-nothing-is-lost
 ---

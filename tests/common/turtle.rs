@@ -9,6 +9,7 @@ use {
         EditorialNote,
         FormatBudget,
         FormatError,
+        LostComments,
         PrefixPrecedence,
         ProjectPrefixes,
         Syntax as Language,
@@ -69,23 +70,32 @@ impl Canonical {
         text: &str,
         syntax: Language,
     ) -> (String, Vec<EditorialNote>) {
+        let made = self.convert_with_notes(text, (syntax, syntax)).await;
+        let (output, notes, lost) = made.unwrap();
+        assert_eq!(lost.count(), 0);
+        (output, notes)
+    }
+
+    /// Convert a document as the command does by default.
+    pub async fn convert_with_notes(
+        &self,
+        text: &str,
+        syntaxes: (Language, Language),
+    ) -> Result<(String, Vec<EditorialNote>, LostComments), FormatError> {
         let project = ProjectPrefixes::default();
-        let document = self.0.prepare(
-            text.as_bytes(),
-            None,
-            (syntax, syntax),
-            &project,
-            Self::options(Comments::ToNotes),
-        );
-        let mut document = Box::pin(document).await.unwrap();
+        let text = text.as_bytes();
+        let options = Self::options(Comments::ToNotes);
+        let document = self.0.prepare(text, None, syntaxes, &project, options);
+        let mut document = Box::pin(document).await?;
+        let lost = document.lost_comments();
         let mut taken = document.take_notes();
         let mut notes = Vec::new();
-        while let Some(note) = taken.next().await.unwrap() {
+        while let Some(note) = taken.next().await? {
             notes.push(note);
         }
         let mut sink = WriterSink(Vec::new());
-        document.write(&mut sink).await.unwrap();
-        (String::from_utf8(sink.0).unwrap(), notes)
+        document.write(&mut sink).await?;
+        Ok((String::from_utf8(sink.0).unwrap(), notes, lost))
     }
 
     pub async fn convert(

@@ -28,12 +28,12 @@ site:profile a ga:Profile ;
 site:sections a ga:Navigation ;
     dct:title "Main sections" ;
     ga:navigationRegion "primary" ;
-    ga:navigationEntry site:documentation, site:usage, site:why, site:fibo-layout, site:canonical-layout, site:comments, site:namespaces, site:automation, site:exit-codes, site:library, site:planned, site:contributing, site:one-graph-one-document, site:nothing-is-lost, site:safe-to-run, site:tested-on-real-files .
+    ga:navigationEntry site:documentation, site:usage, site:why, site:fibo-layout, site:canonical-layout, site:comments, site:convert, site:namespaces, site:automation, site:exit-codes, site:library, site:planned, site:contributing, site:one-graph-one-document, site:nothing-is-lost, site:safe-to-run, site:tested-on-real-files .
 
 site:sidebar a ga:Navigation ;
     dct:title "Documentation" ;
     ga:navigationRegion "sidebar" ;
-    ga:navigationEntry site:guide-install, site:guide-usage, site:guide-why, site:guide-fibo-layout, site:guide-canonical-layout, site:guide-comments, site:guide-namespaces, site:guide-automation, site:guide-exit-codes, site:guide-library, site:guide-planned, site:guide-contributing, site:guide-one-graph-one-document, site:guide-nothing-is-lost, site:guide-safe-to-run, site:guide-tested-on-real-files .
+    ga:navigationEntry site:guide-install, site:guide-usage, site:guide-why, site:guide-fibo-layout, site:guide-canonical-layout, site:guide-comments, site:guide-convert, site:guide-namespaces, site:guide-automation, site:guide-exit-codes, site:guide-library, site:guide-planned, site:guide-contributing, site:guide-one-graph-one-document, site:guide-nothing-is-lost, site:guide-safe-to-run, site:guide-tested-on-real-files .
 
 site:documentation a ga:NavigationEntry ;
     dct:title "Documentation" ;
@@ -50,18 +50,20 @@ site:canonical-layout a ga:NavigationEntry ;
     ga:parentEntry site:documentation ; ga:sourcePath "canonical-layout.md" ; ga:order 5 .
 site:comments a ga:NavigationEntry ;
     ga:parentEntry site:documentation ; ga:sourcePath "comments.md" ; ga:order 6 .
+site:convert a ga:NavigationEntry ;
+    ga:parentEntry site:documentation ; ga:sourcePath "convert.md" ; ga:order 7 .
 site:namespaces a ga:NavigationEntry ;
-    ga:parentEntry site:documentation ; ga:sourcePath "namespaces.md" ; ga:order 7 .
+    ga:parentEntry site:documentation ; ga:sourcePath "namespaces.md" ; ga:order 8 .
 site:automation a ga:NavigationEntry ;
-    ga:parentEntry site:documentation ; ga:sourcePath "automation.md" ; ga:order 8 .
+    ga:parentEntry site:documentation ; ga:sourcePath "automation.md" ; ga:order 9 .
 site:exit-codes a ga:NavigationEntry ;
-    ga:parentEntry site:documentation ; ga:sourcePath "exit-codes.md" ; ga:order 9 .
+    ga:parentEntry site:documentation ; ga:sourcePath "exit-codes.md" ; ga:order 10 .
 site:library a ga:NavigationEntry ;
-    ga:parentEntry site:documentation ; ga:sourcePath "library.md" ; ga:order 10 .
+    ga:parentEntry site:documentation ; ga:sourcePath "library.md" ; ga:order 11 .
 site:planned a ga:NavigationEntry ;
-    ga:parentEntry site:documentation ; ga:sourcePath "planned.md" ; ga:order 11 .
+    ga:parentEntry site:documentation ; ga:sourcePath "planned.md" ; ga:order 12 .
 site:contributing a ga:NavigationEntry ;
-    ga:parentEntry site:documentation ; ga:sourcePath "contributing.md" ; ga:order 12 .
+    ga:parentEntry site:documentation ; ga:sourcePath "contributing.md" ; ga:order 13 .
 
 site:guide-install a ga:NavigationEntry ;
     ga:sourcePath "install.md" ; ga:order 1 .
@@ -81,23 +83,26 @@ site:guide-canonical-layout a ga:NavigationEntry ;
 site:guide-comments a ga:NavigationEntry ;
     ga:sourcePath "comments.md" ; ga:order 6 .
 
+site:guide-convert a ga:NavigationEntry ;
+    ga:sourcePath "convert.md" ; ga:order 7 .
+
 site:guide-namespaces a ga:NavigationEntry ;
-    ga:sourcePath "namespaces.md" ; ga:order 7 .
+    ga:sourcePath "namespaces.md" ; ga:order 8 .
 
 site:guide-automation a ga:NavigationEntry ;
-    ga:sourcePath "automation.md" ; ga:order 8 .
+    ga:sourcePath "automation.md" ; ga:order 9 .
 
 site:guide-exit-codes a ga:NavigationEntry ;
-    ga:sourcePath "exit-codes.md" ; ga:order 9 .
+    ga:sourcePath "exit-codes.md" ; ga:order 10 .
 
 site:guide-library a ga:NavigationEntry ;
-    ga:sourcePath "library.md" ; ga:order 10 .
+    ga:sourcePath "library.md" ; ga:order 11 .
 
 site:guide-planned a ga:NavigationEntry ;
-    ga:sourcePath "planned.md" ; ga:order 11 .
+    ga:sourcePath "planned.md" ; ga:order 12 .
 
 site:guide-contributing a ga:NavigationEntry ;
-    ga:sourcePath "contributing.md" ; ga:order 12 .
+    ga:sourcePath "contributing.md" ; ga:order 13 .
 
 site:one-graph-one-document a ga:NavigationEntry ;
     ga:parentEntry site:why ; ga:sourcePath "principle-one-graph-one-document.md" ; ga:order 1 .

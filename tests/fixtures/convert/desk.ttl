@@ -1,0 +1,10 @@
+PREFIX ex: <http://example.com/shop#>
+
+# Desks:
+# - oak
+#   - or beech
+ex:desk a ex:Desk ;
+    ex:size
+        # new
+        "2" ;
+.

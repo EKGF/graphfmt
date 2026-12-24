@@ -2,7 +2,7 @@
 title: "One graph, one document"
 description: "The same statements always give the same file. Why that matters, and what the result depends on."
 permalink: /principles/one-graph-one-document/
-nav_order: 13
+nav_order: 14
 grapharch:
   subject: urn:graphfmt:website:page:principle-one-graph-one-document
 ---

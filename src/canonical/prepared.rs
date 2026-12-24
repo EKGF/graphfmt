@@ -2,6 +2,7 @@
 
 use {
     super::{
+        LostComments,
         body::Body,
         document_comments::DocumentComments,
         loose_comments::LooseComments,
@@ -34,6 +35,7 @@ pub struct PreparedDocument {
     pub(super) comments:     DocumentComments,
     /// How many comments stay.
     pub(super) kept:         u64,
+    pub(super) lost:         LostComments,
     pub(super) notes:        EditorialNotes,
     /// Whether a remark at the top becomes a note about an ontology.
     pub(super) has_ontology: bool,
@@ -60,6 +62,10 @@ impl PreparedDocument {
     pub const fn take_notes(&mut self) -> EditorialNotes {
         std::mem::replace(&mut self.notes, EditorialNotes::NONE)
     }
+
+    /// The comments that the syntax of the new document cannot have.
+    #[must_use]
+    pub const fn lost_comments(&self) -> LostComments { self.lost }
 
     /// How many comments stay comments.
     #[must_use]

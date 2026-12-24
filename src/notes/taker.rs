@@ -21,6 +21,15 @@ pub(crate) enum Taken {
     Note(Box<Triple>),
 }
 
+/// What a comment is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct About {
+    subject: Iri<String>,
+    /// Whether it is on the type, and not above the subject. Such a comment
+    /// is a remark of its own.
+    is_type: bool,
+}
+
 /// Turns the comments above named subjects into notes, and those at the top
 /// of the document into notes about its ontology. It looks at the comments
 /// that stand together, and gives them back in the order of the source.
@@ -29,7 +38,7 @@ pub(crate) struct NoteTaker {
     ledger:     NoteLedger,
     ontologies: Ontologies,
     /// What the comments in `group` are about.
-    subject:    Option<Iri<String>>,
+    subject:    Option<About>,
     group:      Group,
     converted:  u64,
 }
@@ -74,10 +83,6 @@ impl NoteTaker {
         Ok(())
     }
 
-    pub(crate) fn reads_turtle(&self) -> bool {
-        self.syntax.0 == Syntax::Turtle
-    }
-
     /// The only ontology of the document, if it has a name.
     pub(crate) fn ontology(&self) -> Option<&Iri<String>> {
         self.ontologies.only()
@@ -102,17 +107,19 @@ impl NoteTaker {
         comment: Comment,
     ) -> Result<Vec<Taken>, FormatError> {
         let ontology = self.ontology().cloned();
+        let ontology =
+            ontology.map(|subject| About { subject, is_type: false });
         self.take_about(ontology, DocumentPlace::Start, comment)
             .await
     }
 
     async fn take_about(
         &mut self,
-        subject: Option<Iri<String>>,
+        subject: Option<About>,
         place: DocumentPlace,
         comment: Comment,
     ) -> Result<Vec<Taken>, FormatError> {
-        // bounded: two at most.
+        // bounded: three at most.
         let mut taken = Vec::new();
         if self.subject != subject || !self.group.goes_on_with(&comment) {
             taken.extend(self.finish().await?);
@@ -132,40 +139,59 @@ impl NoteTaker {
     /// The named subject below a comment at `place`. In RDF/XML a comment on
     /// the type is written above the element that has the name of the type, so
     /// it counts as one on the subject.
-    fn subject_below(&self, place: &CommentPlace) -> Option<Iri<String>> {
+    fn subject_below(&self, place: &CommentPlace) -> Option<About> {
         let is_type = |property: &Iri<String>| {
             self.syntax.1 == Syntax::RdfXml && property.as_str() == Self::TYPE
         };
-        let is_above = match place {
-            CommentPlace::Subject(_) => true,
+        let is_type = match place {
+            CommentPlace::Subject(_) => false,
             CommentPlace::Property(_, property) |
-            CommentPlace::PropertyLine(_, property) => is_type(property),
-            CommentPlace::Value(triple) | CommentPlace::ValueLine(triple) => {
-                is_type(triple.predicate())
+            CommentPlace::PropertyLine(_, property) => {
+                if !is_type(property) {
+                    return None;
+                }
+                true
             },
-            CommentPlace::End(_) => false,
+            CommentPlace::Value(triple) | CommentPlace::ValueLine(triple) => {
+                // An anonymous class is not the name of an element.
+                let is_name = matches!(triple.object(), Term::Iri(_));
+                if !is_name || !is_type(triple.predicate()) {
+                    return None;
+                }
+                true
+            },
+            CommentPlace::End(_) => return None,
         };
         match place.subject() {
-            Subject::Iri(subject) if is_above => Some(subject.clone()),
+            Subject::Iri(subject) => {
+                Some(About { subject: subject.clone(), is_type })
+            },
             _ => None,
         }
     }
 
     /// Decide about the comments that wait.
-    pub(crate) async fn finish(
-        &mut self,
-    ) -> Result<Option<Taken>, FormatError> {
-        let Some(subject) = self.subject.take() else {
-            return Ok(None);
+    pub(crate) async fn finish(&mut self) -> Result<Vec<Taken>, FormatError> {
+        // bounded: two at most.
+        let mut taken = Vec::new();
+        let Some(About { subject, is_type }) = self.subject.take() else {
+            return Ok(taken);
         };
         let mut group = std::mem::take(&mut self.group);
-        let note = if self.is_about_subject(&group) {
-            group.note().await
-        } else {
-            None
-        };
+        // Dropping lines from a group does not change what it is about.
+        let is_about = is_type || self.is_about_subject(&group);
+        let mut note = if is_about { group.note().await } else { None };
+        if note.is_none() && self.syntax == (Syntax::Turtle, Syntax::RdfXml) {
+            // Some will be left out, and the others can be a remark.
+            let unfit = group.take_unfit();
+            if !unfit.is_empty() {
+                taken.push(Taken::Kept(unfit));
+                note = if is_about { group.note().await } else { None };
+            }
+        }
         let Some((text, first)) = note.zip(group.position()) else {
-            return Ok(Some(Taken::Kept(group.take())));
+            taken.push(Taken::Kept(group.take()));
+            return Ok(taken);
         };
         let place = (first.line().get(), first.byte_offset());
         self.ledger
@@ -176,7 +202,8 @@ impl NoteTaker {
             .expect("this is an IRI");
         let note = Term::Literal(Literal::string(text));
         let note = Triple::new(Subject::Iri(subject), property, note);
-        Ok(Some(Taken::Note(Box::new(note))))
+        taken.push(Taken::Note(Box::new(note)));
+        Ok(taken)
     }
 
     /// Whether comments are about the one subject that follows, and not about
@@ -185,7 +212,8 @@ impl NoteTaker {
         if group.is_at_start() {
             // In Turtle, what stands directly above the first prefix can be
             // about that prefix.
-            self.syntax.0 == Syntax::RdfXml || group.is_detached()
+            self.syntax != (Syntax::Turtle, Syntax::Turtle) ||
+                group.is_detached()
         } else {
             !group.is_detached()
         }

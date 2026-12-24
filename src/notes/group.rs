@@ -2,6 +2,7 @@
 
 use {
     super::CommentKind,
+    crate::canonical::InSyntax,
     rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::DocumentPosition,
 };
@@ -52,6 +53,22 @@ impl Group {
         std::mem::take(&mut self.comments)
     }
 
+    /// Take those that XML cannot have. An empty line below the last one is
+    /// then below the last of the others.
+    pub(super) fn take_unfit(&mut self) -> Vec<(DocumentPlace, Comment)> {
+        let is_detached = self.is_detached();
+        let (fit, unfit) = std::mem::take(&mut self.comments)
+            .into_iter()
+            .partition(|(_, comment)| comment.fits_xml());
+        self.comments = fit;
+        if is_detached && let Some((place, last)) = self.comments.pop() {
+            let (text, position) = (last.text().to_owned(), last.position());
+            self.comments
+                .push((place, Comment::new(text, position, true)));
+        }
+        unfit
+    }
+
     /// Where the first comment starts.
     pub(super) fn position(&self) -> Option<DocumentPosition> {
         self.comments.first().map(|(_, first)| first.position())
@@ -83,33 +100,12 @@ impl Group {
         let is_in_xml = self.texts().any(|it| it.contains('\n'));
         let parts: Vec<String> = if is_in_xml {
             // The first line starts after the mark, and the others below it.
-            self.texts().map(Self::hanging).collect()
+            self.texts().map(Comment::unindented).collect()
         } else {
             let lines = self.texts().map(|it| it.trim_start_matches('#'));
-            vec![Self::aligned(&lines.collect::<Vec<_>>())]
+            vec![Comment::aligned(&lines.collect::<Vec<_>>())]
         };
         parts.join("\n").trim_matches('\n').to_owned()
-    }
-
-    fn hanging(text: &str) -> String {
-        let mut lines = text.lines();
-        let first = lines.next().unwrap_or_default().trim();
-        let rest = Self::aligned(&lines.collect::<Vec<_>>());
-        [first, rest.trim_end()].join("\n").trim().to_owned()
-    }
-
-    fn aligned(lines: &[&str]) -> String {
-        let indent = lines
-            .iter()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| line.len() - line.trim_start_matches([' ', '\t']).len())
-            .min()
-            .unwrap_or(0);
-        let lines = lines.iter().map(|line| {
-            // An empty line can be shorter.
-            line.get(indent..).unwrap_or_default().trim_end()
-        });
-        lines.collect::<Vec<_>>().join("\n")
     }
 }
 

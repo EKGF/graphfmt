@@ -2,7 +2,7 @@
 title: "Use as a library"
 description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
-nav_order: 11
+nav_order: 12
 grapharch:
   subject: urn:graphfmt:website:page:library
 ---
@@ -75,7 +75,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
-  and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`.
+  and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`. If they differ,
+  `lost_comments` tells which comments XML cannot have.
 - `PrefixPrecedence::ProjectFirst` lets the `.namespaces` files
   [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
   has the prefixes that change.

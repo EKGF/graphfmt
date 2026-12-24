@@ -2,12 +2,16 @@
 title: "Exit codes"
 description: "The exit codes of graphfmt, what each one means and what to do about it."
 permalink: /exit-codes/
-nav_order: 10
+nav_order: 11
 grapharch:
   subject: urn:graphfmt:website:page:exit-codes
 ---
 
 # Exit codes
+
+```sh
+graphfmt --check shop.ttl || echo "please run graphfmt"
+```
 
 When a command ends, it gives its caller a number: the *exit code*. Scripts and CI
 use it to decide what to do next. 0 means that all is well.

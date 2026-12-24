@@ -2,13 +2,18 @@
 title: "CI and pre-commit"
 description: "How to format RDF files automatically when you commit, and check them in each pull request."
 permalink: /automation/
-nav_order: 9
+nav_order: 10
 grapharch:
   subject: urn:graphfmt:website:page:automation
 ---
 
 # CI and pre-commit
 
+```sh
+git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt --check
+```
+
+This lists the files in a repository that are not formatted, and fails if there are any.
 Formatting helps most when nobody has to remember it. Two places can do it for you:
 
 - a **commit hook** formats the files on your computer each time you commit;
@@ -17,8 +22,9 @@ Formatting helps most when nobody has to remember it. Two places can do it for y
 
 ## Before you start
 
-Format all files once, in a commit with no other changes. Its diff is large; the
-ones after it are small.
+Look for remarks in comments that are not meant for others: graphfmt [makes them part of
+the graph](comments.md). Then format all files once, in a commit with no other changes.
+Its diff is large; the ones after it are small.
 
 ```sh
 git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt
@@ -29,8 +35,7 @@ For RDF/XML in [the FIBO layout](fibo-layout.md), use `graphfmt --fibo` and only
 `.rdf` files.
 
 If graphfmt reports an error for a file, solve that first. See
-[comments](canonical-layout.md#comments) for Turtle, and
-[what `--fibo` refuses](fibo-layout.md#what-is-refused).
+[exit codes](exit-codes.md) and [what `--fibo` refuses](fibo-layout.md#what-is-refused).
 
 To keep that commit out of `git blame`, add its number to a file named
 `.git-blame-ignore-revs`. GitHub uses that file by itself.

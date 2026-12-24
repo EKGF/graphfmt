@@ -24,7 +24,11 @@ pub(super) enum Layout {
     /// The layout of FIBO, in RDF/XML.
     Fibo,
     /// Canonical form 1.
-    Canonical { syntax: Syntax, options: CanonicalOptions },
+    Canonical {
+        /// Those of the input and of the output.
+        syntaxes: (Syntax, Syntax),
+        options:  CanonicalOptions,
+    },
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -79,11 +83,11 @@ impl Job<'_> {
                 self.fibo(&formatters.fibo, &mut source, console, sink)
                     .await
             },
-            Layout::Canonical { syntax, options } => {
+            Layout::Canonical { syntaxes, options } => {
                 let formatter = &formatters.canonical;
                 self.canonical(
                     formatter,
-                    syntax,
+                    syntaxes,
                     options,
                     &mut source,
                     console,
@@ -120,7 +124,7 @@ impl Job<'_> {
     async fn canonical(
         &self,
         formatter: &CanonicalFormatter,
-        syntax: Syntax,
+        syntaxes: (Syntax, Syntax),
         options: CanonicalOptions,
         source: &mut AsyncFile,
         console: &mut Console,
@@ -130,7 +134,7 @@ impl Job<'_> {
         let mut document = Box::pin(formatter.prepare(
             source,
             Some(length),
-            (syntax, syntax),
+            syntaxes,
             self.project,
             options,
         ))
@@ -138,6 +142,10 @@ impl Job<'_> {
         if options.comments != Comments::Remove {
             document.refuse_omissions()?;
         }
+        console
+            .lost(self.name, document.lost_comments())
+            .await
+            .map_err(FormatError::Write)?;
         let kept = document.kept_comments();
         console
             .notes(self.name, document.take_notes(), kept)

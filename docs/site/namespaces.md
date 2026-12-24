@@ -2,7 +2,7 @@
 title: "Namespaces"
 description: "Where the prefixes in a formatted file come from, and how to give a whole repository the same ones with a .namespaces file."
 permalink: /namespaces/
-nav_order: 8
+nav_order: 9
 grapharch:
   subject: urn:graphfmt:website:page:namespaces
 ---

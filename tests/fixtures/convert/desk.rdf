@@ -1,0 +1,10 @@
+<rdf:RDF
+  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:ex="http://example.com/shop#">
+  <!-- Desks:
+       - oak
+         - or beech -->
+  <ex:Desk rdf:about="http://example.com/shop#desk">
+    <!--new--><ex:size>2</ex:size>
+  </ex:Desk>
+</rdf:RDF>

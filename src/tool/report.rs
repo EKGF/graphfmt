@@ -6,6 +6,7 @@ use {
         EditorialNotes,
         FormatError,
         LiteralChange,
+        LostComments,
         Omissions,
         PrefixRename,
     },
@@ -52,6 +53,27 @@ impl Console {
             "{}:{}: warning: the --fibo layout leaves out {omissions}\n",
             name.display(),
             first.line(),
+        );
+        self.warn(&line).await
+    }
+
+    /// Report the comments that XML cannot have.
+    pub(super) async fn lost(
+        &mut self,
+        name: &Path,
+        lost: LostComments,
+    ) -> io::Result<()> {
+        let Some(first) = lost.first() else {
+            return Ok(());
+        };
+        let (name, line) = (name.display(), first.line());
+        let comments = match lost.count() {
+            1 => "this comment is".to_owned(),
+            count => format!("{count} comments are"),
+        };
+        let line = format!(
+            "{name}:{line}: warning: {comments} left out, because XML allows \
+             no `--` and no control characters in a comment\n"
         );
         self.warn(&line).await
     }
