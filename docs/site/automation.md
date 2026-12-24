@@ -9,6 +9,11 @@ grapharch:
 
 # CI and pre-commit
 
+```sh
+git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt --check
+```
+
+This lists the files in a repository that are not formatted, and fails if there are any.
 Formatting helps most when nobody has to remember it. Two places can do it for you:
 
 - a **commit hook** formats the files on your computer each time you commit;
@@ -17,7 +22,8 @@ Formatting helps most when nobody has to remember it. Two places can do it for y
 
 ## Before you start
 
-Format all files once, in a commit with no other changes. Its diff is large; the
+Look for remarks in comments that are not meant for others: graphfmt [makes them part of
+the graph](comments.md). Then format all files once, in a commit with no other changes. Its diff is large; the
 ones after it are small.
 
 ```sh

@@ -9,6 +9,10 @@ grapharch:
 
 # Exit codes
 
+```sh
+graphfmt --check shop.ttl || echo "please run graphfmt"
+```
+
 When a command ends, it gives its caller a number: the *exit code*. Scripts and CI
 use it to decide what to do next. 0 means that all is well.
 
