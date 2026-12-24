@@ -42,6 +42,7 @@ impl FormatBudget {
     }
 
     /// The longest XML tag, comment or run of text, and the longest literal.
+    /// The comments at one place together may be as long.
     #[must_use]
     pub const fn with_event_bytes(mut self, bytes: NonZeroUsize) -> Self {
         self.event_bytes = bytes;
@@ -59,6 +60,11 @@ impl FormatBudget {
     pub(crate) const fn ordering(&self) -> OrderingLimits { self.ordering }
 
     pub(crate) const fn name_bytes(&self) -> usize { self.name_bytes.get() }
+
+    /// The bytes of comments that may wait for what they belong to.
+    pub(crate) const fn comment_bytes(&self) -> NonZeroUsize {
+        self.event_bytes
+    }
 
     /// The configuration of the reader for a document of `length` bytes.
     pub(crate) fn reader(&self, length: Option<u64>) -> Config {

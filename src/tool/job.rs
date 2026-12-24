@@ -4,6 +4,7 @@ use {
     super::{column::Place, failure::Failure, report::Console},
     crate::{
         CanonicalFormatter,
+        Comments,
         DocumentSink,
         FiboFormatter,
         FormatBudget,
@@ -23,13 +24,6 @@ pub(super) enum Layout {
     Fibo,
     /// Canonical form 1.
     Canonical { syntax: Syntax, comments: Comments },
-}
-
-/// What to do with a document that has comments.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Comments {
-    Refuse,
-    Remove,
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -117,9 +111,13 @@ impl Job<'_> {
     ) -> Result<Findings, FormatError> {
         let length = source.metadata().await?.len();
         let mut changes = console.changes(self.name);
-        formatter
+        let omissions = formatter
             .format(source, Some(length), sink, &mut changes)
             .await?;
+        console
+            .omissions(self.name, omissions)
+            .await
+            .map_err(FormatError::Write)?;
         Ok(Findings::None)
     }
 
@@ -138,9 +136,10 @@ impl Job<'_> {
             Some(length),
             (syntax, syntax),
             self.project,
+            comments,
         ))
         .await?;
-        if comments == Comments::Refuse {
+        if comments == Comments::Keep {
             document.refuse_omissions()?;
         }
         let is_doubtful = console

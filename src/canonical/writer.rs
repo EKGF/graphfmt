@@ -3,8 +3,8 @@
 use {
     crate::{FormatError, Syntax},
     iri_namespace::PrefixMap,
-    rdf_canonical_form::SubjectTree,
-    rdf_turtle_codec::{DocumentWriter, RdfVersion},
+    rdf_canonical_form::{Comment, SubjectTree},
+    rdf_turtle_codec::{DocumentWriter, PrefixComments, RdfVersion},
     rdf_xml_codec::Form1Writer,
 };
 
@@ -39,6 +39,33 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    pub(super) fn comment_at_end(
+        &mut self,
+        comment: &Comment,
+    ) -> Result<(), FormatError> {
+        match self {
+            Self::Turtle(writer) => writer.comment_at_end(comment),
+            Self::RdfXml(writer) => writer.comment_at_end(comment)?,
+        }
+        Ok(())
+    }
+
+    /// How many comments were written.
+    pub(super) const fn comments(&self) -> u64 {
+        match self {
+            Self::Turtle(writer) => writer.comments(),
+            Self::RdfXml(writer) => writer.comments(),
+        }
+    }
+
+    /// Take the comments of the prefixes that the document does not declare.
+    pub(super) fn unused(&self, comments: &mut PrefixComments) -> Vec<Comment> {
+        match self {
+            Self::Turtle(writer) => comments.take_unused(writer),
+            Self::RdfXml(_) => Vec::new(),
+        }
+    }
+
     pub(super) fn end(&mut self) {
         match self {
             Self::Turtle(_) => {},
@@ -60,10 +87,14 @@ impl<'a> Writer<'a> {
         }
     }
 
-    pub(super) fn header(&self) -> Result<String, FormatError> {
+    /// What follows the comments at the top.
+    pub(super) fn header(
+        &mut self,
+        comments: &PrefixComments,
+    ) -> Result<String, FormatError> {
         Ok(match self {
-            Self::Turtle(writer) => writer.header(None),
-            Self::RdfXml(writer) => writer.header()?,
+            Self::Turtle(writer) => writer.header_with_comments(None, comments),
+            Self::RdfXml(writer) => writer.root()?,
         })
     }
 

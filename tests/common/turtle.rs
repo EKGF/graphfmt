@@ -4,6 +4,7 @@ use {
     super::{fingerprint::statements, random::Random},
     graphfmt::{
         CanonicalFormatter,
+        Comments,
         FormatBudget,
         FormatError,
         ProjectPrefixes,
@@ -61,7 +62,9 @@ impl Canonical {
     ) -> Result<String, FormatError> {
         let project = ProjectPrefixes::default();
         let text = text.as_bytes();
-        let document = self.0.prepare(text, None, (from, to), &project);
+        let document =
+            self.0
+                .prepare(text, None, (from, to), &project, Comments::Keep);
         let mut sink = WriterSink(Vec::new());
         Box::pin(document).await?.write(&mut sink).await?;
         Ok(String::from_utf8(sink.0).unwrap())

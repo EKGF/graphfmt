@@ -1,0 +1,41 @@
+# Shop data
+# Copyright 2026 The Example Shop. Licence: CC0.
+
+@prefix schema: <http://schema.org/> . # their namespace
+# ours
+@prefix shop: <http://example.com/shop#> .
+# was used before
+@prefix old: <http://example.com/old#> .
+
+######## Orders ########
+
+# The first order of the year.
+#   Paid in cash.
+shop:order-7 schema:orderedItem shop:teapot , # the blue one
+    # broken, see #12
+    shop:cup ;
+  # by whom
+  schema:customer shop:ada ;
+  a schema:Order . # checked
+
+######## People ########
+
+shop:ada schema:name "Ada # Lovelace" ; # not a comment: "#"
+  schema:url <http://example.com/people#ada> ;
+  schema:address [
+    # moved in 2025
+    schema:postalCode "1234" ;
+    schema:addressCountry "NL" # ISO 3166
+  ] ;
+  # telephone: ask first
+  .
+
+# shop:bob a schema:Person ;
+#     schema:name "Bob" .
+
+shop:list schema:itemListElement (
+    shop:cup # one
+    # and then
+    shop:teapot
+  ) .
+# The end.
