@@ -16,7 +16,7 @@ class ReleaseChannelsTests(unittest.TestCase):
         self.assertIn('python packaging/smoke_native.py', workflow)
         self.assertIn('publish-npm:', workflow)
         publish = workflow.split('  publish-npm:', 1)[1].split('\n  publish-crates:', 1)[0]
-        self.assertIn('needs: [release-gate, wheels, npm-main]', publish)
+        self.assertIn('needs: [release-gate, test, fibo, packaging, wheels, npm-main]', publish)
         self.assertIn('environment: npm', publish)
         self.assertIn('id-token: write', publish)
         self.assertIn('python packaging/publish_npm.py', publish)

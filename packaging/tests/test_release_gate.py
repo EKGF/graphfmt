@@ -56,6 +56,8 @@ class ReleaseGateTests(unittest.TestCase):
                 self.assertTrue(condition == OPEN or condition.endswith(f' && {OPEN}'), name)
                 self.assertNotIn('||', condition, name)
                 self.assertRegex(job, r'(?m)^    needs: (release-gate$|\[release-gate,)', name)
+                if workflow.name == 'ci.yml':
+                    self.assertIn('needs: [release-gate, test, fibo, packaging, ', job, name)
         self.assertEqual(guarded, {'release', 'github-release', 'publish-pypi',
                                    'publish-npm', 'publish-crates'})
 

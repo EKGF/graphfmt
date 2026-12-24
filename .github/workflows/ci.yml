@@ -85,7 +85,9 @@ jobs:
   wheels:
     name: wheel ${{ matrix.target }}
     # Test each native package on its target runner, including pull requests.
-    needs: [test, packaging, npm-main]
+    # Runs beside the tests, so that a queue for one runner does not hold up all
+    # platforms. The jobs that publish need the tests.
+    needs: npm-main
     strategy:
       fail-fast: false
       matrix:
@@ -150,7 +152,6 @@ jobs:
 
   sources:
     # Pull requests build these too, so that a missing file is found there.
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -169,7 +170,6 @@ jobs:
           path: dist/*.tar.gz
 
   pre-commit-hook:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -231,7 +231,7 @@ jobs:
   publish-pypi:
     # PyPI trusted publisher: EKGF/graphfmt, workflow ci.yml, environment pypi.
     if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
-    needs: [release-gate, wheels, sources]
+    needs: [release-gate, test, fibo, packaging, wheels, sources]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -249,7 +249,7 @@ jobs:
   github-release:
     # Release assets named as [package.metadata.binstall] expects them.
     if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
-    needs: [release-gate, wheels, homebrew]
+    needs: [release-gate, test, fibo, packaging, wheels, homebrew]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -273,7 +273,7 @@ jobs:
 
   publish-npm:
     if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
-    needs: [release-gate, wheels, npm-main]
+    needs: [release-gate, test, fibo, packaging, wheels, npm-main]
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -298,7 +298,7 @@ jobs:
   publish-crates:
     # crates.io trusted publisher: EKGF/graphfmt, workflow ci.yml, environment crates-io.
     if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
-    needs: [release-gate, test, sources, github-release]
+    needs: [release-gate, test, fibo, packaging, sources, github-release]
     runs-on: ubuntu-latest
     environment: crates-io
     permissions:
