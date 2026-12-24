@@ -14,9 +14,10 @@ jobs:
           fetch-depth: 0
           # The commits themselves, not the merge that GitHub makes of them.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Puts `cog` on the path. It needs a command to run, also to install.
       - uses: cocogitto/cocogitto-action@v4
         with:
-          install-only: true
+          command: --version
       - name: Check the new commits
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
