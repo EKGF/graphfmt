@@ -131,7 +131,7 @@ impl Job<'_> {
         sink: &mut impl DocumentSink,
     ) -> Result<Findings, FormatError> {
         let length = source.metadata().await?.len();
-        let document = Box::pin(formatter.prepare(
+        let mut document = Box::pin(formatter.prepare(
             source,
             Some(length),
             (syntax, syntax),
@@ -139,9 +139,13 @@ impl Job<'_> {
             comments,
         ))
         .await?;
-        if comments == Comments::Keep {
+        if comments != Comments::Remove {
             document.refuse_omissions()?;
         }
+        let kept = document.kept_comments();
+        console
+            .notes(self.name, document.take_notes(), kept)
+            .await?;
         let is_doubtful = console
             .findings(self.name, document.prefixes())
             .await

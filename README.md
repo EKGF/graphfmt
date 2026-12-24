@@ -137,8 +137,16 @@ fails.
 
 ### Comments
 
-Comments are not part of the graph, but graphfmt keeps them, each with what it
-belongs to:
+Comments are not part of the graph, so nobody who uses the graph sees them.
+graphfmt therefore turns a remark directly above a subject with an IRI into a
+`skos:editorialNote` of that subject, and one at the top of the file into a note
+of its only `owl:Ontology`. **This is the only case in which the canonical form
+changes the graph.** Each new note is reported, and `--check` fails if there is
+one to make. Notes are published with your graph: remove internal remarks first,
+or pass `--keep-comments`.
+
+Every other comment stays, with what it belongs to: code, headings, licences,
+labels of one or two words, and all comments on a property, value or prefix.
 
 - A comment on lines of its own belongs to what follows it: a subject, a property,
   a value or a prefix. It moves with that.

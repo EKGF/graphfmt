@@ -5,13 +5,16 @@ use {
         Comments,
         PreparedDocument,
         document_comments::DocumentComments,
+        intake::Intake,
         source::Source,
     },
     crate::{
+        EditorialNotes,
         FormatBudget,
         FormatError,
         ProjectPrefixes,
         Syntax,
+        notes::NoteTaker,
         prefixes::PrefixCollector,
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
@@ -64,31 +67,16 @@ impl CanonicalFormatter {
     ) -> Result<PreparedDocument, FormatError> {
         let mut source =
             Source::new(source, from, length, &self.budget, comments);
-        let mut held =
-            DocumentComments::new(&self.sorter, self.budget.name_bytes(), to);
-        let mut stage = OrderingStage::open(
-            self.sorter.clone(),
-            DocumentOrder::Form1,
-            self.budget.ordering(),
-        )
-        .await?;
-        let limit = self.budget.name_bytes();
-        let mut prefixes =
-            PrefixCollector::open(&self.sorter, limit, to).await?;
-        let mut version = RdfVersion::V11;
-        while let Some(triple) = source.next().await? {
-            if RdfVersion::of_triple(&triple) == RdfVersion::V12 {
-                version = RdfVersion::V12;
-            }
-            prefixes.observe(&triple).await?;
-            stage.insert(triple).await?;
-            for comment in source.take_comments() {
-                held.add(comment, &mut stage).await?;
-            }
-        }
-        for comment in source.take_comments() {
-            held.add(comment, &mut stage).await?;
-        }
+        let intake = self.intake((from, to), comments);
+        let mut intake = Box::pin(intake).await?;
+        let read = Self::read(&mut source, &mut intake);
+        let version = Box::pin(read).await?;
+        let has_ontology = Box::pin(intake.top(&self.sorter)).await?;
+        let Intake { held, stage, prefixes, notes } = intake;
+        let (converted, notes) = match notes {
+            Some(notes) => notes.close().await?,
+            None => (0, EditorialNotes::NONE),
+        };
         let (read, omissions) = source.omissions(comments);
         let prefixes = prefixes.resolve(source.prefixes(), project).await?;
         Ok(PreparedDocument {
@@ -97,9 +85,62 @@ impl CanonicalFormatter {
             version,
             omissions,
             comments: held,
-            read,
+            kept: read - converted,
+            notes,
+            has_ontology,
             syntax: to,
             scratch: self.scratch.clone(),
         })
+    }
+
+    /// Where the parts of a document wait. It is a function of its own, as
+    /// [`Self::read`] is, so that the stack that they need is small.
+    async fn intake(
+        &self,
+        (from, to): (Syntax, Syntax),
+        comments: Comments,
+    ) -> Result<Intake, FormatError> {
+        Ok(Intake {
+            held:     DocumentComments::new(
+                &self.sorter,
+                self.budget.name_bytes(),
+                to,
+            ),
+            stage:    OrderingStage::open(
+                self.sorter.clone(),
+                DocumentOrder::Form1,
+                self.budget.ordering(),
+            )
+            .await?,
+            prefixes: PrefixCollector::open(
+                &self.sorter,
+                self.budget.name_bytes(),
+                to,
+            )
+            .await?,
+            notes:    (comments == Comments::ToNotes)
+                .then(|| NoteTaker::new(self.sorter.clone(), (from, to))),
+        })
+    }
+
+    /// Read the whole document. Returns the version of RDF that it needs.
+    async fn read(
+        source: &mut Source<impl AsyncRead + Unpin + Send>,
+        intake: &mut Intake,
+    ) -> Result<RdfVersion, FormatError> {
+        let mut version = RdfVersion::V11;
+        while let Some(triple) = source.next().await? {
+            if RdfVersion::of_triple(&triple) == RdfVersion::V12 {
+                version = RdfVersion::V12;
+            }
+            intake.statement(triple).await?;
+            for comment in source.take_comments() {
+                intake.comment(comment).await?;
+            }
+        }
+        for comment in source.take_comments() {
+            intake.comment(comment).await?;
+        }
+        Ok(version)
     }
 }

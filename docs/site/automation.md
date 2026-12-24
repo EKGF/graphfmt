@@ -2,7 +2,7 @@
 title: "CI and pre-commit"
 description: "How to format RDF files automatically when you commit, and check them in each pull request."
 permalink: /automation/
-nav_order: 8
+nav_order: 9
 grapharch:
   subject: urn:graphfmt:website:page:automation
 ---

@@ -86,7 +86,7 @@ before graphfmt starts. Use `graphfmt shop.ttl` for that.
 | Where | What |
 | --- | --- |
 | Standard output | The files that would change, with `--check`; or the document, when it reads standard input |
-| Standard error | Errors; warnings about [namespaces](namespaces.md); files that were left out; and, with `--fibo`, [changes to literals](fibo-layout.md#three-changes-to-literals) |
+| Standard error | Errors; comments that [became notes](comments.md); warnings about [namespaces](namespaces.md); files that were left out; and, with `--fibo`, [changes to literals](fibo-layout.md#three-changes-to-literals) |
 
 An error starts with the name of the file, and with the line and column if there
 is one:
@@ -114,6 +114,7 @@ subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nes
 | --- | --- |
 | `--fibo` | Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO |
 | `--syntax <SYNTAX>` | Read `turtle` or `rdf-xml`, whatever the name of the file. Not with `--fibo` |
+| `--keep-comments` | Keep remarks as comments; do not [make notes of them](comments.md) |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |
 | `--check` | Write nothing; list the files that would change, and exit with code 1 if there are any |
 | `-h`, `--help` | Print help |

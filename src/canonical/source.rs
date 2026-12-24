@@ -26,7 +26,7 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
         budget: &FormatBudget,
         comments: Comments,
     ) -> Self {
-        let is_kept = comments == Comments::Keep;
+        let is_kept = comments != Comments::Remove;
         let limit = budget.comment_bytes();
         match syntax {
             Syntax::Turtle => {
@@ -99,10 +99,10 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
         };
         match (comments, self) {
             (Comments::Remove, _) => (0, omissions),
-            (Comments::Keep, Self::Turtle(_)) => {
+            (Comments::Keep | Comments::ToNotes, Self::Turtle(_)) => {
                 (omissions.comments(), Omissions::default())
             },
-            (Comments::Keep, Self::RdfXml(reader)) => {
+            (Comments::Keep | Comments::ToNotes, Self::RdfXml(reader)) => {
                 let first = reader.omissions().first_instruction();
                 let instructions = omissions.instructions();
                 let lost = Omissions::new(0, instructions, first);

@@ -100,10 +100,11 @@ For the layout that FIBO uses, see [`--fibo`](fibo-layout.md).
 
 ## Comments
 
-Each comment stays with what it belongs to, also when that moves:
+A remark above a subject [becomes a note in the graph](comments.md). Every other comment
+stays with what it belongs to, also when that moves:
 
 ```turtle
-# Our best seller.
+##### Our best sellers #####
 ex:teapot a schema:Product ;
     schema:color "blue" ; # was green until 2025
     # in euros
@@ -124,7 +125,8 @@ goes, but its comment moves to the top of the file.
 A heading such as `##### Products #####` belongs to the subject below it. Subjects are
 sorted, so the heading goes where that subject goes.
 
-`--remove-comments` leaves all comments out. XML comments follow the same rules. Processing
+`--keep-comments` keeps remarks as comments too, and `--remove-comments` leaves all
+comments out. XML comments follow the same rules. Processing
 instructions, such as `<?xml-stylesheet …?>`, have no place in this layout, so graphfmt
 refuses a file that has them:
 

@@ -4,6 +4,7 @@ mod body;
 mod comments;
 mod document_comments;
 mod formatter;
+mod intake;
 mod loose_comments;
 mod omissions;
 mod prepared;

@@ -5,6 +5,7 @@ mod canonical;
 mod error;
 mod formatter;
 mod literal;
+mod notes;
 mod prefixes;
 mod project;
 mod sink;
@@ -17,6 +18,7 @@ pub use {
     error::{FormatError, SourceError},
     formatter::FiboFormatter,
     literal::{ChangeObserver, LiteralChange, LiteralChanges},
+    notes::{EditorialNote, EditorialNotes},
     project::{NamespacesFile, ProjectError, ProjectLookup, ProjectPrefixes},
     sink::{DocumentSink, WriterSink},
     syntax::Syntax,
