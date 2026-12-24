@@ -2,8 +2,8 @@
 
 use {
     super::{failure::Failure, job::Layout},
-    crate::{Comments, Syntax},
-    clap::Parser,
+    crate::{CanonicalOptions, Comments, PrefixPrecedence, Syntax},
+    clap::{Args, Parser, Subcommand},
     std::{
         ffi::OsStr,
         path::{Path, PathBuf},
@@ -16,39 +16,80 @@ use {
 /// completely. Without files, or with `-`, the tool reads standard input and
 /// writes to standard output.
 #[derive(Debug, Clone, Parser)]
-#[command(name = "graphfmt", version, max_term_width = 80)]
+#[command(
+    name = "graphfmt",
+    version,
+    max_term_width = 80,
+    args_conflicts_with_subcommands = true,
+    disable_help_subcommand = true
+)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is a flag of its own on the command line"
 )]
 pub struct Arguments {
+    /// What to do instead of formatting
+    #[command(subcommand)]
+    pub command:           Option<Command>,
     /// Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO
     #[arg(long)]
-    pub fibo:            bool,
+    pub fibo:              bool,
     /// The syntax of the input. Without this option, the file name tells:
     /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
-    pub syntax:          Option<Syntax>,
+    pub syntax:            Option<Syntax>,
     /// Keep every comment as a comment. Without this option a remark above a
     /// named subject becomes a `skos:editorialNote` of that subject
     #[arg(long, conflicts_with_all = ["fibo", "remove_comments"])]
-    pub keep_comments:   bool,
+    pub keep_comments:     bool,
     /// Leave out the comments, and also the processing instructions of XML.
     /// Without this option a file with processing instructions is refused
     #[arg(long, conflicts_with = "fibo")]
-    pub remove_comments: bool,
+    pub remove_comments:   bool,
+    /// Use the prefixes of the `.namespaces` files also where a file declares
+    /// others. Each change is reported
+    #[arg(long, conflicts_with = "fibo")]
+    pub override_prefixes: bool,
     /// Write nothing; list the files that would change and exit with code 1
     /// if there are any
     #[arg(long)]
-    pub check:           bool,
+    pub check:             bool,
     /// The files to format, or `-` for standard input
     #[arg(value_name = "FILE")]
-    pub files:           Vec<PathBuf>,
+    pub files:             Vec<PathBuf>,
+}
+
+/// What the tool can do beside formatting.
+#[derive(Debug, Clone, Subcommand)]
+pub enum Command {
+    /// Create or update a `.namespaces` file
+    ///
+    /// Reads the `.ttl`, `.rdf` and `.owl` files in a folder and the folders in
+    /// it, and adds a line for each namespace that they use and that no
+    /// `.namespaces` file has yet. All other lines stay as they are. A prefix
+    /// that the files do not agree on is reported and not added.
+    Namespaces(NamespacesArguments),
+}
+
+/// The command line of `graphfmt namespaces`.
+#[derive(Debug, Clone, Args)]
+pub struct NamespacesArguments {
+    /// The folder with the `.namespaces` file
+    #[arg(value_name = "FOLDER", default_value = ".")]
+    pub folder: PathBuf,
+    /// Remove the lines for namespaces that no file uses
+    #[arg(long)]
+    pub prune:  bool,
+    /// Write nothing; exit with code 1 if the `.namespaces` file would change
+    #[arg(long)]
+    pub check:  bool,
 }
 
 /// What the command line asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Input {
+#[derive(Debug, Clone)]
+pub(super) enum Work {
+    /// Update a `.namespaces` file.
+    Namespaces(NamespacesArguments),
     /// Standard input to standard output.
     Standard,
     /// Files, in this order.
@@ -65,11 +106,14 @@ pub(super) enum UsageError {
 }
 
 impl Arguments {
-    pub(super) fn input(&self) -> Result<Input, UsageError> {
+    pub(super) fn work(&self) -> Result<Work, UsageError> {
+        if let Some(Command::Namespaces(arguments)) = &self.command {
+            return Ok(Work::Namespaces(arguments.clone()));
+        }
         let is_dash = |file: &PathBuf| file.as_os_str() == OsStr::new("-");
         let standard = || {
             if self.fibo || self.syntax.is_some() {
-                Ok(Input::Standard)
+                Ok(Work::Standard)
             } else {
                 Err(UsageError::StandardInputWithoutSyntax)
             }
@@ -80,7 +124,7 @@ impl Arguments {
             files if files.iter().any(is_dash) => {
                 Err(UsageError::StandardInputWithFiles)
             },
-            files => Ok(Input::Files(files.to_vec())),
+            files => Ok(Work::Files(files.to_vec())),
         }
     }
 
@@ -96,8 +140,16 @@ impl Arguments {
         } else {
             Comments::ToNotes
         };
+        let options = CanonicalOptions {
+            comments,
+            precedence: if self.override_prefixes {
+                PrefixPrecedence::ProjectFirst
+            } else {
+                PrefixPrecedence::DocumentFirst
+            },
+        };
         match self.syntax.or_else(|| Syntax::of_path(name)) {
-            Some(syntax) => Ok(Layout::Canonical { syntax, comments }),
+            Some(syntax) => Ok(Layout::Canonical { syntax, options }),
             None => Err(Failure::UnknownSyntax),
         }
     }

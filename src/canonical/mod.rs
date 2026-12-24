@@ -7,6 +7,7 @@ mod formatter;
 mod intake;
 mod loose_comments;
 mod omissions;
+mod options;
 mod prepared;
 mod source;
 mod top;
@@ -16,5 +17,6 @@ pub use {
     comments::Comments,
     formatter::CanonicalFormatter,
     omissions::Omissions,
+    options::CanonicalOptions,
     prepared::PreparedDocument,
 };

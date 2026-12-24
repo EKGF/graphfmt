@@ -4,10 +4,12 @@ use {
     super::{fingerprint::statements, random::Random},
     graphfmt::{
         CanonicalFormatter,
+        CanonicalOptions,
         Comments,
         EditorialNote,
         FormatBudget,
         FormatError,
+        PrefixPrecedence,
         ProjectPrefixes,
         Syntax as Language,
         WriterSink,
@@ -55,6 +57,11 @@ impl Canonical {
         self.convert(text, Language::Turtle, Language::Turtle).await
     }
 
+    const fn options(comments: Comments) -> CanonicalOptions {
+        let precedence = PrefixPrecedence::DocumentFirst;
+        CanonicalOptions { comments, precedence }
+    }
+
     /// Format a document as the command does by default. Returns the comments
     /// that became notes too.
     pub async fn with_notes(
@@ -68,7 +75,7 @@ impl Canonical {
             None,
             (syntax, syntax),
             &project,
-            Comments::ToNotes,
+            Self::options(Comments::ToNotes),
         );
         let mut document = Box::pin(document).await.unwrap();
         let mut taken = document.take_notes();
@@ -89,9 +96,9 @@ impl Canonical {
     ) -> Result<String, FormatError> {
         let project = ProjectPrefixes::default();
         let text = text.as_bytes();
-        let document =
-            self.0
-                .prepare(text, None, (from, to), &project, Comments::Keep);
+        let options = Self::options(Comments::Keep);
+        let syntaxes = (from, to);
+        let document = self.0.prepare(text, None, syntaxes, &project, options);
         let mut sink = WriterSink(Vec::new());
         Box::pin(document).await?.write(&mut sink).await?;
         Ok(String::from_utf8(sink.0).unwrap())

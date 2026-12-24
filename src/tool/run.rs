@@ -4,7 +4,7 @@ use {
     super::{
         Arguments,
         ExitCode,
-        arguments::Input,
+        arguments::Work,
         failure::Failure,
         job::{Findings, Formatters, Job},
         replace::{Mode, Outcome, Replacement},
@@ -23,9 +23,9 @@ use {
 
 /// The command line tool. It owns the scratch directory and the budgets.
 pub struct Tool {
-    arguments: Arguments,
-    console:   Console,
-    projects:  ProjectLookup,
+    arguments:           Arguments,
+    pub(super) console:  Console,
+    pub(super) projects: ProjectLookup,
 }
 
 /// What became of one input.
@@ -62,8 +62,8 @@ impl Tool {
     ///
     /// Only when standard output or standard error cannot be written.
     pub async fn run(mut self) -> io::Result<ExitCode> {
-        let input = match self.arguments.input() {
-            Ok(input) => input,
+        let work = match self.arguments.work() {
+            Ok(work) => work,
             Err(error) => {
                 self.console
                     .warn(&format!("graphfmt: error: {error}\n"))
@@ -84,11 +84,15 @@ impl Tool {
         );
         let budget = FormatBudget::default();
         let formatters = Formatters::new(&sorter, scratch.path(), budget);
-        let code = match input {
-            Input::Standard => {
+        let code = match work {
+            Work::Namespaces(arguments) => {
+                let formatter = &formatters.canonical;
+                self.namespaces(formatter, &arguments).await?
+            },
+            Work::Standard => {
                 self.standard(&formatters, scratch.path()).await?
             },
-            Input::Files(files) => self.files(&formatters, &files).await?,
+            Work::Files(files) => self.files(&formatters, &files).await?,
         };
         drop((formatters, sorter));
         match scratch.remove().await {
@@ -221,7 +225,7 @@ impl Tool {
         }
     }
 
-    async fn fail(
+    pub(super) async fn fail(
         &mut self,
         name: &Path,
         failure: &Failure,

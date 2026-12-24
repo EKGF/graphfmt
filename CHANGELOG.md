@@ -10,6 +10,10 @@
   `skos:editorialNote`, unless you pass `--keep-comments`. Every other comment
   stays with what it belongs to, and
   `--remove-comments` leaves them out. `--fibo` says how many it leaves out.
+- **`graphfmt namespaces`** creates or updates a `.namespaces` file from the
+  documents in a folder.
+- **`--override-prefixes`** gives every file the prefixes of the `.namespaces`
+  files.
 - **Installation** with uv, pip, pipx, Homebrew, Cargo and npm, or as a ZIP
   with a checksum, for Linux, macOS and Windows.
 - **A [pre-commit](https://pre-commit.com) hook**, `graphfmt-fibo`.

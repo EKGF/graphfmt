@@ -3,7 +3,7 @@
 use {
     super::{ExitCode, column::Place},
     crate::{FormatError, ProjectError},
-    async_fs_io::FsError,
+    async_fs_io::{AsyncFile, FsError},
     std::{io, path::Path},
 };
 
@@ -29,11 +29,25 @@ pub(super) enum Failure {
     Stream(#[from] io::Error),
     #[error("not a regular file")]
     NotAFile,
+    #[error("not a folder")]
+    NotAFolder,
     #[error("changed by another program while it was being formatted")]
     ChangedMeanwhile,
 }
 
 impl Failure {
+    /// A failure to format `source`, with its place.
+    pub(super) async fn locate(
+        error: FormatError,
+        source: &mut AsyncFile,
+    ) -> Result<Self, FsError> {
+        let place = match error.position() {
+            Some(position) => Some(Place::locate(source, position).await?),
+            None => None,
+        };
+        Ok(Self::Format { error, place })
+    }
+
     pub(super) const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Format { error, .. } => error.exit_code(),
@@ -42,6 +56,7 @@ impl Failure {
             Self::File(_) |
             Self::Stream(_) |
             Self::NotAFile |
+            Self::NotAFolder |
             Self::ChangedMeanwhile => ExitCode::Io,
         }
     }

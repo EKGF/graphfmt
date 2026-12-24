@@ -1,6 +1,6 @@
 ---
 title: "Namespaces"
-description: "Where the prefixes in a formatted file come from, and how to set them for a whole repository with a .namespaces file."
+description: "Where the prefixes in a formatted file come from, and how to give a whole repository the same ones with a .namespaces file."
 permalink: /namespaces/
 nav_order: 8
 grapharch:
@@ -9,9 +9,56 @@ grapharch:
 
 # Namespaces
 
-A *namespace* is the common beginning of a group of IRIs, such as
-`http://example.com/pets#`. A *prefix* is a short name for it, such as `pets`. With
-the prefix, `http://example.com/pets#Dog` can be written as `pets:Dog`.
+Give a whole repository the same prefixes, in one file called `.namespaces`:
+
+```text
+pets http://example.com/pets#
+shop http://example.com/shop#
+```
+
+A *namespace* is the common beginning of a group of IRIs, and a *prefix* is a short
+name for it. With this file, `http://example.com/pets#Dog` can be written as `pets:Dog`.
+
+## Create the file
+
+In the root of your repository, run:
+
+```sh
+graphfmt namespaces
+```
+
+graphfmt reads the `.ttl`, `.rdf` and `.owl` files in this folder and the folders in it,
+and tells you what it adds:
+
+```text
+.namespaces: note: add 'pets:' for <http://example.com/pets#>
+.namespaces: note: add 'stock:' for <http://other.example/stock#>, for which no file declares a prefix
+```
+
+Run it again when your files use something new. It only adds lines: your own lines and
+comments stay as they are. If no file declares a prefix for a namespace, graphfmt makes
+one. You can change it.
+
+| Option | Meaning |
+| --- | --- |
+| `--prune` | Also remove the lines for namespaces that no file uses |
+| `--check` | Write nothing; exit with [code](exit-codes.md) 1 if the file would change |
+
+For another folder, name it: `graphfmt namespaces data`.
+
+graphfmt passes over hidden files, links, and what your `.gitignore` files exclude. It
+does not read `.xml` files either, because many of those are not RDF. The well-known
+prefixes that are built in, such as `rdfs` and `skos`, need no line. If a file cannot be
+read, nothing is written.
+
+### When your files do not agree
+
+```text
+.namespaces: warning: <http://example.com/shop#> has several prefixes: 'shop:' in a.ttl, 'store:' in b.ttl
+.namespaces: warning: 'ex:' stands for several namespaces: <http://one.example/#> in c.ttl, <http://two.example/#> in d.ttl
+```
+
+graphfmt adds nothing for these namespaces. Choose a prefix, and add the line yourself.
 
 ## Where a prefix comes from
 
@@ -20,7 +67,8 @@ uses, the shortest first. For each namespace, graphfmt takes the prefix from the
 of these that has one:
 
 1. the file itself;
-2. the nearest `.namespaces` file;
+2. the nearest `.namespaces` file: in the folder of the file, or in one above it, up to
+   the root of the repository (the folder with `.git`);
 3. the well-known vocabularies that are built in, such as `rdfs`, `skos` and `schema`;
 4. the namespace itself. graphfmt makes a readable prefix from it, and tells you:
 
@@ -31,31 +79,33 @@ order.ttl: warning: no prefix is declared for <http://other.example/stock#>; it 
 graphfmt makes a prefix only for a namespace of terms: subjects, properties, datatypes
 and classes. A link to a web page stays a whole IRI.
 
-The prefix in the file wins, because a file can come from somebody else. Its prefixes
-are part of how its authors write it.
+### Use the same prefixes everywhere
 
-## Set the prefixes for a repository
+The prefix in the file wins, because a file can come from somebody else: its prefixes
+are part of how its authors write it. If all files are yours, let `.namespaces` win:
 
-Put a file called `.namespaces` in the root of your repository, with one prefix and its
-namespace on each line:
+```sh
+graphfmt --override-prefixes *.ttl
+```
 
 ```text
-# our own
-shop http://example.com/shop#
+order.ttl: note: 's:' becomes 'shop:' for <http://example.com/shop#>
+```
 
+If a file uses one of your prefixes for something else, that namespace gets another
+prefix, and graphfmt warns you. This option does not work with `--fibo`, which keeps
+the prefixes of the file.
+
+## Leave files alone
+
+```text
 # published by others: do not touch
 !vendor/
 ```
 
-graphfmt looks for this file in the folder of the document, and then in each folder
-above it, up to the root of the repository (the folder with `.git`). If several files
-have a prefix for a namespace, the nearest one wins.
-
-### Leave files alone
-
 A line that starts with `!` is a pattern, as in `.gitignore`, relative to the folder of
-the `.namespaces` file. graphfmt does not change or check a file that matches it, and
-says so:
+the `.namespaces` file. graphfmt does not change, check or survey a file that matches
+it. When you name such a file, it says so:
 
 ```text
 vendor/stock.ttl: note: excluded by /home/ada/shop/.namespaces

@@ -9,18 +9,35 @@ mod notes;
 mod prefixes;
 mod project;
 mod sink;
+mod survey;
 mod syntax;
 mod tool;
 
 pub use {
     budget::FormatBudget,
-    canonical::{CanonicalFormatter, Comments, Omissions, PreparedDocument},
+    canonical::{
+        CanonicalFormatter,
+        CanonicalOptions,
+        Comments,
+        Omissions,
+        PreparedDocument,
+    },
     error::{FormatError, SourceError},
     formatter::FiboFormatter,
+    iri_namespace::{NamespacesTable, PrefixPrecedence},
     literal::{ChangeObserver, LiteralChange, LiteralChanges},
     notes::{EditorialNote, EditorialNotes},
+    prefixes::PrefixRename,
     project::{NamespacesFile, ProjectError, ProjectLookup, ProjectPrefixes},
     sink::{DocumentSink, WriterSink},
+    survey::{
+        NamespacesChange,
+        NamespacesConflict,
+        NamespacesPlan,
+        NamespacesSurvey,
+        ProjectDocuments,
+        Unused,
+    },
     syntax::Syntax,
-    tool::{Arguments, ExitCode, Tool},
+    tool::{Arguments, Command, ExitCode, NamespacesArguments, Tool},
 };

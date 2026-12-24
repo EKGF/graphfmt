@@ -25,7 +25,7 @@ async-fs-io = "0.2.22"
 clap = { version = "4", features = ["derive"] }
 futures-util = { version = "0.3", default-features = false }
 ignore = "0.4.35"
-iri-namespace = "0.2.43"
+iri-namespace = "0.2.44"
 iri-rfc3987 = "0.3.22"
 rdf-canonical-form = "0.0.6"
 rdf-structural-model = "0.7.38"

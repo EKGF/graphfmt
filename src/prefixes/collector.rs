@@ -4,6 +4,7 @@ use {
     super::{
         links::LinkNamespaces,
         namespaces::Namespaces,
+        rename::PrefixRename,
         vocabulary::Vocabulary,
     },
     crate::{FormatError, ProjectPrefixes, Syntax},
@@ -12,6 +13,7 @@ use {
         IriSplit,
         NameSyntax,
         PrefixBinding,
+        PrefixPrecedence,
         PrefixResolution,
         PrefixResolver,
         PrefixSource,
@@ -22,6 +24,12 @@ use {
     rdf_xml_codec::Form1Writer,
     sort_governor::SorterHandle,
 };
+
+/// The prefixes for a document.
+pub(crate) struct ChosenPrefixes {
+    pub(crate) resolution: PrefixResolution,
+    pub(crate) renames:    Vec<PrefixRename>,
+}
 
 /// Sees every statement of a document, and then chooses the prefixes.
 pub(crate) struct PrefixCollector {
@@ -104,17 +112,29 @@ impl PrefixCollector {
         Ok(())
     }
 
+    /// The namespaces of all terms, and those of links that `is_known`
+    /// accepts.
+    pub(crate) async fn used(
+        self,
+        is_known: impl Fn(&str) -> bool,
+    ) -> Result<Vec<String>, FormatError> {
+        let mut used = self.terms.into_set();
+        used.extend(self.links.known(is_known).await?);
+        Ok(used.into_iter().collect())
+    }
+
     /// Choose the prefixes, given those that the document declares itself.
     pub(crate) async fn resolve(
         self,
         document: Vec<PrefixBinding>,
         project: &ProjectPrefixes,
-    ) -> Result<PrefixResolution, FormatError> {
+        precedence: PrefixPrecedence,
+    ) -> Result<ChosenPrefixes, FormatError> {
         let syntax = match self.syntax {
             Syntax::Turtle => NameSyntax::Turtle,
             Syntax::RdfXml => NameSyntax::RdfXml,
         };
-        let mut resolver = PrefixResolver::new();
+        let mut resolver = PrefixResolver::new().with_precedence(precedence);
         let mut declare = |source, bindings: &mut dyn Iterator<Item = _>| {
             // Turtle allows a few prefixes that XML does not.
             let usable = bindings.filter(|binding: &PrefixBinding| {
@@ -122,7 +142,10 @@ impl PrefixCollector {
             });
             resolver.declare_all(source, usable);
         };
-        declare(PrefixSource::Document, &mut document.into_iter());
+        declare(
+            PrefixSource::Document,
+            &mut document.iter().cloned(),
+        );
         let mut distance = TableDistance::NEAREST;
         for table in project.tables() {
             let source = PrefixSource::Project(distance);
@@ -135,6 +158,8 @@ impl PrefixCollector {
         );
         self.terms.require(&mut resolver);
         self.links.offer(&mut resolver).await?;
-        Ok(resolver.resolve())
+        let resolution = resolver.resolve();
+        let renames = PrefixRename::all(&document, &resolution);
+        Ok(ChosenPrefixes { resolution, renames })
     }
 }

@@ -128,6 +128,16 @@ acme https://data.acme.example/ns/
 !vendor/**
 ```
 
+`graphfmt namespaces` creates or updates that file from the documents in the
+folder: it adds a line for each namespace that no `.namespaces` file has yet,
+and keeps the other lines. Where the documents do not agree on a prefix, it says
+so and adds nothing. `--prune` removes the lines that no document uses, and
+`--check` only tells whether something would change.
+
+The prefix of the document itself wins, because a document can come from
+somebody else. With `--override-prefixes` the nearest `.namespaces` file that has
+the namespace wins, and graphfmt reports each prefix that it replaces.
+
 A file that matches a line with `!` is not touched or checked. The patterns are
 those of `.gitignore`, relative to the folder of the `.namespaces` file.
 
@@ -201,7 +211,7 @@ in the other. The error names the node and the statements.
 | Code | Meaning |
 | --- | --- |
 | 0 | Every file was formatted, or was formatted already |
-| 1 | `--check` found files that would change, or namespaces that are almost equal |
+| 1 | `--check` found files that would change (`.namespaces` too), or namespaces that are almost equal |
 | 2 | The command line is not valid |
 | 3 | A file is not valid; the message has the line and column |
 | 4 | The graph cannot be written in this layout, or something would be lost |
