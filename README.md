@@ -7,6 +7,8 @@ ontology is a small diff, whichever editor saved it.
 graphfmt is at an early stage: it has not been released, and it has one
 layout, for RDF/XML.
 
+**Documentation: <https://ekgf.org/graphfmt/>**
+
 ```sh
 graphfmt --fibo ontology.rdf other.rdf   # rewrite the files in place
 graphfmt --fibo --check *.rdf            # list the files that would change

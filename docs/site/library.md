@@ -1,0 +1,82 @@
+---
+title: "Use as a library"
+description: "How to format RDF/XML from a Rust program with the graphfmt crate."
+permalink: /library/
+nav_order: 10
+grapharch:
+  subject: urn:graphfmt:website:page:library
+---
+
+# Use as a library
+
+This page is for Rust programmers. The formatter behind the command is a library
+with the same behaviour.
+
+graphfmt is not on crates.io yet, so depend on the repository:
+
+```toml
+[dependencies]
+graphfmt = { git = "https://github.com/EKGF/graphfmt" }
+sort-governor = "0.4.23"
+tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
+```
+
+The interface can still change. Set `rev` to stay on one commit.
+
+## Format a document
+
+This program formats standard input:
+
+```rust
+use {
+    graphfmt::{ChangeObserver, FiboFormatter, FormatBudget, LiteralChange, WriterSink},
+    sort_governor::{SorterConfig, SorterHandle, StaticPressure},
+    std::{io, sync::Arc},
+};
+
+/// Prints each literal that the layout changes.
+struct Print;
+
+impl ChangeObserver for Print {
+    async fn literal_changed(&mut self, change: &LiteralChange) -> io::Result<()> {
+        eprintln!("changed a value of <{}>", change.property());
+        Ok(())
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Statements are sorted in up to 256 MiB of memory, and on disk beyond.
+    let sorter = SorterHandle::spawn(
+        SorterConfig::from_fd_limit(256),
+        64,
+        Arc::new(StaticPressure::new(256 * 1024 * 1024, 0)),
+        std::env::temp_dir(),
+    );
+    let formatter = FiboFormatter::new(sorter, FormatBudget::default());
+
+    let source = tokio::io::stdin();
+    let mut output = Vec::new();
+    formatter
+        .format(source, None, &mut WriterSink(&mut output), &mut Print)
+        .await?;
+    print!("{}", String::from_utf8(output)?);
+    Ok(())
+}
+```
+
+- `FiboFormatter` reads a source once, sorts its statements, and then writes. It is
+  cheap to clone, and all clones share the memory of one sorter.
+- `WriterSink` writes to any Tokio `AsyncWrite`. Implement `DocumentSink` to send the
+  parts of the document somewhere else.
+- `ChangeObserver` is told of each
+  [literal that the layout changes](fibo-layout.md#three-changes-to-literals).
+- `FormatBudget` sets the limits on memory and nesting.
+
+## Errors
+
+`format` returns a `FormatError`. Its `exit_code` method gives the
+[exit code](exit-codes.md) that the command would end with.
+
+After an error, the sink may hold a part of the document. Write to a buffer or a
+temporary file, as the command does, and use it only when `format` has succeeded.

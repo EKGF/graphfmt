@@ -1,3 +1,5 @@
 /target/
 **/*.rs.bk
 rustc-ice-*.txt
+__pycache__/
+/_site/

@@ -1,0 +1,93 @@
+---
+title: "Contributing"
+description: "How to report a problem, build and test graphfmt, and send a change."
+permalink: /contributing/
+nav_order: 12
+grapharch:
+  subject: urn:graphfmt:website:page:contributing
+---
+
+# Contributing
+
+graphfmt is open source under the MIT licence. Issues and pull requests are welcome
+on [GitHub](https://github.com/EKGF/graphfmt).
+
+## Report a problem
+
+You do not have to be a programmer to help. If graphfmt refuses a file that you think
+it should accept, or writes something that you did not expect,
+[open an issue](https://github.com/EKGF/graphfmt/issues) with the message and, if you
+can share it, a small file that shows the problem.
+
+## Build from source
+
+```sh
+git clone https://github.com/EKGF/graphfmt
+cd graphfmt
+cargo build --release --locked
+./target/release/graphfmt --version
+```
+
+`rust-toolchain.toml` pins the Rust toolchain, and `rustup` installs it.
+
+## Principle
+
+One graph, one document. The output depends on the statements of the input and on the
+prefixes that it declares, never on their order or on blank node labels. What the
+layout cannot say is an error that names the statement. The
+[three changes of literals](fibo-layout.md#three-changes-to-literals) under `--fibo`
+are the only exception, and each one is reported.
+
+## Architecture
+
+```text
+RdfXmlReader → LiteralNormaliser → OrderingStage → DocumentWriter → DocumentSink
+```
+
+Most of the work is done in libraries of their own. Change them there:
+
+- [rdf-canonical-form](https://github.com/legra-ai/rdf-canonical-form) decides the
+  order of the statements, and sorts them on disk when there are many;
+- [rdf-xml-codec](https://github.com/legra-ai/rdf-xml-codec) reads RDF/XML, and
+  writes its layout;
+- [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI
+  splits into a prefix and a name.
+
+This repository has the command line, the changes of literals, and the choice of the
+base IRI.
+
+## Verification
+
+```sh
+./.scripts/lint-fs-io.sh
+cargo fmt --all --check
+cargo clippy --lib -- -D warnings
+cargo clippy --bins -- -D warnings
+cargo clippy --tests -- -D warnings
+cargo test --lib
+cargo test --tests
+```
+
+Two slow tests need a release build. The first formats all of FIBO, also with its
+statements in random orders. The second measures memory.
+
+```sh
+./.scripts/fetch-fibo.sh target/fibo
+GRAPHFMT_FIBO_DIR=target/fibo \
+  cargo test --release --test fibo -- --ignored --nocapture
+cargo test --release --test memory -- --ignored --nocapture
+```
+
+Write a failing test first when you correct a bug.
+
+## Commits
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with
+exactly one scope: `cli`, `fibo`, `order`, `docs`, `ci`, `deps` or `release`. CI checks
+the messages. Commits have to be signed.
+
+## This website
+
+[GraphArch](https://github.com/EKGF/grapharch) builds this website from the Markdown
+pages in `docs/site/` and the definitions in `docs/grapharch.ttl`. It is published on
+every push to `main`.

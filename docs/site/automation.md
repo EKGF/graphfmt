@@ -1,0 +1,106 @@
+---
+title: "CI and pre-commit"
+description: "How to format ontologies automatically when you commit, and check them in each pull request."
+permalink: /automation/
+nav_order: 8
+grapharch:
+  subject: urn:graphfmt:website:page:automation
+---
+
+# CI and pre-commit
+
+Formatting helps most when nobody has to remember it. Two places can do it for you:
+
+- a **commit hook** formats the files on your computer each time you commit;
+- a **CI check** makes sure that each pull request is formatted, also when someone
+  has no hook.
+
+## Before you start
+
+Format all files once, in a commit with no other changes. Its diff is large; the
+ones after it are small.
+
+```sh
+git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo
+git commit --all --message "Format the ontologies"
+```
+
+If graphfmt reports an error for a file, solve that first. See
+[what is refused](fibo-layout.md#what-is-refused).
+
+To keep that commit out of `git blame`, add its number to a file named
+`.git-blame-ignore-revs`. GitHub uses that file by itself.
+
+## With pre-commit
+
+[pre-commit](https://pre-commit.com) runs checks each time you commit.
+[Install graphfmt](install.md), install pre-commit, and add this to a file named
+`.pre-commit-config.yaml` at the top of your repository:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: graphfmt
+        name: graphfmt --fibo
+        entry: graphfmt --fibo
+        language: system
+        files: \.rdf$
+```
+
+Then run this once in each clone:
+
+```sh
+pre-commit install
+```
+
+When you commit a file that is not formatted, the hook formats it and stops the
+commit. Look at the change, add the file again, and commit again.
+
+If your RDF/XML files end in `.owl`, use `files: \.(rdf|owl)$`.
+
+**Planned:** a hook that installs graphfmt itself, so that each author needs only
+pre-commit.
+
+## With a Git hook of your own
+
+Without pre-commit, save this as `.git/hooks/pre-commit`, and make it executable with
+`chmod +x .git/hooks/pre-commit`. It refuses a commit with files that are not
+formatted:
+
+```sh
+#!/bin/sh
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.rdf' |
+  xargs -0 sh -c '[ "$#" -eq 0 ] || exec graphfmt --fibo --check "$@"' sh || {
+  echo "Format these files with graphfmt --fibo, and add them again." >&2
+  exit 1
+}
+```
+
+It checks the files as they are on disk, which can differ from what you added.
+
+## In GitHub Actions
+
+Save this as `.github/workflows/graphfmt.yml`:
+
+```yaml
+name: Ontology format
+on:
+  pull_request:
+jobs:
+  graphfmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable
+      - run: cargo +stable install --locked --git https://github.com/EKGF/graphfmt
+      - run: git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo --check
+```
+
+The check fails if a file is not formatted, and its log lists those files. Until
+graphfmt is released, the workflow compiles it, which takes a few minutes. Add
+`--rev` and a commit number to the `cargo install` line to always use the same
+version.
+
+Other CI systems work the same way: install graphfmt, and run it with `--check`. It
+ends with [exit code](exit-codes.md) 1 if a file would change.
