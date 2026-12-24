@@ -1,6 +1,6 @@
 ---
 title: "CI and pre-commit"
-description: "How to format ontologies automatically when you commit, and check them in each pull request."
+description: "How to format RDF files automatically when you commit, and check them in each pull request."
 permalink: /automation/
 nav_order: 8
 grapharch:
@@ -21,20 +21,25 @@ Format all files once, in a commit with no other changes. Its diff is large; the
 ones after it are small.
 
 ```sh
+git ls-files -z '*.ttl' | xargs -0 graphfmt
 git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo
-git commit --all --message "Format the ontologies"
+git commit --all --message "Format the RDF files"
 ```
 
+Use the first line for Turtle files, and the second for RDF/XML in
+[the FIBO layout](fibo-layout.md).
+
 If graphfmt reports an error for a file, solve that first. See
-[what is refused](fibo-layout.md#what-is-refused).
+[comments](canonical-layout.md#comments) for Turtle, and
+[what `--fibo` refuses](fibo-layout.md#what-is-refused).
 
 To keep that commit out of `git blame`, add its number to a file named
 `.git-blame-ignore-revs`. GitHub uses that file by itself.
 
 ## With pre-commit
 
-[pre-commit](https://pre-commit.com) runs checks each time you commit. Install it, and
-add this to a file named `.pre-commit-config.yaml` at the top of your repository:
+[pre-commit](https://pre-commit.com) runs checks each time you commit. Install it. For
+RDF/XML files in the FIBO layout, add this to a file named `.pre-commit-config.yaml` at the top of your repository:
 
 ```yaml
 repos:
@@ -74,6 +79,8 @@ repos:
         files: \.(rdf|owl)$
 ```
 
+For Turtle files, use this second form, with `entry: graphfmt` and `files: \.ttl$`.
+
 ## With a Git hook of your own
 
 Without pre-commit, save this as `.git/hooks/pre-commit`, and make it executable with
@@ -93,10 +100,10 @@ It checks the files as they are on disk, which can differ from what you added.
 
 ## In GitHub Actions
 
-Save this as `.github/workflows/graphfmt.yml`:
+Save this as `.github/workflows/graphfmt.yml`. It checks Turtle files:
 
 ```yaml
-name: Ontology format
+name: RDF format
 on:
   pull_request:
 jobs:
@@ -106,8 +113,11 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup update stable
       - run: cargo +stable install --locked --git https://github.com/EKGF/graphfmt
-      - run: git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo --check
+      - run: git ls-files -z '*.ttl' | xargs -0 graphfmt --check
 ```
+
+For RDF/XML in the FIBO layout, end with
+`git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo --check` instead.
 
 The check fails if a file is not formatted, and its log lists those files. Until
 graphfmt is released, the workflow compiles it, which takes a few minutes. Add

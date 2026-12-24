@@ -1,6 +1,6 @@
 ---
 title: "Use as a library"
-description: "How to format RDF/XML from a Rust program with the graphfmt crate."
+description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
 nav_order: 10
 grapharch:
@@ -23,9 +23,53 @@ tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
 
 The interface can still change. Set `rev` to stay on one commit.
 
-## Format a document
+## The canonical layout
 
-This program formats standard input:
+This program formats the Turtle document on standard input:
+
+```rust
+use {
+    graphfmt::{CanonicalFormatter, FormatBudget, ProjectLookup, WriterSink},
+    sort_governor::{SorterConfig, SorterHandle, StaticPressure},
+    std::sync::Arc,
+};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Statements are sorted in up to 256 MiB of memory, and on disk beyond.
+    let sorter = SorterHandle::spawn(
+        SorterConfig::from_fd_limit(256),
+        64,
+        Arc::new(StaticPressure::new(256 * 1024 * 1024, 0)),
+        std::env::temp_dir(),
+    );
+    let scratch = std::env::temp_dir();
+    let formatter = CanonicalFormatter::new(sorter, scratch, FormatBudget::default());
+
+    // The `.namespaces` files that count in the current directory.
+    let folder = std::env::current_dir()?;
+    let project = ProjectLookup::new().find(&folder).await?;
+
+    let source = tokio::io::stdin();
+    let document = formatter.prepare(source, None, &project).await?;
+    document.refuse_comments()?;
+    let mut output = Vec::new();
+    document.write(&mut WriterSink(&mut output)).await?;
+    print!("{}", String::from_utf8(output)?);
+    Ok(())
+}
+```
+
+- `prepare` reads the source and chooses the prefixes. Before you write anything, the
+  `PreparedDocument` tells you about them (`prefixes`) and about the comments that would
+  be lost (`comments`). Leave `refuse_comments` out to write the document without them.
+- `ProjectPrefixes::default()` stands for no `.namespaces` file.
+- `ProjectPrefixes::excluding` tells whether a file is to be left alone. The formatter
+  does not ask this itself, because it does not know the name of the file.
+
+## The FIBO layout
+
+This program formats the RDF/XML document on standard input:
 
 ```rust
 use {
@@ -75,8 +119,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Errors
 
-`format` returns a `FormatError`. Its `exit_code` method gives the
+`format`, `prepare` and `write` return a `FormatError`. Its `exit_code` method gives the
 [exit code](exit-codes.md) that the command would end with.
 
 After an error, the sink may hold a part of the document. Write to a buffer or a
-temporary file, as the command does, and use it only when `format` has succeeded.
+temporary file, as the command does, and use it only when the last call has succeeded.

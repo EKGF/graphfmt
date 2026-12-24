@@ -15,10 +15,10 @@ use it to decide what to do next. 0 means that all is well.
 | Code | Meaning | What you can do |
 | --- | --- | --- |
 | 0 | Every file was formatted, or was formatted already | Nothing |
-| 1 | `--check` found files that would change | Run the same command without `--check` |
+| 1 | `--check` found files that would change, or namespaces that are [almost the same](namespaces.md#namespaces-that-are-almost-the-same) | Run the same command without `--check`, and read the warnings |
 | 2 | The command line is not valid | Read the message; `graphfmt --help` lists the options |
-| 3 | A file is not valid RDF/XML | Go to the line and column in the message |
-| 4 | The graph cannot be written in this layout | See [what is refused](fibo-layout.md#what-is-refused) and [Namespaces](namespaces.md) |
+| 3 | A file is not valid. It can be a `.namespaces` file | Go to the line and column in the message |
+| 4 | The graph cannot be written in this layout, or comments would be lost | See [comments](canonical-layout.md#comments), [what `--fibo` refuses](fibo-layout.md#what-is-refused) and [Namespaces](namespaces.md) |
 | 5 | A file could not be read or written | Check that the file exists, and that you may change it |
 | 6 | A limit on memory or nesting was reached | See [large files](usage.md#large-files) |
 
