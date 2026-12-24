@@ -17,6 +17,10 @@ use {
 /// writes to standard output.
 #[derive(Debug, Clone, Parser)]
 #[command(name = "graphfmt", version, max_term_width = 80)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag of its own on the command line"
+)]
 pub struct Arguments {
     /// Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO
     #[arg(long)]
@@ -25,9 +29,12 @@ pub struct Arguments {
     /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:          Option<Syntax>,
+    /// Keep every comment as a comment. Without this option a remark above a
+    /// named subject becomes a `skos:editorialNote` of that subject
+    #[arg(long, conflicts_with_all = ["fibo", "remove_comments"])]
+    pub keep_comments:   bool,
     /// Leave out the comments, and also the processing instructions of XML.
-    /// Without this option comments stay with what they belong to, and a file
-    /// with processing instructions is refused
+    /// Without this option a file with processing instructions is refused
     #[arg(long, conflicts_with = "fibo")]
     pub remove_comments: bool,
     /// Write nothing; list the files that would change and exit with code 1
@@ -84,8 +91,10 @@ impl Arguments {
         }
         let comments = if self.remove_comments {
             Comments::Remove
-        } else {
+        } else if self.keep_comments {
             Comments::Keep
+        } else {
+            Comments::ToNotes
         };
         match self.syntax.or_else(|| Syntax::of_path(name)) {
             Some(syntax) => Ok(Layout::Canonical { syntax, comments }),

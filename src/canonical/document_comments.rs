@@ -14,6 +14,10 @@ pub(super) struct DocumentComments {
     pub(super) start:    LooseComments,
     pub(super) end:      LooseComments,
     pub(super) prefixes: PrefixComments,
+    /// Those that have to stay directly above the first prefix.
+    // bounded: `Group` gives back long texts in parts, and only one part
+    // comes here.
+    pub(super) attached: Vec<Comment>,
     prefix_bytes:        usize,
     limit:               usize,
     /// The syntax of the new document.
@@ -32,10 +36,31 @@ impl DocumentComments {
             start: LooseComments::new(sorter.clone()),
             end: LooseComments::new(sorter.clone()),
             prefixes: PrefixComments::new(),
+            attached: Vec::new(),
             prefix_bytes: 0,
             limit,
             syntax,
         }
+    }
+
+    /// Add the comments at the top that are above the first prefix. Without
+    /// an empty line they can be about the prefix, so they stay with it.
+    pub(super) async fn attach(
+        &mut self,
+        comments: Vec<(DocumentPlace, Comment)>,
+        stage: &mut OrderingStage,
+    ) -> Result<(), FormatError> {
+        let is_above =
+            comments.last().is_some_and(|(_, last)| !last.is_detached());
+        if is_above && self.syntax == Syntax::Turtle {
+            let comments = comments.into_iter().map(|(_, comment)| comment);
+            self.attached.extend(comments);
+        } else {
+            for comment in comments {
+                self.add(comment, stage).await?;
+            }
+        }
+        Ok(())
     }
 
     pub(super) async fn add(

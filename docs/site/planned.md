@@ -2,7 +2,7 @@
 title: "Planned features"
 description: "Features planned for graphfmt: shared prefixes, editor support and conversion between formats."
 permalink: /planned/
-nav_order: 11
+nav_order: 12
 grapharch:
   subject: urn:graphfmt:website:page:planned
 ---

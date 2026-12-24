@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 The Example Shop. -->
+
+<rdf:RDF
+    xmlns:sh="http://www.w3.org/ns/shacl#"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:skos="http://www.w3.org/2004/02/skos/core#">
+
+    <owl:Ontology rdf:about="http://example.com/shapes">
+        <skos:editorialNote>The rules for our data.
+Ada wrote them.</skos:editorialNote>
+    </owl:Ontology>
+
+    <!-- Shapes for the orders -->
+
+    <sh:NodeShape rdf:about="http://example.com/shapes#Order">
+        <skos:editorialNote>Every order needs a customer.</skos:editorialNote>
+        <!-- We could also check the date. -->
+        <sh:targetClass rdf:resource="http://schema.org/Order"/>
+    </sh:NodeShape>
+
+    <!-- <sh:NodeShape rdf:about="http://example.com/shapes#Old"/> -->
+    <sh:NodeShape rdf:about="http://example.com/shapes#Person">
+        <skos:editorialNote>This was a class before.</skos:editorialNote>
+    </sh:NodeShape>
+
+</rdf:RDF>

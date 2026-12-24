@@ -1,7 +1,13 @@
 //! What the tool prints.
 
 use {
-    crate::{ChangeObserver, LiteralChange, Omissions},
+    crate::{
+        ChangeObserver,
+        EditorialNotes,
+        FormatError,
+        LiteralChange,
+        Omissions,
+    },
     iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
     rdf_structural_model::{Literal, LiteralFacets, Subject},
     std::{fmt::Write as _, io, path::Path},
@@ -47,6 +53,45 @@ impl Console {
             first.line(),
         );
         self.warn(&line).await
+    }
+
+    /// Report the comments that became notes, and how many are `kept`.
+    pub(super) async fn notes(
+        &mut self,
+        name: &Path,
+        mut notes: EditorialNotes,
+        kept: u64,
+    ) -> Result<(), FormatError> {
+        let name = name.display();
+        let mut is_any = false;
+        while let Some(note) = notes.next().await? {
+            is_any = true;
+            let (line, subject) = (note.line(), note.subject());
+            let text = if note.is_new() {
+                format!(
+                    "this comment is now a skos:editorialNote of <{subject}>"
+                )
+            } else {
+                format!(
+                    "this comment is left out, because <{subject}> has the \
+                     same skos:editorialNote"
+                )
+            };
+            self.warn(&format!("{name}:{line}: note: {text}\n"))
+                .await
+                .map_err(FormatError::Write)?;
+        }
+        if is_any && kept > 0 {
+            let stay = if kept == 1 {
+                "comment stays a comment"
+            } else {
+                "comments stay comments"
+            };
+            self.warn(&format!("{name}: note: {kept} {stay}\n"))
+                .await
+                .map_err(FormatError::Write)?;
+        }
+        Ok(())
     }
 
     /// Report the prefixes that were generated for a document.

@@ -9,25 +9,34 @@ use {
         top::Top,
         writer::Writer,
     },
-    crate::{DocumentSink, FormatError, Syntax},
+    crate::{
+        DocumentSink,
+        EditorialNotes,
+        FormatError,
+        Syntax,
+        notes::CommentKind,
+    },
     iri_namespace::{PrefixBinding, PrefixOrigin, PrefixResolution},
-    rdf_canonical_form::OrderedGraph,
-    rdf_turtle_codec::RdfVersion,
+    rdf_canonical_form::{Comment, OrderedGraph},
+    rdf_turtle_codec::{PrefixComments, RdfVersion},
     std::path::PathBuf,
 };
 
 /// A document that was read and put in order. It tells what is worth knowing
 /// before it is written.
 pub struct PreparedDocument {
-    pub(super) graph:     OrderedGraph,
-    pub(super) prefixes:  PrefixResolution,
-    pub(super) version:   RdfVersion,
-    pub(super) omissions: Omissions,
-    pub(super) comments:  DocumentComments,
-    /// The comments that are to be kept.
-    pub(super) read:      u64,
-    pub(super) syntax:    Syntax,
-    pub(super) scratch:   PathBuf,
+    pub(super) graph:        OrderedGraph,
+    pub(super) prefixes:     PrefixResolution,
+    pub(super) version:      RdfVersion,
+    pub(super) omissions:    Omissions,
+    pub(super) comments:     DocumentComments,
+    /// How many comments stay.
+    pub(super) kept:         u64,
+    pub(super) notes:        EditorialNotes,
+    /// Whether a remark at the top becomes a note about an ontology.
+    pub(super) has_ontology: bool,
+    pub(super) syntax:       Syntax,
+    pub(super) scratch:      PathBuf,
 }
 
 impl PreparedDocument {
@@ -40,6 +49,15 @@ impl PreparedDocument {
     /// What the source has and the new document does not.
     #[must_use]
     pub const fn omissions(&self) -> Omissions { self.omissions }
+
+    /// Take the comments that became notes. This is empty the second time.
+    pub const fn take_notes(&mut self) -> EditorialNotes {
+        std::mem::replace(&mut self.notes, EditorialNotes::NONE)
+    }
+
+    /// How many comments stay comments.
+    #[must_use]
+    pub const fn kept_comments(&self) -> u64 { self.kept }
 
     /// Refuse to go on if the source has something that would be lost.
     ///
@@ -82,10 +100,25 @@ impl PreparedDocument {
             writer.comment_at_end(&comment)?;
         }
         Self::end(comments.end, &mut writer, &mut body).await?;
-        let unused = writer.unused(&mut comments.prefixes);
+        let mut unused = writer.unused(&mut comments.prefixes);
+        if self.has_ontology {
+            let first =
+                self.prefixes.prefixes().iter().find(|prefix| {
+                    writer.uses(prefix.binding().label().as_str())
+                });
+            if let Some(first) = first {
+                let namespace = first.binding().namespace().as_str();
+                for comment in std::mem::take(&mut comments.attached) {
+                    let namespace = namespace.to_owned();
+                    comments.prefixes.add_above(namespace, comment);
+                }
+                unused = Self::lower(unused, namespace, &mut comments.prefixes)
+                    .await;
+            }
+        }
         let header = writer.header(&comments.prefixes)?;
         let (read, written) = (
-            self.read,
+            self.kept,
             comments.start.count() + unused.len() as u64 + writer.comments(),
         );
         if read != written {
@@ -109,6 +142,28 @@ impl PreparedDocument {
             .map(|it| it.binding().clone())
             .filter(|binding| writer.uses(binding.label().as_str()))
             .collect())
+    }
+
+    /// Put the remarks among the comments of unused prefixes directly above
+    /// the first prefix, and return the others. At the top of the document
+    /// they would become notes when it is formatted again, although they are
+    /// not about the ontology.
+    async fn lower(
+        unused: Vec<Comment>,
+        namespace: &str,
+        prefixes: &mut PrefixComments,
+    ) -> Vec<Comment> {
+        let mut others = Vec::new();
+        for comment in unused {
+            let lines: Vec<&str> = comment.text().lines().collect();
+            if CommentKind::of(&lines).await == CommentKind::Prose {
+                let namespace = namespace.to_owned();
+                prefixes.add_above(namespace, comment);
+            } else {
+                others.push(comment);
+            }
+        }
+        others
     }
 
     /// Write the `comments` at the end, and what follows them.

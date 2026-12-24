@@ -5,6 +5,7 @@ use {
     graphfmt::{
         CanonicalFormatter,
         Comments,
+        EditorialNote,
         FormatBudget,
         FormatError,
         ProjectPrefixes,
@@ -52,6 +53,32 @@ impl Canonical {
     /// Format a Turtle document.
     pub async fn format(&self, text: &str) -> Result<String, FormatError> {
         self.convert(text, Language::Turtle, Language::Turtle).await
+    }
+
+    /// Format a document as the command does by default. Returns the comments
+    /// that became notes too.
+    pub async fn with_notes(
+        &self,
+        text: &str,
+        syntax: Language,
+    ) -> (String, Vec<EditorialNote>) {
+        let project = ProjectPrefixes::default();
+        let document = self.0.prepare(
+            text.as_bytes(),
+            None,
+            (syntax, syntax),
+            &project,
+            Comments::ToNotes,
+        );
+        let mut document = Box::pin(document).await.unwrap();
+        let mut taken = document.take_notes();
+        let mut notes = Vec::new();
+        while let Some(note) = taken.next().await.unwrap() {
+            notes.push(note);
+        }
+        let mut sink = WriterSink(Vec::new());
+        document.write(&mut sink).await.unwrap();
+        (String::from_utf8(sink.0).unwrap(), notes)
     }
 
     pub async fn convert(
@@ -126,6 +153,19 @@ impl Graph {
     pub fn iter(&self) -> impl Iterator<Item = &Triple> { self.0.iter() }
 
     pub fn len(&self) -> usize { self.0.len() }
+
+    /// These statements, and the `notes` that comments became.
+    pub async fn with_notes(self, notes: &[EditorialNote]) -> Self {
+        let mut lines = String::new();
+        for note in notes {
+            let text = note.text().replace('\\', "\\\\");
+            let text = text.replace('"', "\\\"").replace('\n', "\\n");
+            let (subject, property) = (note.subject(), EditorialNote::PROPERTY);
+            writeln!(lines, "<{subject}> <{property}> \"{text}\" .").unwrap();
+        }
+        let notes = Self::read(&lines).await;
+        Self::new(self.0.into_iter().chain(notes.0))
+    }
 
     /// The statements one by one, without any prefix.
     pub fn lines(&self) -> Vec<String> { self.0.iter().map(line).collect() }

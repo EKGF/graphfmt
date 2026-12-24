@@ -2,7 +2,7 @@
 title: "Safe to run"
 description: "A file is replaced only when its new content is complete. What graphfmt does when something goes wrong."
 permalink: /principles/safe-to-run/
-nav_order: 14
+nav_order: 15
 grapharch:
   subject: urn:graphfmt:website:page:principle-safe-to-run
 ---
