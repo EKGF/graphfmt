@@ -40,21 +40,24 @@ impl NamespacesFile {
     fn parse(path: PathBuf, text: &str) -> Result<Self, ProjectError> {
         let table: NamespacesTable = match text.parse() {
             Ok(table) => table,
-            Err(error) => return Err(ProjectError::Line { path, error }),
+            Err(error) => {
+                let error = Box::new(error);
+                return Err(ProjectError::Line { path, error });
+            },
         };
         // The patterns are relative to the folder, and so are the paths that
         // are matched.
         let mut exclusions = GitignoreBuilder::new("");
         for pattern in table.exclusions() {
             if let Err(error) = exclusions.add_line(None, pattern) {
-                let pattern = pattern.to_owned();
+                let (pattern, error) = (pattern.to_owned(), Box::new(error));
                 return Err(ProjectError::Pattern { path, pattern, error });
             }
         }
         match exclusions.build() {
             Ok(exclusions) => Ok(Self { path, table, exclusions }),
             Err(error) => {
-                let pattern = String::new();
+                let (pattern, error) = (String::new(), Box::new(error));
                 Err(ProjectError::Pattern { path, pattern, error })
             },
         }

@@ -19,7 +19,7 @@ pub enum ProjectError {
         /// The file.
         path:  PathBuf,
         /// What is wrong.
-        error: NamespacesError,
+        error: Box<NamespacesError>,
     },
     /// The pattern of a path exclusion is not valid.
     #[error("{}: '!{pattern}' is not a path pattern: {error}", path.display())]
@@ -29,7 +29,7 @@ pub enum ProjectError {
         /// The pattern.
         pattern: String,
         /// What is wrong.
-        error:   ignore::Error,
+        error:   Box<ignore::Error>,
     },
 }
 

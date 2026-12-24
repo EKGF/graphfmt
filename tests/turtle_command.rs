@@ -187,6 +187,23 @@ async fn almost_equal_namespaces_fail_the_check() {
     assert_eq!(folder.read("a.ttl").await, DOCUMENT);
 }
 
+/// The deepest nesting that the ordering limits allow does not exhaust the
+/// stack.
+#[tokio::test]
+async fn deep_nesting_can_be_written() {
+    let deep = format!(
+        "<urn:a> <urn:b> {}1 {} .",
+        "[ <urn:b> 1 ; <urn:c> ".repeat(500),
+        "]".repeat(500)
+    );
+    let folder = repository(&[("a.ttl", &deep)]).await;
+    assert_eq!(folder.run(&["a.ttl"], "").await, ran(0, "", ""));
+    assert_eq!(
+        folder.run(&["--check", "a.ttl"], "").await.code,
+        0
+    );
+}
+
 #[tokio::test]
 async fn failures_have_their_codes_and_leave_the_file() {
     let deep = format!(
