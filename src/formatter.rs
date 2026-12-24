@@ -6,9 +6,10 @@ use {
         DocumentSink,
         FormatBudget,
         FormatError,
+        SourceError,
         literal::LiteralNormaliser,
     },
-    rdf_canonical_form::OrderingStage,
+    rdf_canonical_form::{DocumentOrder, OrderingStage},
     rdf_xml_codec::{
         DocumentPrefixes,
         DocumentWriter,
@@ -58,9 +59,12 @@ impl FiboFormatter {
     ) -> Result<(), FormatError> {
         let config = self.budget.reader(length);
         let mut reader = RdfXmlReader::new(source, config);
-        let mut stage =
-            OrderingStage::open(self.sorter.clone(), self.budget.ordering())
-                .await?;
+        let mut stage = OrderingStage::open(
+            self.sorter.clone(),
+            DocumentOrder::RdfToolkit,
+            self.budget.ordering(),
+        )
+        .await?;
         let mut properties = PropertyNamespaces::new(self.budget.name_bytes());
         loop {
             let triple = match reader.next_triple().await {
@@ -68,6 +72,7 @@ impl FiboFormatter {
                 Ok(None) => break,
                 Err(error) => {
                     let position = reader.error_position();
+                    let error = SourceError::RdfXml(error);
                     return Err(FormatError::Read { error, position });
                 },
             };
@@ -79,7 +84,7 @@ impl FiboFormatter {
         }
         let prefixes =
             DocumentPrefixes::new(reader.declared_prefixes(), &properties)?;
-        let mut graph = stage.finish().await?;
+        let mut graph = Box::pin(stage.finish()).await?;
         let mut writer = DocumentWriter::new(&prefixes);
         // `--infer-base-iri`: the base is the first ontology.
         writer.start(graph.ontology())?;

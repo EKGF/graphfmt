@@ -1,0 +1,18 @@
+PREFIX : <http://empty.example/>
+PREFIX a: <http://other.example/a/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX longer: <http://long.example/ns#>
+PREFIX schema: <http://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX metadata-fbc-debt-and-equities: <http://new.example/MetadataFBCDebtAndEquities/>
+
+:s a metadata-fbc-debt-and-equities:C , owl:Class , skos:Concept ;
+    a:p schema:Person ;
+    dcterms:source
+        <http://link.example/doc/1> ,
+        <http://long.example/ns#> ,
+        <http://long.example/ns#a,b> ,
+        longer:x ,
+        <urn:isbn:1> ;
+.

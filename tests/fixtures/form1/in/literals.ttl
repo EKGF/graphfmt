@@ -1,0 +1,10 @@
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:s ex:quote "say \"hi\"" , "it's" , "back\\slash" ; ex:lines """a
+"b" """ ; ex:tab "a\tb" ; ex:return "a\rb" , "a\r\nb" ; ex:control "\u0001\u007F\uFEFF" ;
+  ex:number 1 , 01 , 1.0 , 1e0 , "1"^^xsd:int , " 1"^^xsd:integer ; ex:truth true , "1"^^xsd:boolean ;
+  ex:tag "a"@EN-us , "a"@en-GB ; ex:spaces "  a  " ; ex:empty "" ; ex:emoji "😀" .

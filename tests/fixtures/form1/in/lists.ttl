@@ -1,0 +1,10 @@
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:s ex:empty () ; ex:short ( 1 "two" ex:three ( 4 ) [] ) ;
+  ex:long ( ex:aMemberWithALongName1 ex:aMemberWithALongName2 ex:aMemberWithALongName3 ex:aMemberWithALongName4 ) ;
+  ex:nested ( [ a ex:T ; ex:p 1 ] ex:x ) ;
+  ex:broken [ rdf:first 1 ] ; ex:extra [ rdf:first 1 ; rdf:rest () ; rdfs:label "head" ] .

@@ -2,7 +2,8 @@
 //!
 //! Needs `GRAPHFMT_FIBO_DIR`, a git checkout of <https://github.com/edmcouncil/fibo>
 //! (`.scripts/fetch-fibo.sh` makes one), and a release build:
-//! `cargo test --release --test fibo -- --ignored --nocapture`.
+//! `cargo test --release --test fibo -- --ignored --nocapture`. The files in
+//! form 1 are written to the folder `GRAPHFMT_FORM1_DIR`, if it is set.
 
 mod common;
 
@@ -13,6 +14,7 @@ use {
         random::Random,
         read,
         shuffle::Shuffler,
+        turtle::{Canonical, Graph},
     },
     std::{path::PathBuf, sync::Arc},
     tokio::{sync::Semaphore, task::JoinSet},
@@ -90,6 +92,75 @@ impl Checkout {
         }
         Checked { name, identical: output == text, shuffled: same }
     }
+}
+
+/// FIBO in form 1.
+#[derive(Clone)]
+struct Form1 {
+    fibo:      Formatter,
+    canonical: Canonical,
+    root:      PathBuf,
+}
+
+impl Form1 {
+    async fn check(self, name: String) {
+        let text = read(&self.root.join(&name)).await;
+        let layout = self.fibo.format(&text).await.unwrap().0;
+        let (head, triples) = Shuffler::new(&layout).await.into_turtle();
+        let graph = Graph::new(triples);
+        let fingerprint = graph.fingerprint();
+        let mut random = Random::new(0);
+        let document = graph.shuffled(&head, &mut random);
+        let output = self.canonical.format(&document).await.unwrap();
+        let after = Graph::read(&output).await;
+        assert_eq!(after.len(), graph.len(), "{name}");
+        assert!(
+            after.fingerprint() == fingerprint,
+            "{name}: graph"
+        );
+        let again = self.canonical.format(&output).await.unwrap();
+        assert!(again == output, "{name}: a second run changes it");
+        for _ in 1..SEEDS {
+            let shuffled = graph.shuffled(&head, &mut random);
+            let from_shuffled = self.canonical.format(&shuffled).await.unwrap();
+            assert!(from_shuffled == output, "{name}: shuffled");
+        }
+        Self::keep(&name, &output).await;
+    }
+
+    async fn keep(name: &str, output: &str) {
+        let Some(folder) = std::env::var_os("GRAPHFMT_FORM1_DIR") else {
+            return;
+        };
+        let path = PathBuf::from(folder).join(name).with_extension("ttl");
+        let parent = path.parent().unwrap();
+        async_fs_io::ensure_dir(parent).await.unwrap();
+        let bytes = output.as_bytes();
+        async_fs_io::write_bytes(&path, bytes).await.unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a FIBO checkout and a release build"]
+async fn files_have_one_canonical_form_in_turtle() {
+    let checkout = Checkout::open();
+    let form = Form1 {
+        fibo:      Formatter::new(),
+        canonical: Canonical::new(),
+        root:      checkout.0.clone(),
+    };
+    let turns = Arc::new(Semaphore::new(4));
+    let mut tasks = JoinSet::new();
+    for name in checkout.files() {
+        let (form, turns) = (form.clone(), Arc::clone(&turns));
+        tasks.spawn(async move {
+            let _turn = turns.acquire_owned().await.unwrap();
+            form.check(name).await;
+        });
+    }
+    let count = tasks.join_all().await.len();
+    println!("{count} files, each from {SEEDS} random orders");
+    assert!(count >= 296);
 }
 
 #[tokio::test(flavor = "multi_thread")]

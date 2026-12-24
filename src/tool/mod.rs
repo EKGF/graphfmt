@@ -4,6 +4,7 @@ mod arguments;
 mod column;
 mod exit_code;
 mod failure;
+mod job;
 mod replace;
 mod report;
 mod run;

@@ -1,0 +1,17 @@
+PREFIX ex: <http://example.org/>
+
+ex:s a
+        ex:TypeWithALongNameThatFillsTheLine1 ,
+        ex:TypeWithALongNameThatFillsTheLine2 ,
+        ex:TypeWithALongNameThatFillsTheLine3 ;
+    ex:lines
+        ex:x ,
+        """first
+second""" ;
+    ex:one "a single value that is far too long for one line stays behind its predicate, because there is nothing to line it up with" ;
+    ex:tri
+        ex:aNameThatIsQuiteLongAndTakesALotOfRoom ,
+        ex:bNameThatIsQuiteLongAndTakesALotOfRoom ,
+        ex:cNameThatIsTooLong ;
+    ex:two ex:aNameThatIsQuiteLongAndTakesALotOfRoom , ex:bNameThatIsQuiteLongAndTakesALotOfRoom , ex:cNameThat ;
+.

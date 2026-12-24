@@ -4,19 +4,28 @@
 
 One graph, one document. The output depends on the statements of the input and
 on the prefixes it declares, never on their order or on blank node labels.
+In canonical form 1 it also depends on the `.namespaces` files of the project.
 What the layout cannot say is an error that names the statement. Never drop,
 change or repeat a statement; the three changes of literals under `--fibo` are
 the only exception, and each one is reported.
 
 ## Architecture
 
-`RdfXmlReader` (rdf-xml-codec) → `LiteralNormaliser` → `OrderingStage`
+Canonical form 1 (`src/canonical`): `TurtleReader` (rdf-turtle-codec) →
+`PrefixCollector` and `OrderingStage` → `DocumentWriter` (rdf-turtle-codec) →
+`Body` → `DocumentSink`. The body is kept, on disk when long, until the header
+is known. `src/project` finds the `.namespaces` files. Which namespaces get a
+generated prefix is decided in `src/prefixes/vocabulary.rs` alone.
+
+`--fibo` (`src/formatter.rs`): `RdfXmlReader` (rdf-xml-codec) → `LiteralNormaliser` → `OrderingStage`
 (rdf-canonical-form, sorted on disk when large) → `DocumentWriter`
 (rdf-xml-codec) → `DocumentSink`.
 
 - The order of statements belongs in
   [rdf-canonical-form](https://github.com/legra-ai/rdf-canonical-form), the
-  layout of RDF/XML in
+  layout of Turtle in
+  [rdf-turtle-codec](https://github.com/legra-ai/rdf-turtle-codec), the layout of
+  RDF/XML in
   [rdf-xml-codec](https://github.com/legra-ai/rdf-xml-codec), and where an IRI
   splits into a prefix and a name in
   [iri-namespace](https://github.com/legra-ai/iri-namespace). Change them there.
@@ -38,7 +47,7 @@ file I/O on a Tokio task.
 
 - Rust 2024, pinned nightly (`rust-toolchain.toml`); rustfmt and clippy
   config as in the other EKGF tools.
-- Conventional commits with one scope from: `cli`, `fibo`, `order`, `docs`,
+- Conventional commits with one scope from: `cli`, `fibo`, `form`, `order`, `docs`,
   `ci`, `deps`, `release`.
 - Fail fast, with no silent fallbacks. Write a regression test first for bugs.
 - Never `set -e` in shell scripts.
@@ -68,16 +77,21 @@ python3 -m unittest discover -s packaging/tests
 node --test npm/tests/launcher.test.cjs
 ```
 
-Two tests are slow and need a release build. The first formats all of FIBO at
-a pinned commit, also with its statements in random orders; the second
-measures memory.
+Some tests are slow and need a release build. The first formats all of FIBO at
+a pinned commit in both layouts, also with its statements in random orders; the
+second measures memory. The third formats the documents of the W3C tests.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo
 GRAPHFMT_FIBO_DIR=target/fibo \
   cargo test --release --test fibo -- --ignored --nocapture
 cargo test --release --test memory -- --ignored --nocapture
+./.scripts/fetch-w3c.sh target/w3c
+GRAPHFMT_W3C_DIR=target/w3c cargo test --test w3c -- --ignored --nocapture
 ```
+
+`tests/fixtures/form1/out` is the canonical form of `tests/fixtures/form1/in`.
+Look at every changed line before you replace a file there.
 
 `tests/fixtures/out` is the output of rdf-toolkit 2.0 for `tests/fixtures/in`:
 

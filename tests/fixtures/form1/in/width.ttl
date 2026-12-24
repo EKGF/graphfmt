@@ -1,0 +1,11 @@
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:s ex:one "a single value that is far too long for one line stays behind its predicate, because there is nothing to line it up with" ;
+  ex:two ex:aNameThatIsQuiteLongAndTakesALotOfRoom , ex:bNameThatIsQuiteLongAndTakesALotOfRoom , ex:cNameThat ;
+  ex:tri ex:aNameThatIsQuiteLongAndTakesALotOfRoom , ex:bNameThatIsQuiteLongAndTakesALotOfRoom , ex:cNameThatIsTooLong ;
+  a ex:TypeWithALongNameThatFillsTheLine1 , ex:TypeWithALongNameThatFillsTheLine2 , ex:TypeWithALongNameThatFillsTheLine3 ;
+  ex:lines "first\nsecond" , ex:x .

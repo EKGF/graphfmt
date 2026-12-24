@@ -2,6 +2,7 @@
 
 use {
     crate::{ChangeObserver, LiteralChange},
+    iri_namespace::{PrefixFinding, PrefixOrigin, PrefixResolution},
     rdf_structural_model::{Literal, LiteralFacets, Subject},
     std::{fmt::Write as _, io, path::Path},
     tokio::io::{AsyncWriteExt, Stderr, Stdout},
@@ -29,6 +30,36 @@ impl Console {
     pub(super) async fn warn(&mut self, line: &str) -> io::Result<()> {
         self.errors.write_all(line.as_bytes()).await?;
         self.errors.flush().await
+    }
+
+    /// Tell what is worth knowing about the prefixes of a document. Returns
+    /// whether two of its namespaces are almost equal.
+    pub(super) async fn prefixes(
+        &mut self,
+        name: &Path,
+        prefixes: &PrefixResolution,
+    ) -> io::Result<bool> {
+        let name = name.display();
+        for prefix in prefixes.prefixes() {
+            if prefix.origin() == PrefixOrigin::Generated {
+                let (label, namespace) = (
+                    prefix.binding().label(),
+                    prefix.binding().namespace(),
+                );
+                let line = format!(
+                    "{name}: warning: no prefix is declared for \
+                     <{namespace}>; it gets '{label}:'\n"
+                );
+                self.warn(&line).await?;
+            }
+        }
+        let mut is_doubtful = false;
+        for finding in prefixes.findings() {
+            is_doubtful |=
+                matches!(finding, PrefixFinding::NearDuplicate { .. });
+            self.warn(&format!("{name}: warning: {finding}\n")).await?;
+        }
+        Ok(is_doubtful)
     }
 
     pub(super) const fn changes<'a>(

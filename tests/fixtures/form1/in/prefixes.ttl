@@ -1,0 +1,7 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix unused: <http://unused.example/> .
+@prefix longer: <http://long.example/ns#> .
+@prefix : <http://empty.example/> .
+:s a <http://new.example/MetadataFBCDebtAndEquities/C> , owl:Class , <http://www.w3.org/2004/02/skos/core#Concept> ;
+  <http://purl.org/dc/terms/source> <http://link.example/doc/1> , <http://long.example/ns#x> , <http://long.example/ns#a,b> , <http://long.example/ns#> , <urn:isbn:1> ;
+  <http://other.example/a/p> <http://schema.org/Person> .

@@ -1,8 +1,16 @@
 //! [`Arguments`] — the command line.
 
 use {
+    super::{
+        failure::Failure,
+        job::{Comments, Layout},
+    },
+    crate::Syntax,
     clap::Parser,
-    std::{ffi::OsStr, path::PathBuf},
+    std::{
+        ffi::OsStr,
+        path::{Path, PathBuf},
+    },
 };
 
 /// Rewrites RDF and OWL files in one canonical layout.
@@ -15,14 +23,22 @@ use {
 pub struct Arguments {
     /// Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO
     #[arg(long)]
-    pub fibo:  bool,
+    pub fibo:            bool,
+    /// The syntax of the input. Without this option, the file name tells:
+    /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
+    #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
+    pub syntax:          Option<Syntax>,
+    /// Format a file that has comments, and leave them out. They are not part
+    /// of the graph; without this option such a file is refused
+    #[arg(long, conflicts_with = "fibo")]
+    pub remove_comments: bool,
     /// Write nothing; list the files that would change and exit with code 1
     /// if there are any
     #[arg(long)]
-    pub check: bool,
-    /// The RDF/XML files to format, or `-` for standard input
+    pub check:           bool,
+    /// The files to format, or `-` for standard input
     #[arg(value_name = "FILE")]
-    pub files: Vec<PathBuf>,
+    pub files:           Vec<PathBuf>,
 }
 
 /// What the command line asks for.
@@ -37,28 +53,46 @@ pub(super) enum Input {
 /// A command line that asks for something the tool does not do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(super) enum UsageError {
-    #[error(
-        "the default canonical form is not available yet; pass --fibo for the \
-         layout that rdf-toolkit 2.0 writes for FIBO"
-    )]
-    FormNotAvailable,
+    #[error("standard input has no file name; tell its syntax with --syntax")]
+    StandardInputWithoutSyntax,
     #[error("`-` stands for standard input and cannot be used with files")]
     StandardInputWithFiles,
 }
 
 impl Arguments {
     pub(super) fn input(&self) -> Result<Input, UsageError> {
-        if !self.fibo {
-            return Err(UsageError::FormNotAvailable);
-        }
         let is_dash = |file: &PathBuf| file.as_os_str() == OsStr::new("-");
+        let standard = || {
+            if self.fibo || self.syntax.is_some() {
+                Ok(Input::Standard)
+            } else {
+                Err(UsageError::StandardInputWithoutSyntax)
+            }
+        };
         match self.files.as_slice() {
-            [] => Ok(Input::Standard),
-            [only] if is_dash(only) => Ok(Input::Standard),
+            [] => standard(),
+            [only] if is_dash(only) => standard(),
             files if files.iter().any(is_dash) => {
                 Err(UsageError::StandardInputWithFiles)
             },
             files => Ok(Input::Files(files.to_vec())),
+        }
+    }
+
+    /// What to write for the input called `name`.
+    pub(super) fn layout(&self, name: &Path) -> Result<Layout, Failure> {
+        if self.fibo {
+            return Ok(Layout::Fibo);
+        }
+        let comments = if self.remove_comments {
+            Comments::Remove
+        } else {
+            Comments::Refuse
+        };
+        match self.syntax.or_else(|| Syntax::of_path(name)) {
+            Some(Syntax::Turtle) => Ok(Layout::Canonical { comments }),
+            Some(syntax) => Err(Failure::FormNotAvailable(syntax)),
+            None => Err(Failure::UnknownSyntax),
         }
     }
 }

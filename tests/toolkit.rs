@@ -14,7 +14,7 @@ use {
         random::Random,
         shuffle::Shuffler,
     },
-    graphfmt::{ExitCode, FormatError},
+    graphfmt::{ExitCode, FormatError, SourceError},
     rdf_xml_codec::Error as ReadError,
 };
 
@@ -182,7 +182,7 @@ async fn relative_iris_without_a_base_are_refused() {
         matches!(
                    &error,
                    FormatError::Read {
-        error: ReadError::RelativeIri { reference },
+        error: SourceError::RdfXml(ReadError::RelativeIri { reference }),
         position: Some(_),
         }
                        if &**reference == "#a"

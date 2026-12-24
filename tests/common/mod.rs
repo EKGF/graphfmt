@@ -2,8 +2,10 @@
 #![allow(dead_code, reason = "each test uses a part of it")]
 
 pub mod fingerprint;
+pub mod generate;
 pub mod random;
 pub mod shuffle;
+pub mod turtle;
 
 use {
     async_fs_io::TempDir,
