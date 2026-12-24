@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rdf:RDF [
+	<!ENTITY owl "http://www.w3.org/2002/07/owl#">
+	<!ENTITY q "http://e.x/q#">
+	<!ENTITY r "http://e.x/r#">
+	<!ENTITY rdf "http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+	<!ENTITY rdfs "http://www.w3.org/2000/01/rdf-schema#">
+	<!ENTITY xs "http://www.w3.org/2001/XMLSchema#">
+]>
+<rdf:RDF
+	xmlns:owl="http://www.w3.org/2002/07/owl#"
+	xmlns:q="http://e.x/q#"
+	xmlns:r="http://e.x/r#"
+	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+	xmlns:xs="http://www.w3.org/2001/XMLSchema#">
+	
+	<owl:Class rdf:about="http://e.x/A">
+		<rdfs:label xml:lang="en-GB">x</rdfs:label>
+		<rdfs:label xml:lang="en">x</rdfs:label>
+		<rdfs:label xml:lang="zh-hant-tw">x</rdfs:label>
+		<rdfs:label>x</rdfs:label>
+		<rdfs:label xml:lang="en-GB">y</rdfs:label>
+		<rdfs:comment></rdfs:comment>
+		<rdfs:comment>café &#128;&#127;&#159;  &quot;q&quot; &apos;a&apos; &gt;</rdfs:comment>
+		<q:p>v</q:p>
+		<r:p>v</r:p>
+	</owl:Class>
+
+</rdf:RDF>

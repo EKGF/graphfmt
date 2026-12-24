@@ -1,0 +1,94 @@
+//! [`FormatBudget`] — the memory that formatting one document may use.
+
+use {
+    iri_rfc3987::Iri,
+    rdf_canonical_form::OrderingLimits,
+    rdf_xml_codec::{Config, LengthHint, MemoryBudget, XmlLiteralMode},
+    std::num::NonZeroUsize,
+};
+
+/// The bounds on the state that is kept in memory while formatting. The
+/// statements themselves are sorted within the budget of the sort governor,
+/// and spill to disk.
+#[derive(Debug, Clone, Copy)]
+pub struct FormatBudget {
+    ordering:    OrderingLimits,
+    event_bytes: NonZeroUsize,
+    name_bytes:  NonZeroUsize,
+}
+
+impl FormatBudget {
+    /// How deep elements may nest in the source. The output never nests
+    /// deeper than this for blank nodes within the ordering limits.
+    const MAX_ELEMENT_DEPTH: usize = 8 * OrderingLimits::MAX_DEPTH;
+    /// The input buffer and the name cache of the reader.
+    const READER_BYTES: usize = 64 * 1024;
+
+    /// The bounds of the ordering stage.
+    #[must_use]
+    pub const fn with_ordering(mut self, ordering: OrderingLimits) -> Self {
+        self.ordering = ordering;
+        self
+    }
+
+    /// The longest XML tag, comment or run of text, and the longest literal.
+    #[must_use]
+    pub const fn with_event_bytes(mut self, bytes: NonZeroUsize) -> Self {
+        self.event_bytes = bytes;
+        self
+    }
+
+    /// The bytes that the namespaces of a document may take, and also the
+    /// bytes that its `rdf:ID` values may take.
+    #[must_use]
+    pub const fn with_name_bytes(mut self, bytes: NonZeroUsize) -> Self {
+        self.name_bytes = bytes;
+        self
+    }
+
+    pub(crate) const fn ordering(&self) -> OrderingLimits { self.ordering }
+
+    pub(crate) const fn name_bytes(&self) -> usize { self.name_bytes.get() }
+
+    /// The configuration of the reader for a document of `length` bytes.
+    pub(crate) fn reader(&self, length: Option<u64>) -> Config {
+        let config = Config::without_base(Self::scope(), NonZeroUsize::MAX)
+            .with_state_limits(self.event_bytes, self.event_bytes)
+            .with_max_depth(Self::nonzero(Self::MAX_ELEMENT_DEPTH))
+            .with_max_id_bytes(self.name_bytes)
+            .with_declared_prefixes(self.name_bytes)
+            // As the reader of rdf-toolkit: only the namespaces that an XML
+            // literal uses are declared in it.
+            .with_xml_literals(XmlLiteralMode::ExclusiveCanonical)
+            .with_memory_budget(MemoryBudget::new(Self::READER_BYTES))
+            .expect("the reader's budget is above its minimum");
+        match length {
+            Some(length) => config.with_length_hint(LengthHint::new(length)),
+            None => config,
+        }
+    }
+
+    /// The scope of the blank nodes of a document. They do not leave it.
+    fn scope() -> Iri<String> {
+        Iri::parse("urn:graphfmt:document")
+            .expect("the scope is an IRI")
+            .into()
+    }
+
+    const fn nonzero(value: usize) -> NonZeroUsize {
+        match NonZeroUsize::new(value) {
+            Some(value) => value,
+            None => NonZeroUsize::MIN,
+        }
+    }
+}
+
+impl Default for FormatBudget {
+    fn default() -> Self {
+        Self {
+            ordering:    OrderingLimits::default(),
+            event_bytes: Self::nonzero(16 * 1024 * 1024),
+            name_bytes:  Self::nonzero(16 * 1024 * 1024),
+        }
+    }
+}

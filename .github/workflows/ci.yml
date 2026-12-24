@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    paths-ignore: &docs-only
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
+    paths-ignore: *docs-only
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same branch or pull request supersedes the running CI.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: test ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that all file I/O goes through async-fs-io
+        if: runner.os == 'Linux'
+        run: ./.scripts/lint-fs-io.sh
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --lib -- -D warnings
+      - run: cargo clippy --locked --bins -- -D warnings
+      - run: cargo clippy --locked --tests -- -D warnings
+      - run: cargo test --locked --lib
+      - run: cargo test --locked --tests
+
+  fibo:
+    name: FIBO and memory
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: ./.scripts/fetch-fibo.sh "$RUNNER_TEMP/fibo"
+      - name: Format every RDF/XML file of FIBO
+        run: GRAPHFMT_FIBO_DIR="$RUNNER_TEMP/fibo" cargo test --locked --release --test fibo -- --ignored --nocapture
+      - name: Measure the memory for a large document
+        run: cargo test --locked --release --test memory -- --ignored --nocapture
