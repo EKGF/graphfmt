@@ -1,0 +1,34 @@
+# graphfmt
+
+A formatter for RDF and OWL files. It writes one document for one graph,
+whatever the order of the statements in the file, so that a small change to an
+ontology is a small diff, whichever editor saved it. The package installs the
+`graphfmt` command.
+
+```sh
+uv tool install graphfmt
+graphfmt --fibo ontology.rdf           # rewrite the file in place
+graphfmt --fibo --check ontology.rdf   # exit with code 1 if it would change
+```
+
+Or run it once in an isolated environment:
+
+```sh
+uvx graphfmt --fibo ontology.rdf
+```
+
+Or install in an activated Python virtual environment:
+
+```sh
+python -m pip install graphfmt
+```
+
+`--fibo` writes RDF/XML in the layout that the EDM Council's
+[rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 gives the Financial
+Industry Business Ontology (FIBO). It is the one layout that graphfmt has now.
+
+The wheel contains the native executable, so it needs no Python dependencies
+and downloads nothing when it runs. Wheels are built for Linux (glibc 2.28+) and
+Windows on x86-64 and ARM64, and for macOS 11+ on Apple silicon.
+
+See <https://ekgf.org/graphfmt/> for the documentation.

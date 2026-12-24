@@ -1,5 +1,13 @@
 /target/
 **/*.rs.bk
 rustc-ice-*.txt
+<<<<<<< HEAD
+=======
+/dist/
+/native/
+/npm-main/
+/.smoke/
+/.venv/
+>>>>>>> 1ab641d (build(release): add packages for PyPI, npm, Homebrew and crates.io behind a closed gate)
 __pycache__/
 /_site/

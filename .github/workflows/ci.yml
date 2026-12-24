@@ -2,6 +2,9 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
+    # Changes that cannot affect the build, tests or packages. GitHub does not
+    # apply path filters to tag pushes, so releases always run in full.
     paths-ignore: &docs-only
       - "docs/**"
       - "**/*.md"
@@ -11,9 +14,10 @@ on:
 permissions:
   contents: read
 # A newer push to the same branch or pull request supersedes the running CI.
+# Release tags are never cancelled: their publish jobs must not stop halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
   test:
     name: test ${{ matrix.os }}
@@ -47,3 +51,265 @@ jobs:
         run: GRAPHFMT_FIBO_DIR="$RUNNER_TEMP/fibo" cargo test --locked --release --test fibo -- --ignored --nocapture
       - name: Measure the memory for a large document
         run: cargo test --locked --release --test memory -- --ignored --nocapture
+
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: python -m unittest discover -s packaging/tests -v
+      - run: node --test npm/tests/launcher.test.cjs
+
+  npm-main:
+    runs-on: ubuntu-latest
+    needs: packaging
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: python packaging/native_packages.py --output npm-main
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-main
+          path: npm-main/*.tgz
+
+  wheels:
+    name: wheel ${{ matrix.target }}
+    # Test each native package on its target runner, including pull requests.
+    needs: [test, packaging, npm-main]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu,  runner: ubuntu-24.04,     manylinux: "2_28" }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm, manylinux: "2_28" }
+          - { target: aarch64-apple-darwin,      runner: macos-15,         manylinux: "off" }
+          - { target: x86_64-pc-windows-msvc,    runner: windows-latest,   manylinux: "off" }
+          - { target: aarch64-pc-windows-msvc,   runner: windows-11-arm,   manylinux: "off" }
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: PyO3/maturin-action@v1
+        with:
+          maturin-version: v1.15.0
+          command: build
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          rust-toolchain: nightly-2026-10-30
+          args: --release --locked --strip --out dist
+      - name: Smoke-test the installed command
+        shell: bash
+        run: |
+          python -m venv .smoke || exit $?
+          if [[ -x .smoke/bin/python ]]; then py=.smoke/bin/python; bin=.smoke/bin; else py=.smoke/Scripts/python.exe; bin=.smoke/Scripts; fi
+          "$py" -m pip install --no-index --find-links dist graphfmt || exit $?
+          python packaging/smoke_format.py "$PWD/$bin/graphfmt" || exit $?
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.target }}
+          path: dist/*.whl
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-main
+          path: npm-main
+      - name: Package the binary for standalone download, cargo-binstall and npm
+        shell: bash
+        run: |
+          if [[ -x .smoke/bin/graphfmt ]]; then exe=.smoke/bin/graphfmt; else exe=.smoke/Scripts/graphfmt.exe; fi
+          python packaging/native_packages.py --binary "$exe" --target "${{ matrix.target }}" --output native || exit $?
+      - name: Verify offline ZIP and npm installation
+        run: python packaging/smoke_native.py --output native --target "${{ matrix.target }}" --main npm-main
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binary-${{ matrix.target }}
+          path: |
+            native/*.zip
+            native/*.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-${{ matrix.target }}
+          path: native/*.tgz
+
+  sources:
+    # Pull requests build these too, so that a missing file is found there.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: PyO3/maturin-action@v1
+        with:
+          maturin-version: v1.15.0
+          command: sdist
+          args: --out dist
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - name: Package the crate and compile what was packaged
+        run: cargo package --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  pre-commit-hook:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: rustup show
+      - run: python -m pip install pre-commit
+      - name: Run the hook on a file in a new repository
+        run: python packaging/smoke_hook.py
+
+  homebrew:
+    # Installs the formula of a release, with the ZIPs of this run.
+    needs: wheels
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          pattern: binary-*
+          merge-multiple: true
+      - name: Render, check, install and test the formula
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          # Homebrew reads the version from the URL, as it does for a release.
+          release="$RUNNER_TEMP/releases/download/v$version"
+          mkdir -p "$release" || exit $?
+          cp assets/*.zip "$release/" || exit $?
+          brew tap-new --no-git ekgf/smoke || exit $?
+          formula="$(brew --repository ekgf/smoke)/Formula/graphfmt.rb"
+          python packaging/homebrew_formula.py --assets assets \
+            --base "file://$release" --output "$formula" || exit $?
+          # Newer Homebrew refuses formulae from untrusted taps; older has no `trust`.
+          brew trust ekgf/smoke 2>/dev/null || true
+          brew style ekgf/smoke/graphfmt || exit $?
+          brew install ekgf/smoke/graphfmt || exit $?
+          brew test ekgf/smoke/graphfmt || exit $?
+          python packaging/smoke_format.py "$(brew --prefix)/bin/graphfmt" || exit $?
+
+  release-gate:
+    # Every job below that can release or publish needs this gate to be open.
+    # It is closed until Cargo.toml has `publish = ["crates-io"]`.
+    runs-on: ubuntu-latest
+    outputs:
+      open: ${{ steps.gate.outputs.open }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: gate
+        run: python3 packaging/release_gate.py
+
+  publish-pypi:
+    # PyPI trusted publisher: EKGF/graphfmt, workflow ci.yml, environment pypi.
+    if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
+    needs: [release-gate, wheels, sources]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: "{wheel-*,sdist}"
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  github-release:
+    # Release assets named as [package.metadata.binstall] expects them.
+    if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
+    needs: [release-gate, wheels, homebrew]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          pattern: binary-*
+          merge-multiple: true
+      - name: Render the Homebrew formula
+        run: |
+          python3 packaging/homebrew_formula.py --assets assets --output assets/graphfmt.rb \
+            --base "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" || exit $?
+      - name: Create the release with the binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/*.zip assets/*.sha256 assets/graphfmt.rb \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes || exit $?
+
+  publish-npm:
+    if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
+    needs: [release-gate, wheels, npm-main]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: npm-*
+          path: npm-release
+          merge-multiple: true
+      - run: python packaging/publish_npm.py --output npm-release
+
+  publish-crates:
+    # crates.io trusted publisher: EKGF/graphfmt, workflow ci.yml, environment crates-io.
+    if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
+    needs: [release-gate, test, sources, github-release]
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-10-30
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

@@ -1,0 +1,37 @@
+{
+  "name": "@ekgf/graphfmt",
+  "version": "0.0.0",
+  "description": "Formatter for RDF and OWL files: one stable layout, small diffs",
+  "license": "MIT",
+  "homepage": "https://ekgf.org/graphfmt/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EKGF/graphfmt.git",
+    "directory": "npm"
+  },
+  "bin": {
+    "graphfmt": "bin/graphfmt.cjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
+  "optionalDependencies": {
+    "@ekgf/graphfmt-linux-x64": "0.0.0",
+    "@ekgf/graphfmt-linux-arm64": "0.0.0",
+    "@ekgf/graphfmt-darwin-arm64": "0.0.0",
+    "@ekgf/graphfmt-win32-x64": "0.0.0",
+    "@ekgf/graphfmt-win32-arm64": "0.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

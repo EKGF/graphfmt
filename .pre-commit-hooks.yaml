@@ -1,0 +1,8 @@
+# Hooks for https://pre-commit.com. pre-commit builds graphfmt from the source
+# of the chosen `rev`, with the dependencies in Cargo.lock.
+- id: graphfmt-fibo
+  name: graphfmt --fibo
+  description: Write RDF/XML files in the layout that FIBO uses
+  entry: graphfmt --fibo
+  language: python
+  files: \.(rdf|owl)$
