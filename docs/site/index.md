@@ -53,7 +53,8 @@ shop:desk a schema:Product ;
 shop:lamp a schema:Product ;
     schema:color "black" ;
     schema:name "Desk lamp" ;
-    schema:offers [ schema:price 40 ;
+    schema:offers [
+        schema:price 40 ;
         schema:priceCurrency "EUR"
     ] ;
 .

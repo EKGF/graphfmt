@@ -5,7 +5,8 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 ex:s
     ex:broken [ rdf:first 1 ] ;
     ex:empty rdf:nil ;
-    ex:extra [ rdfs:label "head" ;
+    ex:extra [
+        rdfs:label "head" ;
         rdf:first 1 ;
         rdf:rest rdf:nil
     ] ;
