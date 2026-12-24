@@ -45,6 +45,13 @@ file I/O on a Tokio task.
 - Every release is a patch bump (`x.y.z` → `x.y.z+1`), including breaking
   changes and new APIs. Never bump the minor or major version.
 
+## Releases
+
+`publish = false` in `Cargo.toml` is the release gate: while it is closed, no
+merge and no tag releases or publishes anything. Only the owner opens it. A new
+job that can write to the repository or publish has to need `release-gate`.
+[packaging/README.md](packaging/README.md) says how releases work.
+
 ## Verification
 
 `cog install-hook --all` installs the Git hooks from `cog.toml`.
@@ -57,6 +64,8 @@ cargo clippy --bins -- -D warnings
 cargo clippy --tests -- -D warnings
 cargo test --lib
 cargo test --tests
+python3 -m unittest discover -s packaging/tests
+node --test npm/tests/launcher.test.cjs
 ```
 
 Two tests are slow and need a release build. The first formats all of FIBO at

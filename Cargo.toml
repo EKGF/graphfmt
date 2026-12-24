@@ -7,8 +7,18 @@ rust-version = "1.99.1"
 license = "MIT"
 repository = "https://github.com/EKGF/graphfmt"
 readme = "README.md"
-# Not released yet.
+authors = ["Jacobus Geluk <jacobus.geluk@ekgf.org>"]
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/NOTICE.md", "/README.md"]
+# The release gate. While this is `false`, no merge and no tag can release or
+# publish anything, on any channel. Only `publish = ["crates-io"]` opens it:
+# read packaging/README.md first.
 publish = false
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "zip"
+disabled-strategies = ["quick-install", "compile"]
 
 [dependencies]
 async-fs-io = "0.2.22"

@@ -1,0 +1,23 @@
+# graphfmt
+
+A formatter for RDF and OWL files: one document for one graph, so that a small
+change to an ontology is a small diff.
+
+```sh
+npm install --save-dev @ekgf/graphfmt
+npx graphfmt --fibo ontology.rdf
+```
+
+`--fibo` writes RDF/XML in the layout that the EDM Council's
+[rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 gives the Financial
+Industry Business Ontology (FIBO). It is the one layout that graphfmt has now.
+
+The package requires Node.js 20 or newer. Keep optional dependencies enabled:
+they provide the native executable for your operating system, in exactly the
+same version. No install script downloads an executable or compiles one.
+
+Supported platforms: Linux with glibc 2.28+ and Windows on x64 and ARM64,
+and macOS 11+ on Apple silicon. On other platforms, or when the native package
+is missing or has another version, the command stops with an error.
+
+See <https://ekgf.org/graphfmt/> for the documentation.

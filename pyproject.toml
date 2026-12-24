@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin==1.15.0"]
+build-backend = "maturin"
+
+[project]
+name = "graphfmt"
+dynamic = ["version"]
+description = "Canonical formatter for RDF and OWL files: one stable layout, small diffs"
+readme = "packaging/PYPI_README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md"]
+authors = [{name = "Jacobus Geluk", email = "jacobus.geluk@ekgf.org"}]
+keywords = ["rdf", "owl", "ontology", "formatter", "rdf-xml", "pre-commit"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Homepage = "https://ekgf.org/graphfmt/"
+Repository = "https://github.com/EKGF/graphfmt"
+Issues = "https://github.com/EKGF/graphfmt/issues"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "Cargo.toml"
+strip = true

@@ -15,6 +15,42 @@ graphfmt --fibo --check *.rdf            # list the files that would change
 graphfmt --fibo < in.rdf > out.rdf       # standard input to standard output
 ```
 
+## Install
+
+graphfmt has not been released yet. Until it is, build it from source with a
+[Rust toolchain](https://rustup.rs):
+
+```sh
+cargo install --locked --git https://github.com/EKGF/graphfmt
+```
+
+From the first release on, install the native executable with uv:
+
+```sh
+uv tool install graphfmt
+```
+
+or in an activated Python virtual environment with `python -m pip install
+graphfmt`. pipx, Homebrew, Cargo, npm and standalone downloads will work too, on
+Linux, macOS (Apple silicon) and Windows.
+[packaging/README.md](packaging/README.md) has the state of each channel.
+
+### As a pre-commit hook
+
+With [pre-commit](https://pre-commit.com), add this to
+`.pre-commit-config.yaml`, with a commit of this repository as `rev`:
+
+```yaml
+repos:
+  - repo: https://github.com/EKGF/graphfmt
+    rev: <commit>
+    hooks:
+      - id: graphfmt-fibo
+```
+
+It formats the `.rdf` and `.owl` files of each commit. pre-commit builds
+graphfmt the first time, which needs a Rust toolchain and takes minutes.
+
 ## The layout of `--fibo`
 
 `--fibo` writes RDF/XML as the EDM Council's

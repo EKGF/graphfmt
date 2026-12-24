@@ -33,20 +33,19 @@ To keep that commit out of `git blame`, add its number to a file named
 
 ## With pre-commit
 
-[pre-commit](https://pre-commit.com) runs checks each time you commit.
-[Install graphfmt](install.md), install pre-commit, and add this to a file named
-`.pre-commit-config.yaml` at the top of your repository:
+[pre-commit](https://pre-commit.com) runs checks each time you commit. Install it, and
+add this to a file named `.pre-commit-config.yaml` at the top of your repository:
 
 ```yaml
 repos:
-  - repo: local
+  - repo: https://github.com/EKGF/graphfmt
+    rev: <commit>
     hooks:
-      - id: graphfmt
-        name: graphfmt --fibo
-        entry: graphfmt --fibo
-        language: system
-        files: \.rdf$
+      - id: graphfmt-fibo
 ```
+
+In place of `<commit>`, put the full number of the
+[latest commit of graphfmt](https://github.com/EKGF/graphfmt/commits/main/).
 
 Then run this once in each clone:
 
@@ -57,10 +56,23 @@ pre-commit install
 When you commit a file that is not formatted, the hook formats it and stops the
 commit. Look at the change, add the file again, and commit again.
 
-If your RDF/XML files end in `.owl`, use `files: \.(rdf|owl)$`.
+The hook formats files that end in `.rdf` or `.owl`. If your `.owl` files are not
+RDF/XML, add `files: \.rdf$` below the `id`.
 
-**Planned:** a hook that installs graphfmt itself, so that each author needs only
-pre-commit.
+The first time, pre-commit compiles graphfmt. That needs [Rust](install.md) and takes a
+few minutes. If you have installed graphfmt already, this uses it instead, and compiles
+nothing:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: graphfmt
+        name: graphfmt --fibo
+        entry: graphfmt --fibo
+        language: system
+        files: \.(rdf|owl)$
+```
 
 ## With a Git hook of your own
 
