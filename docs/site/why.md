@@ -31,6 +31,19 @@ the diff shows the whole file, and then:
 - **Teams have to agree on one tool**, because a second one would rewrite
   everything.
 
+## Files that change for no reason
+
+It gets worse: a file can change when nobody changed anything. Two people use
+different tools, or different versions of the same tool, such as Protégé. One of
+them opens a file and saves it. The graph is the same, but the file is not.
+
+Git only sees that the file is different. So it ends up in a pull request, and
+someone has to review it, only to find that there was nothing to review. The next
+person saves it with the other version, and it all changes back.
+
+With graphfmt, the same graph is the same file. If nothing changed, there is no diff,
+and the file is not in the pull request at all.
+
 ## An example
 
 Here is a small file with an order, a customer and two products:
@@ -100,6 +113,10 @@ Now format both versions with `graphfmt`, and compare the results:
 ```
 
 That is the whole diff: the change, and nothing else.
+
+And if they had only opened the file and saved it, without changing the color? Then
+`diff` would still report 31 changed lines. After `graphfmt`, the two files are
+identical.
 
 ## It works best when nobody has to remember it
 
