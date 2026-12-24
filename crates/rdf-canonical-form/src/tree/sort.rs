@@ -87,6 +87,9 @@ impl Sorter {
         self.nodes
     }
 
+    #[cfg(test)]
+    pub(super) fn into_nodes(self) -> Vec<Node> { self.nodes }
+
     fn sort_property(
         &mut self,
         node: usize,

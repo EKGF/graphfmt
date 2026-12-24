@@ -7,6 +7,7 @@ use {
     std::{
         io,
         path::{Path, PathBuf},
+        time::SystemTime,
     },
     tokio::io::{AsyncReadExt, AsyncSeekExt},
 };
@@ -18,10 +19,29 @@ pub(super) struct Replacement {
     target:   PathBuf,
     mode:     Mode,
     original: AsyncFile,
+    version:  Version,
     /// How many bytes of the original were the same so far.
     same:     u64,
     state:    State,
     buffer:   Vec<u8>,
+}
+
+/// Tells whether a file was written to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Version {
+    length:   u64,
+    /// Not every file system has it.
+    modified: Option<SystemTime>,
+}
+
+impl Version {
+    async fn of(path: &Path) -> Result<Self, FsError> {
+        let metadata = async_fs_io::metadata(path).await?;
+        Ok(Self {
+            length:   metadata.len(),
+            modified: metadata.modified().ok(),
+        })
+    }
 }
 
 /// What to do about a difference.
@@ -51,6 +71,7 @@ impl Replacement {
         mode: Mode,
     ) -> Result<Self, FsError> {
         Ok(Self {
+            version: Version::of(&target).await?,
             original: AsyncFile::open(&target).await?,
             target,
             mode,
@@ -60,12 +81,9 @@ impl Replacement {
         })
     }
 
-    /// The document is complete: replace the file if it differs, provided it
-    /// is still the file with the metadata `before`.
-    pub(super) async fn commit(
-        mut self,
-        before: &std::fs::Metadata,
-    ) -> Result<Outcome, Failure> {
+    /// The document is complete: replace the file if it differs, provided
+    /// that no other program changed it since [`Self::open`].
+    pub(super) async fn commit(mut self) -> Result<Outcome, Failure> {
         if matches!(self.state, State::Same) &&
             self.original.metadata().await?.len() != self.same
         {
@@ -77,7 +95,7 @@ impl Replacement {
             return Ok(Outcome::Unchanged);
         };
         if let Some(replacement) = replacement {
-            self.install(replacement, before).await?;
+            self.install(replacement).await?;
         }
         Ok(Outcome::Changed)
     }
@@ -90,12 +108,8 @@ impl Replacement {
         }
     }
 
-    async fn install(
-        &self,
-        mut replacement: TempFile,
-        before: &std::fs::Metadata,
-    ) -> Result<(), Failure> {
-        let result = self.prepare(&mut replacement, before).await;
+    async fn install(&self, mut replacement: TempFile) -> Result<(), Failure> {
+        let result = self.prepare(&mut replacement).await;
         let path = replacement.persist();
         let result = match result {
             Ok(()) => {
@@ -111,20 +125,14 @@ impl Replacement {
         result
     }
 
-    async fn prepare(
-        &self,
-        replacement: &mut TempFile,
-        before: &std::fs::Metadata,
-    ) -> Result<(), Failure> {
+    async fn prepare(&self, replacement: &mut TempFile) -> Result<(), Failure> {
         let file = replacement.file_mut()?;
         file.flush().await?;
         file.sync_all().await?;
-        let permissions = before.permissions();
+        let permissions =
+            async_fs_io::metadata(&self.target).await?.permissions();
         async_fs_io::set_permissions(replacement.path(), permissions).await?;
-        let now = async_fs_io::metadata(&self.target).await?;
-        if now.len() != before.len() ||
-            now.modified().ok() != before.modified().ok()
-        {
+        if Version::of(&self.target).await? != self.version {
             return Err(Failure::ChangedMeanwhile);
         }
         Ok(())

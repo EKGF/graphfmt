@@ -3,7 +3,7 @@
 use {
     crate::fibo::References,
     rdf_canonical_form::OrderingLimits,
-    rdf_xml_codec::{Config, LengthHint, MemoryBudget},
+    rdf_xml_codec::{Config, LengthHint, MemoryBudget, XmlLiteralMode},
     std::num::NonZeroUsize,
 };
 
@@ -61,6 +61,9 @@ impl FormatBudget {
         .with_max_depth(Self::nonzero(Self::MAX_ELEMENT_DEPTH))
         .with_max_id_bytes(self.name_bytes)
         .with_declared_prefixes(self.name_bytes)
+        // As the reader of rdf-toolkit: only the namespaces that an XML
+        // literal uses are declared in it.
+        .with_xml_literals(XmlLiteralMode::ExclusiveCanonical)
         .with_memory_budget(MemoryBudget::new(Self::READER_BYTES))
         .expect("the reader's budget is above its minimum");
         match length {

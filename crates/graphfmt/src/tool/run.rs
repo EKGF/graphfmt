@@ -105,8 +105,7 @@ impl Tool {
     ) -> Result<Outcome, Failure> {
         // A link stays a link: the file it leads to is replaced.
         let path = async_fs_io::canonicalize(name).await?;
-        let before = async_fs_io::metadata(&path).await?;
-        if !before.is_file() {
+        if !async_fs_io::metadata(&path).await?.is_file() {
             return Err(Failure::NotAFile);
         }
         let mode = if self.arguments.check {
@@ -116,7 +115,7 @@ impl Tool {
         };
         let mut replacement = Replacement::open(path.clone(), mode).await?;
         match self.format(formatter, name, &path, &mut replacement).await {
-            Ok(()) => replacement.commit(&before).await,
+            Ok(()) => replacement.commit().await,
             Err(failure) => {
                 replacement.discard().await?;
                 Err(failure)
@@ -149,11 +148,10 @@ impl Tool {
         let mut input = Spool::create(scratch).await?;
         input.fill(tokio::io::stdin()).await?;
         let path = input.path().to_owned();
-        let before = async_fs_io::metadata(&path).await?;
         let mut sink = Replacement::open(path.clone(), Mode::Check).await?;
         let name = Path::new(Self::STANDARD_INPUT);
         self.format(formatter, name, &path, &mut sink).await?;
-        sink.commit(&before).await
+        sink.commit().await
     }
 
     async fn pass_standard(

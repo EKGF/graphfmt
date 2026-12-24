@@ -12,3 +12,6 @@ pub use {
     node::{NodeId, Property, Value},
     subject::SubjectTree,
 };
+
+#[cfg(test)]
+mod oracle;
