@@ -16,6 +16,7 @@ use {
         shuffle::Shuffler,
         turtle::{Canonical, Graph},
     },
+    graphfmt::Syntax,
     std::{path::PathBuf, sync::Arc},
     tokio::{sync::Semaphore, task::JoinSet},
 };
@@ -125,14 +126,37 @@ impl Form1 {
             let from_shuffled = self.canonical.format(&shuffled).await.unwrap();
             assert!(from_shuffled == output, "{name}: shuffled");
         }
-        Self::keep(&name, &output).await;
+        Self::keep(&name, "ttl", &output).await;
     }
 
-    async fn keep(name: &str, output: &str) {
+    async fn check_rdf_xml(self, name: String) {
+        let text = read(&self.root.join(&name)).await;
+        let layout = self.fibo.format(&text).await.unwrap().0;
+        let xml = Syntax::RdfXml;
+        let convert =
+            async |text: &str| self.canonical.convert(text, xml, xml).await;
+        let output = convert(&layout).await.unwrap();
+        let graph = Fingerprint::of(&layout).await;
+        assert!(
+            Fingerprint::of(&output).await == graph,
+            "{name}: graph"
+        );
+        let again = convert(&output).await.unwrap();
+        assert!(again == output, "{name}: a second run changes it");
+        let shuffler = Shuffler::new(&layout).await;
+        for seed in 0..SEEDS {
+            let shuffled = shuffler.document(&mut Random::new(seed));
+            let from_shuffled = convert(&shuffled).await.unwrap();
+            assert!(from_shuffled == output, "{name}: shuffled");
+        }
+        Self::keep(&name, "rdf", &output).await;
+    }
+
+    async fn keep(name: &str, extension: &str, output: &str) {
         let Some(folder) = std::env::var_os("GRAPHFMT_FORM1_DIR") else {
             return;
         };
-        let path = PathBuf::from(folder).join(name).with_extension("ttl");
+        let path = PathBuf::from(folder).join(name).with_extension(extension);
         let parent = path.parent().unwrap();
         async_fs_io::ensure_dir(parent).await.unwrap();
         let bytes = output.as_bytes();
@@ -160,6 +184,29 @@ async fn files_have_one_canonical_form_in_turtle() {
     }
     let count = tasks.join_all().await.len();
     println!("{count} files, each from {SEEDS} random orders");
+    assert!(count >= 296);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a FIBO checkout and a release build"]
+async fn files_have_one_canonical_form_in_rdf_xml() {
+    let checkout = Checkout::open();
+    let form = Form1 {
+        fibo:      Formatter::new(),
+        canonical: Canonical::new(),
+        root:      checkout.0.clone(),
+    };
+    let turns = Arc::new(Semaphore::new(4));
+    let mut tasks = JoinSet::new();
+    for name in checkout.files() {
+        let (form, turns) = (form.clone(), Arc::clone(&turns));
+        tasks.spawn(async move {
+            let _turn = turns.acquire_owned().await.unwrap();
+            form.check_rdf_xml(name).await;
+        });
+    }
+    let count = tasks.join_all().await.len();
+    println!("{count} files in RDF/XML, each from {SEEDS} random orders");
     assert!(count >= 296);
 }
 

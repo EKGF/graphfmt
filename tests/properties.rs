@@ -8,6 +8,7 @@ use {
         random::Random,
         turtle::{Canonical, Graph},
     },
+    graphfmt::Syntax,
     std::collections::BTreeMap,
 };
 
@@ -35,11 +36,28 @@ async fn one_graph_has_one_document() {
             .filter(|line| line.starts_with("PREFIX"))
             .flat_map(|line| [line, "\n"])
             .collect();
+        let (turtle, rdf_xml) = (Syntax::Turtle, Syntax::RdfXml);
+        let xml = formatter.convert(&source, turtle, rdf_xml).await.unwrap();
+        let read = Graph::read_as(&xml, rdf_xml).await;
+        assert_eq!(
+            read.fingerprint(),
+            graph.fingerprint(),
+            "seed {seed}:\n{xml}"
+        );
+        let again = formatter.convert(&xml, rdf_xml, rdf_xml).await.unwrap();
+        assert_eq!(again, xml, "seed {seed}: a second run");
         for _ in 0..3 {
             let shuffled = graph.shuffled(&head, &mut random);
             let from_shuffled = formatter.format(&shuffled).await.unwrap();
             assert_eq!(from_shuffled, output, "seed {seed}: shuffled");
         }
+        let shuffled = graph.shuffled(&head, &mut random);
+        let from_shuffled = formatter.convert(&shuffled, turtle, rdf_xml);
+        assert_eq!(
+            from_shuffled.await.unwrap(),
+            xml,
+            "seed {seed}: shuffled"
+        );
     }
 }
 
@@ -111,6 +129,7 @@ impl Change {
 async fn one_more_statement_is_a_small_difference() {
     let formatter = Canonical::new();
     let mut counts = BTreeMap::<usize, usize>::new();
+    let mut xml_counts = BTreeMap::<usize, usize>::new();
     for seed in 0..GRAPHS {
         let mut random = Random::new(seed);
         let mut graph = Generated::tree(&mut random);
@@ -124,7 +143,15 @@ async fn one_more_statement_is_a_small_difference() {
         let change = Change::between(&before, &after);
         assert_eq!(change.subjects, 1, "seed {seed}: {added}");
         *counts.entry(change.lines).or_default() += 1;
+        let (from, to) = (Syntax::Turtle, Syntax::RdfXml);
+        let before = formatter.convert(&before, from, to).await.unwrap();
+        let after = formatter.convert(&after, from, to).await.unwrap();
+        let lines = Change::lines(&before, &after);
+        *xml_counts.entry(lines).or_default() += 1;
     }
+    println!("changed lines in RDF/XML: {xml_counts:?}");
+    let largest = *xml_counts.keys().next_back().unwrap();
+    assert!(largest <= 12, "{xml_counts:?}");
     let total: usize = counts.values().sum();
     let small: usize = counts.range(..=5).map(|(_, count)| count).sum();
     let largest = *counts.keys().next_back().unwrap();

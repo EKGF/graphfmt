@@ -117,6 +117,13 @@ async fn a_large_document_is_sorted_on_disk() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "takes minutes, and needs a release build"]
+async fn a_large_document_in_form_1_is_sorted_on_disk() {
+    let peak = peak("large.rdf", &document(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
 async fn a_large_turtle_document_is_sorted_on_disk() {
     let peak = peak("large.ttl", &turtle(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");

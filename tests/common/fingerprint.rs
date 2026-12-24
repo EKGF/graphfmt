@@ -3,7 +3,7 @@
 use {
     iri_rfc3987::Iri,
     rdf_structural_model::{Subject, Term, Triple},
-    rdf_xml_codec::{Config, RdfXmlReader},
+    rdf_xml_codec::{Config, RdfXmlReader, XmlLiteralMode},
     std::{
         collections::{BTreeMap, BTreeSet, hash_map::DefaultHasher},
         hash::{Hash, Hasher},
@@ -15,7 +15,8 @@ use {
 pub async fn statements(text: &str) -> Vec<Triple> {
     let iri = |text: &str| Iri::parse_owned(text.to_owned()).unwrap();
     let limit = NonZeroUsize::new(1 << 30).unwrap();
-    let config = Config::new(iri("urn:test"), iri("urn:unresolved"), limit);
+    let config = Config::new(iri("urn:test"), iri("urn:unresolved"), limit)
+        .with_xml_literals(XmlLiteralMode::ExclusiveCanonical);
     let mut reader = RdfXmlReader::new(text.as_bytes(), config);
     let mut triples = Vec::new();
     while let Some(triple) = reader.next_triple().await.unwrap() {
