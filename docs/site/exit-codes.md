@@ -1,0 +1,32 @@
+---
+title: "Exit codes"
+description: "The exit codes of graphfmt, what each one means and what to do about it."
+permalink: /exit-codes/
+nav_order: 9
+grapharch:
+  subject: urn:graphfmt:website:page:exit-codes
+---
+
+# Exit codes
+
+When a command ends, it gives its caller a number: the *exit code*. Scripts and CI
+use it to decide what to do next. 0 means that all is well.
+
+| Code | Meaning | What you can do |
+| --- | --- | --- |
+| 0 | Every file was formatted, or was formatted already | Nothing |
+| 1 | `--check` found files that would change | Run the same command without `--check` |
+| 2 | The command line is not valid | Read the message; `graphfmt --help` lists the options |
+| 3 | A file is not valid RDF/XML | Go to the line and column in the message |
+| 4 | The graph cannot be written in this layout | See [what is refused](fibo-layout.md#what-is-refused) and [Namespaces](namespaces.md) |
+| 5 | A file could not be read or written | Check that the file exists, and that you may change it |
+| 6 | A limit on memory or nesting was reached | See [large files](usage.md#large-files) |
+
+## Several files
+
+graphfmt processes all files, even if one fails. The exit code is that of the first
+failure. It is 1 only if nothing failed.
+
+With `xargs`, as on the [CI page](automation.md), any code from 1 to 125 becomes 123
+on Linux, and 1 on macOS. It still means that something needs your attention, and
+the messages say what.
