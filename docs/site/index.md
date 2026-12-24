@@ -1,6 +1,6 @@
 ---
 title: "graphfmt"
-description: "A formatter for RDF and OWL files: one graph gives one document, so a small change to an ontology is a small diff."
+description: "A formatter for graph files. It works on any RDF: data, vocabularies, SHACL shapes and ontologies. A small change is a small diff."
 permalink: /
 nav_order: 1
 grapharch:
@@ -12,62 +12,86 @@ grapharch:
     one-graph-one-document: {name: file-json, tone: primary}
     nothing-is-lost: {name: shield, tone: accent}
     safe-to-run: {name: layers, tone: primary}
-    proven-on-fibo: {name: git-branch, tone: accent}
+    tested-on-real-files: {name: git-branch, tone: accent}
 ---
 
 EKGF tool
 
 # graphfmt
 
-A formatter for RDF and OWL files. A small change to an ontology becomes a small diff.
+A formatter for graph files. A small change to a graph becomes a small diff.
 
-Ontology editors save the same statements in different orders and layouts.
-graphfmt always writes them in the same one, whichever editor saved the file.
+It works on any RDF: data, vocabularies, SHACL shapes and ontologies.
 
 [Why](why.md) [Install](install.md) [Usage](usage.md) [Source on GitHub](https://github.com/EKGF/graphfmt)
 
 ## What it does
 
-```sh
-graphfmt --fibo ontology.rdf
+From this:
+
+```turtle
+@prefix schema: <http://schema.org/> .
+@prefix shop: <https://shop.example/id/> .
+@prefix old: <https://old.example/> .
+shop:lamp schema:color "black"; a schema:Product;
+      schema:name "Desk lamp" .
+<https://shop.example/id/desk> schema:name "Standing desk" .
+shop:lamp schema:offers [ schema:price 40; schema:priceCurrency "EUR" ] .
+shop:desk a schema:Product .
 ```
 
-This reads `ontology.rdf`, puts its statements in a fixed order, and writes the
-file back in a fixed layout. Run it again and nothing changes. graphfmt changes how
-an ontology is written, not what it says, apart from
-[three small changes to literals](fibo-layout.md#three-changes-to-literals), such as
-spaces at the end of a label. It reports each of those.
+`graphfmt products.ttl` makes this:
 
-graphfmt is at an early stage. It has not been released, so for now you build
-it [from source](install.md). It has one layout, for RDF/XML: the one that the
-Financial Industry Business Ontology (FIBO) uses. More is [planned](planned.md).
+```turtle
+PREFIX shop: <https://shop.example/id/>
+PREFIX schema: <http://schema.org/>
+
+shop:desk a schema:Product ;
+    schema:name "Standing desk" ;
+.
+
+shop:lamp a schema:Product ;
+    schema:color "black" ;
+    schema:name "Desk lamp" ;
+    schema:offers [ schema:price 40 ;
+        schema:priceCurrency "EUR"
+    ] ;
+.
+```
+
+Change the color of the lamp in any tool, format again, and the diff is one line:
+
+```diff
+ shop:lamp a schema:Product ;
+-    schema:color "black" ;
++    schema:color "white" ;
+     schema:name "Desk lamp" ;
+```
 
 ## Principles
 
 ### One graph, one document
 
-The result depends on the statements in the file and the prefixes it declares.
-It does not depend on their order, or on the labels of blank nodes.
+The same statements give the same file, whatever their order was.
 
 ### Nothing is lost
 
-If the layout cannot say something that the file says, graphfmt stops, names the
-statement, and leaves the file as it was. It never drops a statement.
+What the layout cannot write is an error. No statement is dropped.
 
 ### Safe to run
 
-A file is replaced only when its new content is complete. A file that is
-formatted already is not written at all.
+A file is replaced only when its new content is complete.
 
-### Proven on FIBO
+### Tested on real files
 
-290 of the 291 files that FIBO's own commit hook formats come out the same, byte
-for byte, also after their statements were put in a random order.
+The tests cover the W3C's Turtle files and all of FIBO, a large financial ontology.
 
 ## Learn more
 
-- [Why format ontologies](why.md) shows what a noisy diff costs, with an example.
-- [The FIBO layout](fibo-layout.md) describes the layout and its few exceptions.
-- [CI and pre-commit](automation.md) keeps every file formatted without anyone
-  having to think of it.
-- [Contributing](contributing.md) says how graphfmt is built and tested.
+graphfmt has not been released yet: [build it from source](install.md).
+
+- [Why format graph files](why.md)
+- [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
+- [CI and pre-commit](automation.md)
+- [Planned features](planned.md)
+- [Contributing](contributing.md)

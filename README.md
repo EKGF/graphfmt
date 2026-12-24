@@ -1,8 +1,9 @@
 # graphfmt
 
-A formatter for RDF and OWL files. It writes one document for one graph,
-whatever the order of the statements in the file, so that a small change to an
-ontology is a small diff, whichever editor saved it.
+A formatter for graph files. It works on any RDF: data, vocabularies, SHACL shapes
+and ontologies. It writes one document for one graph, whatever the order of the
+statements in the file, so that a small change is a small diff, whichever tool
+saved it.
 
 graphfmt is at an early stage: it has not been released. It formats Turtle in
 its own canonical form, and RDF/XML in the layout that FIBO uses.

@@ -1,10 +1,11 @@
 # graphfmt
 
-A formatter for RDF and OWL files: one document for one graph, so that a small
-change to an ontology is a small diff.
+A formatter for graph files: RDF data, vocabularies, SHACL shapes and ontologies.
+It writes one document for one graph, so that a small change is a small diff.
 
 ```sh
 npm install --save-dev @ekgf/graphfmt
+npx graphfmt data.ttl
 npx graphfmt --fibo ontology.rdf
 ```
 
