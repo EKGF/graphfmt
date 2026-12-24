@@ -636,9 +636,9 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "rdf-canonical-form"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d055b2b33a174fbf3b68a32acb187f39631c1054d63c738e3df10ab016b3a71"
+checksum = "c0ddcce5419f9f29f89e75b3dba697427c79005af3ef659273ee0cea76430adf"
 dependencies = [
  "blake3",
  "futures-util",
@@ -681,9 +681,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-turtle-codec"
-version = "0.0.23"
+version = "0.0.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "945b86a423dfec14bcab1aeb1919d395fc5e3e763dca2d78b42cd33107892ff4"
+checksum = "db9467e963b8a1eb0100b1716c0736f37de09b1a38862c79b6997f176234dcd7"
 dependencies = [
  "borrow-or-share",
  "iri-namespace",
@@ -711,9 +711,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-xml-codec"
-version = "0.0.26"
+version = "0.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59fee79e1dc354f27a457671e5bf2ad43135282775109f930149c226d9e4f507"
+checksum = "2e82a91d5a28814479221fe077b6df87555c12fdca10230e2a381fdb0081b3f8"
 dependencies = [
  "borrow-or-share",
  "iri-namespace",
