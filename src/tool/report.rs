@@ -7,6 +7,7 @@ use {
         FormatError,
         LiteralChange,
         Omissions,
+        PrefixRename,
     },
     iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
     rdf_structural_model::{Literal, LiteralFacets, Subject},
@@ -90,6 +91,19 @@ impl Console {
             self.warn(&format!("{name}: note: {kept} {stay}\n"))
                 .await
                 .map_err(FormatError::Write)?;
+        }
+        Ok(())
+    }
+
+    /// Report the prefixes of a document that a `.namespaces` file replaces.
+    pub(super) async fn renames(
+        &mut self,
+        name: &Path,
+        renames: &[PrefixRename],
+    ) -> io::Result<()> {
+        for rename in renames {
+            let line = format!("{}: note: {rename}\n", name.display());
+            self.warn(&line).await?;
         }
         Ok(())
     }

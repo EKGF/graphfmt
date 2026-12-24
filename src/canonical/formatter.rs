@@ -2,6 +2,7 @@
 
 use {
     super::{
+        CanonicalOptions,
         Comments,
         PreparedDocument,
         document_comments::DocumentComments,
@@ -12,15 +13,16 @@ use {
         EditorialNotes,
         FormatBudget,
         FormatError,
+        NamespacesSurvey,
         ProjectPrefixes,
         Syntax,
         notes::NoteTaker,
-        prefixes::PrefixCollector,
+        prefixes::{ChosenPrefixes, PrefixCollector},
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
     rdf_turtle_codec::RdfVersion,
     sort_governor::SorterHandle,
-    std::path::PathBuf,
+    std::path::{Path, PathBuf},
     tokio::io::AsyncRead,
 };
 
@@ -63,7 +65,7 @@ impl CanonicalFormatter {
         length: Option<u64>,
         (from, to): (Syntax, Syntax),
         project: &ProjectPrefixes,
-        comments: Comments,
+        CanonicalOptions { precedence, comments }: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
         let mut source =
             Source::new(source, from, length, &self.budget, comments);
@@ -78,10 +80,13 @@ impl CanonicalFormatter {
             None => (0, EditorialNotes::NONE),
         };
         let (read, omissions) = source.omissions(comments);
-        let prefixes = prefixes.resolve(source.prefixes(), project).await?;
+        let ChosenPrefixes { resolution, renames } = prefixes
+            .resolve(source.prefixes(), project, precedence)
+            .await?;
         Ok(PreparedDocument {
             graph: Box::pin(stage.finish()).await?,
-            prefixes,
+            prefixes: resolution,
+            renames,
             version,
             omissions,
             comments: held,
@@ -142,5 +147,51 @@ impl CanonicalFormatter {
             intake.comment(comment).await?;
         }
         Ok(version)
+    }
+
+    /// A survey that keeps the namespaces of many documents in memory, within
+    /// the budget of one document.
+    #[must_use]
+    pub const fn new_survey(&self) -> NamespacesSurvey {
+        NamespacesSurvey::new(self.budget.name_bytes())
+    }
+
+    /// Read the document called `name` and add the namespaces that it uses to
+    /// `survey`. The files of `project` count for it. A namespace counts as
+    /// used if the document in Turtle would write a name in it.
+    ///
+    /// # Errors
+    ///
+    /// [`FormatError`].
+    pub async fn survey(
+        &self,
+        source: impl AsyncRead + Unpin + Send,
+        length: Option<u64>,
+        syntax: Syntax,
+        name: &Path,
+        project: &ProjectPrefixes,
+        survey: &mut NamespacesSurvey,
+    ) -> Result<(), FormatError> {
+        let mut source = Source::new(
+            source,
+            syntax,
+            length,
+            &self.budget,
+            Comments::Remove,
+        );
+        let limit = self.budget.name_bytes();
+        let mut prefixes =
+            PrefixCollector::open(&self.sorter, limit, Syntax::Turtle).await?;
+        while let Some(triple) = source.next().await? {
+            prefixes.observe(&triple).await?;
+        }
+        let declared = source.prefixes();
+        let is_known = |namespace: &str| {
+            let mut own = declared.iter();
+            own.any(|own| own.namespace().as_str() == namespace) ||
+                project.has(namespace)
+        };
+        let used = prefixes.used(is_known).await?;
+        survey.add(name, used, &declared, project)
     }
 }

@@ -3,6 +3,8 @@
 mod collector;
 mod links;
 mod namespaces;
+mod rename;
 mod vocabulary;
 
-pub(crate) use collector::PrefixCollector;
+pub(crate) use collector::{ChosenPrefixes, PrefixCollector};
+pub use rename::PrefixRename;

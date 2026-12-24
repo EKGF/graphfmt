@@ -13,6 +13,7 @@ use {
         DocumentSink,
         EditorialNotes,
         FormatError,
+        PrefixRename,
         Syntax,
         notes::CommentKind,
     },
@@ -27,6 +28,7 @@ use {
 pub struct PreparedDocument {
     pub(super) graph:        OrderedGraph,
     pub(super) prefixes:     PrefixResolution,
+    pub(super) renames:      Vec<PrefixRename>,
     pub(super) version:      RdfVersion,
     pub(super) omissions:    Omissions,
     pub(super) comments:     DocumentComments,
@@ -45,6 +47,10 @@ impl PreparedDocument {
     /// those that it uses.
     #[must_use]
     pub const fn prefixes(&self) -> &PrefixResolution { &self.prefixes }
+
+    /// The prefixes of the source that a `.namespaces` file replaces.
+    #[must_use]
+    pub fn renames(&self) -> &[PrefixRename] { &self.renames }
 
     /// What the source has and the new document does not.
     #[must_use]

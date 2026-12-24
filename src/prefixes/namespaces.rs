@@ -38,6 +38,9 @@ impl Namespaces {
         Ok(())
     }
 
+    /// The namespaces, without the budget.
+    pub(super) fn into_set(self) -> BTreeSet<String> { self.known }
+
     /// Ask for a prefix for each namespace.
     pub(super) fn require(self, resolver: &mut PrefixResolver) {
         for namespace in self.known {

@@ -1,0 +1,15 @@
+//! [`CanonicalOptions`] — what a caller can choose about canonical form 1.
+
+use {super::Comments, iri_namespace::PrefixPrecedence};
+
+/// What a caller can choose about canonical form 1. There is no default: each
+/// caller decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CanonicalOptions {
+    /// What happens to comments.
+    pub comments:   Comments,
+    /// Which prefix wins if both the document and a `.namespaces` file have
+    /// one for a namespace. The usual choice is the document, because a file
+    /// can come from somebody else.
+    pub precedence: PrefixPrecedence,
+}

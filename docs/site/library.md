@@ -29,7 +29,10 @@ This program formats the Turtle document on standard input:
 
 ```rust
 use {
-    graphfmt::{CanonicalFormatter, Comments, FormatBudget, ProjectLookup, Syntax, WriterSink},
+    graphfmt::{
+        CanonicalFormatter, CanonicalOptions, Comments, FormatBudget, PrefixPrecedence,
+        ProjectLookup, Syntax, WriterSink,
+    },
     sort_governor::{SorterConfig, SorterHandle, StaticPressure},
     std::sync::Arc,
 };
@@ -52,8 +55,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let source = tokio::io::stdin();
     let syntaxes = (Syntax::Turtle, Syntax::Turtle);
+    let options = CanonicalOptions {
+        comments: Comments::ToNotes,
+        precedence: PrefixPrecedence::DocumentFirst,
+    };
     let mut document = formatter
-        .prepare(source, None, syntaxes, &project, Comments::ToNotes)
+        .prepare(source, None, syntaxes, &project, options)
         .await?;
     document.refuse_omissions()?;
     let mut notes = document.take_notes();
@@ -69,6 +76,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
   and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`.
+- `PrefixPrecedence::ProjectFirst` lets the `.namespaces` files
+  [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
+  has the prefixes that change.
 - `Comments` tells what happens to comments: `ToNotes` [makes notes](comments.md) of remarks,
   as the command does; `Keep` and `Remove` leave the graph as it is.
 - Before you write anything, the `PreparedDocument` tells you about the prefixes
@@ -77,6 +87,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `refuse_omissions` out to write the document without them. `take_notes` has the comments
   that became notes.
 - `ProjectPrefixes::default()` stands for no `.namespaces` file.
+- To create or update a `.namespaces` file, as `graphfmt namespaces` does, give each document
+  to `survey` with one `NamespacesSurvey` (`new_survey` makes it), and ask that for its
+  `plan`.
 - `ProjectPrefixes::excluding` tells whether a file is to be left alone. The formatter
   does not ask this itself, because it does not know the name of the file.
 
