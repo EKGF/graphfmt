@@ -13,9 +13,12 @@ grapharch:
 graphfmt --fibo ontology.rdf
 ```
 
-`--fibo` writes RDF/XML in the layout of the Financial Industry Business Ontology
-([FIBO](https://github.com/edmcouncil/fibo)). You can use it for any ontology in
-RDF/XML; nothing in it is about finance.
+[FIBO](https://spec.edmcouncil.org/fibo/), the Financial Industry Business Ontology, is
+a large, open dictionary of financial terms, such as loan, share and bank, that both
+people and computers can read.
+
+`--fibo` writes RDF/XML in the layout of [FIBO's own files](https://github.com/edmcouncil/fibo).
+You can use it for any RDF/XML file; nothing in it is about finance.
 
 ## Where it comes from
 
