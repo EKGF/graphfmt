@@ -2,7 +2,7 @@
 
 use {
     crate::{ChangeObserver, LiteralChange},
-    iri_namespace::{PrefixFinding, PrefixOrigin, PrefixResolution},
+    iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
     rdf_structural_model::{Literal, LiteralFacets, Subject},
     std::{fmt::Write as _, io, path::Path},
     tokio::io::{AsyncWriteExt, Stderr, Stdout},
@@ -32,32 +32,37 @@ impl Console {
         self.errors.flush().await
     }
 
-    /// Tell what is worth knowing about the prefixes of a document. Returns
+    /// Report the prefixes that were generated for a document.
+    pub(super) async fn generated(
+        &mut self,
+        name: &Path,
+        prefixes: &[PrefixBinding],
+    ) -> io::Result<()> {
+        for prefix in prefixes {
+            let line = format!(
+                "{}: warning: no prefix is declared for <{}>; it gets '{}:'\n",
+                name.display(),
+                prefix.namespace(),
+                prefix.label(),
+            );
+            self.warn(&line).await?;
+        }
+        Ok(())
+    }
+
+    /// Report what may be wrong with the prefixes of a document. Returns
     /// whether two of its namespaces are almost equal.
-    pub(super) async fn prefixes(
+    pub(super) async fn findings(
         &mut self,
         name: &Path,
         prefixes: &PrefixResolution,
     ) -> io::Result<bool> {
-        let name = name.display();
-        for prefix in prefixes.prefixes() {
-            if prefix.origin() == PrefixOrigin::Generated {
-                let (label, namespace) = (
-                    prefix.binding().label(),
-                    prefix.binding().namespace(),
-                );
-                let line = format!(
-                    "{name}: warning: no prefix is declared for \
-                     <{namespace}>; it gets '{label}:'\n"
-                );
-                self.warn(&line).await?;
-            }
-        }
         let mut is_doubtful = false;
         for finding in prefixes.findings() {
             is_doubtful |=
                 matches!(finding, PrefixFinding::NearDuplicate { .. });
-            self.warn(&format!("{name}: warning: {finding}\n")).await?;
+            let line = format!("{}: warning: {finding}\n", name.display());
+            self.warn(&line).await?;
         }
         Ok(is_doubtful)
     }

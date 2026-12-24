@@ -2,7 +2,7 @@
 
 use {
     super::{ExitCode, column::Place},
-    crate::{FormatError, ProjectError, Syntax},
+    crate::{FormatError, ProjectError},
     async_fs_io::FsError,
     std::{io, path::Path},
 };
@@ -23,11 +23,6 @@ pub(super) enum Failure {
          --syntax rdf-xml"
     )]
     UnknownSyntax,
-    #[error(
-        "the canonical form is not available for {0} yet; pass --fibo for the \
-         layout that rdf-toolkit 2.0 writes for FIBO"
-    )]
-    FormNotAvailable(Syntax),
     #[error(transparent)]
     File(#[from] FsError),
     #[error(transparent)]
@@ -43,7 +38,7 @@ impl Failure {
         match self {
             Self::Format { error, .. } => error.exit_code(),
             Self::Project(error) => error.exit_code(),
-            Self::UnknownSyntax | Self::FormNotAvailable(_) => ExitCode::Usage,
+            Self::UnknownSyntax => ExitCode::Usage,
             Self::File(_) |
             Self::Stream(_) |
             Self::NotAFile |
@@ -57,7 +52,7 @@ impl Failure {
         match self {
             Self::Format {
                 place: Some(place),
-                error: FormatError::Comments { .. },
+                error: FormatError::Omissions { .. },
             } => {
                 format!(
                     "{name}:{place}: error: {self}; --remove-comments formats \

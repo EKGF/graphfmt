@@ -5,13 +5,13 @@ and ontologies. It writes one document for one graph, whatever the order of the
 statements in the file, so that a small change is a small diff, whichever tool
 saved it.
 
-graphfmt is at an early stage: it has not been released. It formats Turtle in
-its own canonical form, and RDF/XML in the layout that FIBO uses.
+graphfmt is at an early stage: it has not been released. It formats Turtle and
+RDF/XML in its own canonical form, and RDF/XML also in the layout that FIBO uses.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
 
 ```sh
-graphfmt ontology.ttl other.ttl              # rewrite the files in place
+graphfmt products.ttl ontology.rdf           # rewrite the files in place
 graphfmt --check *.ttl                       # list the files that would change
 graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
 graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
@@ -75,7 +75,7 @@ ex:Account a ex:Reviewed , owl:Class ;
 .
 ```
 
-The [design](https://legra-ai.github.io/rdf-turtle-codec/docs/deterministic-serialization/#form-1-turtle-layout)
+The [Turtle design](https://legra-ai.github.io/rdf-turtle-codec/docs/deterministic-serialization/#form-1-turtle-layout)
 has every rule. In short:
 
 - **One order.** Ontologies come first, then the other IRIs, then blank nodes.
@@ -89,8 +89,20 @@ has every rule. In short:
   that a change elsewhere in the file does not rename it.
 - **Literals** are never changed.
 
+RDF/XML has the same order, blank node labels and prefixes, and needs a few rules
+of its own:
+
+- The element of a subject is its first type; other types are `rdf:type`
+  elements. Blank nodes are nested, and labels are `rdf:nodeID`.
+- There are no entities, and every IRI is written in full.
+- The name of an element always has a prefix. A property whose IRI has no part
+  that can be such a name is an error, and so is a character that XML 1.0 does
+  not have.
+- The content of `rdf:parseType="Literal"` is written as text with the datatype
+  `rdf:XMLLiteral`, in the canonical form that the RDF/XML standard prescribes.
+
 In a test with 300 random graphs, one more statement changed at most 10 lines
-of the file, and at most 5 in 299 of them.
+of the Turtle file, and at most 5 in 299 of them.
 
 ### Prefixes
 
@@ -127,7 +139,7 @@ fails.
 
 A graph has no comments, so the canonical form has none. graphfmt does not
 remove them behind your back: it refuses a file with comments unless you pass
-`--remove-comments`.
+`--remove-comments`. The same goes for XML processing instructions.
 
 ## The layout of `--fibo`
 

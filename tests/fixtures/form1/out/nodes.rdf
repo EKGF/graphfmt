@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:ex="http://example.org/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+
+    <rdf:Description rdf:about="http://example.org/a">
+        <ex:p rdf:nodeID="cac3f9a4563f626cd"/>
+        <ex:q>
+            <rdf:Description>
+                <ex:only rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</ex:only>
+            </rdf:Description>
+        </ex:q>
+    </rdf:Description>
+
+    <rdf:Description rdf:about="http://example.org/b">
+        <ex:p rdf:nodeID="cac3f9a4563f626cd"/>
+    </rdf:Description>
+
+    <rdf:Description rdf:nodeID="cb15a6a27c24e7550">
+        <ex:next rdf:nodeID="c45d4574abf9d11eb"/>
+        <ex:v rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</ex:v>
+    </rdf:Description>
+
+    <rdf:Description rdf:nodeID="c45d4574abf9d11eb">
+        <ex:next rdf:nodeID="cb15a6a27c24e7550"/>
+    </rdf:Description>
+
+    <rdf:Description rdf:nodeID="cd93bb314fe94f366">
+        <ex:next rdf:nodeID="cd93bb314fe94f366"/>
+    </rdf:Description>
+
+    <rdf:Description>
+        <ex:top rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</ex:top>
+    </rdf:Description>
+
+    <rdf:Description rdf:nodeID="cac3f9a4563f626cd">
+        <ex:v rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</ex:v>
+        <ex:w>
+            <rdf:Description>
+                <ex:deep rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</ex:deep>
+            </rdf:Description>
+        </ex:w>
+    </rdf:Description>
+
+</rdf:RDF>

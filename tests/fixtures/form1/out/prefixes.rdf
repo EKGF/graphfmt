@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:a="http://other.example/a/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:dcterms="http://purl.org/dc/terms/"
+    xmlns:metadata-fbc-debt-and-equities="http://new.example/MetadataFBCDebtAndEquities/">
+
+    <metadata-fbc-debt-and-equities:C rdf:about="http://empty.example/s">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Class"/>
+        <rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <a:p rdf:resource="http://schema.org/Person"/>
+        <dcterms:source rdf:resource="http://link.example/doc/1"/>
+        <dcterms:source rdf:resource="http://long.example/ns#"/>
+        <dcterms:source rdf:resource="http://long.example/ns#a,b"/>
+        <dcterms:source rdf:resource="http://long.example/ns#x"/>
+        <dcterms:source rdf:resource="urn:isbn:1"/>
+    </metadata-fbc-debt-and-equities:C>
+
+</rdf:RDF>

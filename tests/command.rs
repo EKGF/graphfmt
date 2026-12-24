@@ -116,8 +116,7 @@ async fn usage_errors_have_code_2() {
     folder.write("a.rdf", INPUT).await;
     folder.write("a.txt", INPUT).await;
     for (arguments, message) in [
-        (&["a.rdf"][..], "not available for RDF/XML yet"),
-        (&["a.txt"], "does not tell the syntax"),
+        (&["a.txt"][..], "does not tell the syntax"),
         (&[], "standard input has no file name"),
         (
             &["--fibo", "-", "a.rdf"],

@@ -1,6 +1,6 @@
 ---
 title: "The canonical layout"
-description: "The layout that graphfmt writes for Turtle files: one order, one rule for long lines, and what happens to blank nodes and comments."
+description: "The layout that graphfmt writes for Turtle and RDF/XML files: one order, one rule for long lines, and what happens to blank nodes and comments."
 permalink: /canonical-layout/
 nav_order: 6
 grapharch:
@@ -9,21 +9,7 @@ grapharch:
 
 # The canonical layout
 
-This is the layout that graphfmt writes when you give no option:
-
-```sh
-graphfmt shop.ttl
-```
-
-*Canonical* means that there is one right way to write each graph. The order in the
-file and the labels of blank nodes make no difference. It works for every Turtle
-file: data, vocabularies, SHACL shapes and ontologies.
-
-> **Turtle only, for now.** The canonical layout for RDF/XML is
-> [planned](planned.md). Until then, an RDF/XML file needs
-> [`--fibo`](fibo-layout.md).
-
-## An example
+`graphfmt shop.ttl` writes this:
 
 ```turtle
 PREFIX ex: <http://example.com/shop#>
@@ -52,6 +38,9 @@ ex:order-7 a schema:Order ;
 Every property ends with `;`, and the full stop has a line of its own. So when you
 add a property at the end, no other line changes.
 
+*Canonical* means that there is one right way to write each graph. The order in the
+file and the labels of blank nodes make no difference.
+
 ## The rules
 
 - **One order.** Ontologies come first, then the other subjects with an IRI, then
@@ -72,6 +61,43 @@ add a property at the end, no other line changes.
 The [full description](https://legra-ai.github.io/rdf-turtle-codec/docs/deterministic-serialization/#form-1-turtle-layout)
 has every detail.
 
+## RDF/XML
+
+`graphfmt shop.rdf` writes this:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:schema="http://schema.org/">
+
+    <schema:Product rdf:about="https://shop.example/id/desk">
+        <schema:name>Standing desk</schema:name>
+    </schema:Product>
+
+    <schema:Product rdf:about="https://shop.example/id/lamp">
+        <schema:color>black</schema:color>
+        <schema:offers>
+            <rdf:Description>
+                <schema:price rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">40</schema:price>
+            </rdf:Description>
+        </schema:offers>
+    </schema:Product>
+
+</rdf:RDF>
+```
+
+The order, the blank nodes, the prefixes and the values follow the rules above. RDF/XML
+has a few more:
+
+- The element of a subject is its first type.
+- There are no entities, and every IRI is written in full.
+- A property needs a name that XML allows. If its IRI has none, graphfmt stops with an
+  error. It does the same for the few control characters that XML does not have.
+- An XML literal is written as text, with its datatype.
+
+For the layout that FIBO uses, see [`--fibo`](fibo-layout.md).
+
 ## Comments
 
 Comments are not part of the graph, and the canonical layout does not have them yet.
@@ -83,7 +109,8 @@ shop.ttl:2:1: error: the document has 1 comment, which a graph cannot hold; --re
 ```
 
 If you do not need the comments, `--remove-comments` formats the file without them.
-Keeping comments is [planned](planned.md).
+The same goes for XML comments and processing instructions. Keeping comments is
+[planned](planned.md).
 
 ## Not the same as RDFC-1.0
 

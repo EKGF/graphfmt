@@ -13,7 +13,7 @@ use {
     },
 };
 
-/// Rewrites RDF and OWL files in one canonical layout.
+/// Rewrites graph files in one canonical layout.
 ///
 /// Files are replaced in place, each one only after it was formatted
 /// completely. Without files, or with `-`, the tool reads standard input and
@@ -28,8 +28,9 @@ pub struct Arguments {
     /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:          Option<Syntax>,
-    /// Format a file that has comments, and leave them out. They are not part
-    /// of the graph; without this option such a file is refused
+    /// Format a file that has comments or processing instructions, and leave
+    /// them out. They are not part of the graph; without this option such a
+    /// file is refused
     #[arg(long, conflicts_with = "fibo")]
     pub remove_comments: bool,
     /// Write nothing; list the files that would change and exit with code 1
@@ -90,8 +91,7 @@ impl Arguments {
             Comments::Refuse
         };
         match self.syntax.or_else(|| Syntax::of_path(name)) {
-            Some(Syntax::Turtle) => Ok(Layout::Canonical { comments }),
-            Some(syntax) => Err(Failure::FormNotAvailable(syntax)),
+            Some(syntax) => Ok(Layout::Canonical { syntax, comments }),
             None => Err(Failure::UnknownSyntax),
         }
     }

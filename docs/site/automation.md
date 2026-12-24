@@ -21,13 +21,12 @@ Format all files once, in a commit with no other changes. Its diff is large; the
 ones after it are small.
 
 ```sh
-git ls-files -z '*.ttl' | xargs -0 graphfmt
-git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo
+git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt
 git commit --all --message "Format the RDF files"
 ```
 
-Use the first line for Turtle files, and the second for RDF/XML in
-[the FIBO layout](fibo-layout.md).
+For RDF/XML in [the FIBO layout](fibo-layout.md), use `graphfmt --fibo` and only the
+`.rdf` files.
 
 If graphfmt reports an error for a file, solve that first. See
 [comments](canonical-layout.md#comments) for Turtle, and
@@ -79,7 +78,8 @@ repos:
         files: \.(rdf|owl)$
 ```
 
-For Turtle files, use this second form, with `entry: graphfmt` and `files: \.ttl$`.
+For [the canonical layout](canonical-layout.md), use this second form, with
+`entry: graphfmt` and `files: \.(ttl|rdf)$`.
 
 ## With a Git hook of your own
 
@@ -100,7 +100,7 @@ It checks the files as they are on disk, which can differ from what you added.
 
 ## In GitHub Actions
 
-Save this as `.github/workflows/graphfmt.yml`. It checks Turtle files:
+Save this as `.github/workflows/graphfmt.yml`. It checks Turtle and RDF/XML files:
 
 ```yaml
 name: RDF format
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup update stable
       - run: cargo +stable install --locked --git https://github.com/EKGF/graphfmt
-      - run: git ls-files -z '*.ttl' | xargs -0 graphfmt --check
+      - run: git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt --check
 ```
 
 For RDF/XML in the FIBO layout, end with

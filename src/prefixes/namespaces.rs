@@ -2,7 +2,7 @@
 
 use {
     crate::FormatError,
-    iri_namespace::{IriSplit, PrefixResolver},
+    iri_namespace::PrefixResolver,
     iri_rfc3987::Iri,
     std::collections::BTreeSet,
 };
@@ -24,12 +24,8 @@ impl Namespaces {
         Self { known: BTreeSet::new(), limit, left: limit }
     }
 
-    /// Add the namespace of `split`.
-    pub(super) fn add(
-        &mut self,
-        split: &IriSplit<'_>,
-    ) -> Result<(), FormatError> {
-        let namespace = split.namespace();
+    /// Add a namespace, cut from an IRI.
+    pub(super) fn add(&mut self, namespace: &str) -> Result<(), FormatError> {
         if self.known.contains(namespace) {
             return Ok(());
         }
@@ -45,8 +41,9 @@ impl Namespaces {
     /// Ask for a prefix for each namespace.
     pub(super) fn require(self, resolver: &mut PrefixResolver) {
         for namespace in self.known {
-            let namespace = Iri::parse_owned(namespace)
-                .expect("a namespace cut from an IRI at a separator is an IRI");
+            let namespace = Iri::parse_owned(namespace).expect(
+                "the first part of an IRI, longer than its scheme, is an IRI",
+            );
             resolver.require(&namespace);
         }
     }

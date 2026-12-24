@@ -4,7 +4,13 @@ use {
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
-    rdf_xml_codec::{Config, LengthHint, MemoryBudget, XmlLiteralMode},
+    rdf_xml_codec::{
+        Config,
+        Form1Writer,
+        LengthHint,
+        MemoryBudget,
+        XmlLiteralMode,
+    },
     std::num::NonZeroUsize,
     tokio::io::AsyncRead,
 };
@@ -70,6 +76,13 @@ impl FormatBudget {
             Some(length) => config.with_length_hint(LengthHint::new(length)),
             None => config,
         }
+    }
+
+    /// The configuration of the reader for a document that is written in form
+    /// 1. A list with literals nests as deep as it is long.
+    pub(crate) fn form_1_reader(&self, length: Option<u64>) -> Config {
+        let depth = Self::nonzero(Form1Writer::MAX_DEPTH);
+        self.reader(length).with_max_depth(depth)
     }
 
     /// A reader for a Turtle document of `length` bytes.

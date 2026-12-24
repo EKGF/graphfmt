@@ -1,12 +1,13 @@
-//! Turtle documents: read, compared, written in another order.
+//! Graphs in form 1: read, compared, written in another order.
 
 use {
-    super::random::Random,
+    super::{fingerprint::statements, random::Random},
     graphfmt::{
         CanonicalFormatter,
         FormatBudget,
         FormatError,
         ProjectPrefixes,
+        Syntax as Language,
         WriterSink,
     },
     iri_rfc3987::Iri,
@@ -47,9 +48,20 @@ impl Canonical {
         Self(CanonicalFormatter::new(sorter, scratch, budget))
     }
 
+    /// Format a Turtle document.
     pub async fn format(&self, text: &str) -> Result<String, FormatError> {
+        self.convert(text, Language::Turtle, Language::Turtle).await
+    }
+
+    pub async fn convert(
+        &self,
+        text: &str,
+        from: Language,
+        to: Language,
+    ) -> Result<String, FormatError> {
         let project = ProjectPrefixes::default();
-        let document = self.0.prepare(text.as_bytes(), None, &project);
+        let text = text.as_bytes();
+        let document = self.0.prepare(text, None, (from, to), &project);
         let mut sink = WriterSink(Vec::new());
         Box::pin(document).await?.write(&mut sink).await?;
         Ok(String::from_utf8(sink.0).unwrap())
@@ -70,6 +82,13 @@ impl Graph {
             }
         }
         Self(distinct)
+    }
+
+    pub async fn read_as(text: &str, language: Language) -> Self {
+        match language {
+            Language::Turtle => Self::read(text).await,
+            Language::RdfXml => Self::new(statements(text).await),
+        }
     }
 
     pub async fn read(text: &str) -> Self {
