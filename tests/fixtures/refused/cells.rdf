@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:swrl="http://www.w3.org/2003/11/swrl#"><swrl:Imp rdf:about="http://e.x/rule"><swrl:body><swrl:AtomList><rdf:first rdf:resource="http://e.x/atom"/><rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></swrl:AtomList></swrl:body></swrl:Imp></rdf:RDF>

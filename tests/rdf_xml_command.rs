@@ -2,7 +2,10 @@
 
 mod common;
 
-use common::Folder;
+use {
+    common::{Folder, turtle::Graph},
+    graphfmt::Syntax,
+};
 
 const INPUT: &str = include_str!("fixtures/in/lists.rdf");
 
@@ -47,6 +50,27 @@ async fn the_layout_of_the_source_makes_no_difference() {
         folder.read("a.rdf").await,
         folder.read("b.rdf").await
     );
+}
+
+/// The entities of a document type are gone, and what they stand for stays.
+#[tokio::test]
+async fn entities_are_written_out() {
+    let input = include_str!("fixtures/form1/in/entities.rdf");
+    let expected = include_str!("fixtures/form1/out/entities.rdf");
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    folder.write("a.rdf", input).await;
+    let ran = folder.run(&["a.rdf"], "").await;
+    assert_eq!((ran.code, ran.errors.as_str()), (0, ""));
+    assert_eq!(folder.read("a.rdf").await, expected);
+    assert_eq!(
+        folder.run(&["--check", "a.rdf"], "").await.code,
+        0
+    );
+    let xml = Syntax::RdfXml;
+    let before = Graph::read_as(input, xml).await.fingerprint();
+    let after = Graph::read_as(expected, xml).await.fingerprint();
+    assert_eq!(before, after);
 }
 
 #[tokio::test]

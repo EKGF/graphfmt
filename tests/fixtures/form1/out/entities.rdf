@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+    xmlns:shop="http://example.com/shop#">
+
+    <owl:Class rdf:about="http://example.com/shop#Loaf">
+        <rdfs:subClassOf rdf:resource="http://example.com/shop#Product"/>
+        <rdfs:label>Loaf of The Example Bakery &amp; Sons</rdfs:label>
+        <shop:weight rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">0.8</shop:weight>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://example.com/shop#Product"/>
+
+</rdf:RDF>

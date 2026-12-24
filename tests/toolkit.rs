@@ -127,6 +127,13 @@ async fn what_the_layout_cannot_say_is_refused() {
             include_str!("fixtures/refused/shapes.rdf"),
             "cannot write the type rdf:Description of <http://e.x/A>",
         ),
+        // The lists of SWRL rules, which rdf-toolkit writes without the types.
+        (
+            include_str!("fixtures/refused/cells.rdf"),
+            "cannot write the collection under \
+             <http://www.w3.org/2003/11/swrl#body> of <http://e.x/rule>: a \
+             cell of the collection has an rdf:type",
+        ),
     ] {
         let error = formatter.format(input).await.unwrap_err();
         assert_eq!(error.to_string(), expected);

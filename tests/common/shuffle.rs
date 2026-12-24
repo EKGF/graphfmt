@@ -18,7 +18,11 @@ pub struct Shuffler {
 
 impl Shuffler {
     pub async fn new(text: &str) -> Self {
-        let start = text.find("]>\n").unwrap() + "]>\n".len();
+        // The canonical layout has no document type.
+        let start = text.find("]>\n").map_or_else(
+            || text.find("<rdf:RDF").unwrap(),
+            |end| end + "]>\n".len(),
+        );
         let end = start + text[start..].find('>').unwrap();
         // Two entities can be written as one string; expand them here.
         let mut root = text[start..end].trim_end_matches('/').to_owned();
