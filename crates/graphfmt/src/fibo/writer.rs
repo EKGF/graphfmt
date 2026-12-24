@@ -1,14 +1,17 @@
 //! [`Writer`] — the document, subject by subject.
 
-use std::borrow::Cow;
-
-use iri_namespace::{RdfToolkitName, RdfToolkitNameError};
-use iri_rfc3987::Iri;
-use rdf_canonical_form::{NodeId, Property, SubjectTree, Value};
-use rdf_structural_model::{Literal, LiteralFacets, Subject};
-
-use super::{
-    FormError, NameRole, indent::IndentedXml, namespaces::NamespaceTable,
+use {
+    super::{
+        FormError,
+        NameRole,
+        indent::IndentedXml,
+        namespaces::NamespaceTable,
+    },
+    iri_namespace::{RdfToolkitName, RdfToolkitNameError},
+    iri_rfc3987::Iri,
+    rdf_canonical_form::{NodeId, Property, SubjectTree, Value},
+    rdf_structural_model::{Literal, LiteralFacets, Subject},
+    std::borrow::Cow,
 };
 
 const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
@@ -28,8 +31,8 @@ const ELEMENT_TYPES: [&str; 3] = [
 pub(crate) struct Writer<'a> {
     table: &'a NamespaceTable,
     /// The prefix of the RDF namespace.
-    rdf: String,
-    xml: IndentedXml,
+    rdf:   String,
+    xml:   IndentedXml,
 }
 
 /// The element of a subject.
@@ -44,7 +47,11 @@ impl<'a> Writer<'a> {
     const FULL: usize = 64 * 1024;
 
     pub(crate) fn new(table: &'a NamespaceTable) -> Self {
-        Self { table, rdf: String::new(), xml: IndentedXml::default() }
+        Self {
+            table,
+            rdf: String::new(),
+            xml: IndentedXml::default(),
+        }
     }
 
     /// Write everything before the first subject.
@@ -55,8 +62,9 @@ impl<'a> Writer<'a> {
         let table = self.table;
         let root = format!("{}RDF", NamespaceTable::RDF);
         let root = self.element_name(&root, NameRole::Type)?;
-        self.rdf = root.prefix().to_owned();
+        let rdf = root.prefix().to_owned();
         let root = Self::qualified(root);
+        self.rdf = rdf;
         self.xml.raw("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         self.xml.end_line();
         self.xml.raw("<!DOCTYPE rdf:RDF [");
@@ -141,9 +149,7 @@ impl<'a> Writer<'a> {
             .iter()
             .find(|property| property.predicate().as_str() == RDF_TYPE)
             .map_or(&[][..], Property::values);
-        let is = |value: &Value, iri: &str| {
-            matches!(value, Value::Iri(value) if value.as_str() == iri)
-        };
+        let is = |value: &Value, iri: &str| matches!(value, Value::Iri(value) if value.as_str() == iri);
         if types.iter().any(|value| is(value, RDF_DESCRIPTION)) {
             let subject = Self::named(tree.subject(node));
             return Err(FormError::DescriptionType { subject });
@@ -227,7 +233,8 @@ impl<'a> Writer<'a> {
         members: &[&Value],
     ) -> Result<(), FormError> {
         let rdf = self.rdf.clone();
-        self.xml.attribute(&[&rdf, ":parseType"], None, "Collection")?;
+        self.xml
+            .attribute(&[&rdf, ":parseType"], None, "Collection")?;
         for member in members {
             match member {
                 Value::Node(node) => self.node(tree, *node)?,

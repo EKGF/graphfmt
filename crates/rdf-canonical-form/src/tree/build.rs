@@ -81,7 +81,8 @@ impl Builder {
                     last.values.push(value);
                 },
                 _ => {
-                    properties.push(Property { predicate, values: vec![value] })
+                    properties
+                        .push(Property { predicate, values: vec![value] });
                 },
             }
         }

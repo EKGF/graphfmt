@@ -1,12 +1,12 @@
 //! [`FormatError`] — why a document was not formatted.
 
-use std::io;
-
-use rdf_canonical_form::OrderingError;
-use rdf_xml_codec::{DocumentPosition, Error as ReadError};
-use sort_governor::SorterError;
-
-use crate::{ExitCode, FormError};
+use {
+    crate::{ExitCode, FormError},
+    rdf_canonical_form::OrderingError,
+    rdf_xml_codec::{DocumentPosition, Error as ReadError},
+    sort_governor::SorterError,
+    std::io,
+};
 
 /// Why a document was not formatted.
 #[derive(Debug, thiserror::Error)]
@@ -15,7 +15,7 @@ pub enum FormatError {
     #[error("{error}")]
     Read {
         /// What the reader found.
-        error: ReadError,
+        error:    ReadError,
         /// Where, if the error is about the document.
         position: Option<DocumentPosition>,
     },
@@ -41,30 +41,32 @@ impl FormatError {
     #[must_use]
     pub const fn exit_code(&self) -> ExitCode {
         match self {
-            Self::Read { error, .. } => match error {
-                ReadError::Io(_) => ExitCode::Io,
-                ReadError::InputLimit { .. }
-                | ReadError::IdLimit { .. }
-                | ReadError::PrefixLimit { .. }
-                | ReadError::EventLimit { .. }
-                | ReadError::LiteralLimit { .. }
-                | ReadError::DepthLimit { .. }
-                | ReadError::EntityDepthLimit { .. }
-                | ReadError::EntityExpansionLimit { .. } => ExitCode::Budget,
-                _ => ExitCode::Parse,
+            Self::Read { error, .. } => {
+                match error {
+                    ReadError::Io(_) => ExitCode::Io,
+                    ReadError::InputLimit { .. } |
+                    ReadError::IdLimit { .. } |
+                    ReadError::PrefixLimit { .. } |
+                    ReadError::EventLimit { .. } |
+                    ReadError::LiteralLimit { .. } |
+                    ReadError::DepthLimit { .. } |
+                    ReadError::EntityDepthLimit { .. } |
+                    ReadError::EntityExpansionLimit { .. } => ExitCode::Budget,
+                    _ => ExitCode::Parse,
+                }
             },
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
-                SorterError::Io(_)
-                | SorterError::Encode(_)
-                | SorterError::Decode(_)
-                | SorterError::SessionFailed
-                | SorterError::ReplaySourceFailed
-                | SorterError::ReplayInUse
-                | SorterError::Worker(_)
-                | SorterError::Gone,
-            ))
-            | Self::Write(_) => ExitCode::Io,
+                SorterError::Io(_) |
+                SorterError::Encode(_) |
+                SorterError::Decode(_) |
+                SorterError::SessionFailed |
+                SorterError::ReplaySourceFailed |
+                SorterError::ReplayInUse |
+                SorterError::Worker(_) |
+                SorterError::Gone,
+            )) |
+            Self::Write(_) => ExitCode::Io,
             Self::Order(_) | Self::Form(_) => ExitCode::Form,
             Self::Namespaces { .. } => ExitCode::Budget,
         }

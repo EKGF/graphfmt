@@ -137,7 +137,7 @@ impl Sorter {
             KeyEncoder::encode(&self.nodes, collections, node, self.key_bytes)
                 .map_err(|KeyTooLong| {
                     OrderingError::Budget(Budget::KeyBytes {
-                        subject: self.top(),
+                        subject: Box::new(self.top()),
                         limit:   self.limits.key_bytes,
                     })
                 })?;
@@ -158,7 +158,7 @@ impl Sorter {
                 depth[child.0] = depth[at] + step;
                 if depth[child.0] > self.limits.depth {
                     return Err(OrderingError::Budget(Budget::Depth {
-                        subject: self.top(),
+                        subject: Box::new(self.top()),
                         limit:   self.limits.depth,
                     }));
                 }
@@ -167,5 +167,5 @@ impl Sorter {
         Ok(())
     }
 
-    fn top(&self) -> Box<Subject> { Box::new(self.nodes[0].subject.clone()) }
+    fn top(&self) -> Subject { self.nodes[0].subject.clone() }
 }

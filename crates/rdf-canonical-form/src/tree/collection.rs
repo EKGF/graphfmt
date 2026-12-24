@@ -87,6 +87,7 @@ impl SubjectTree {
     /// # Errors
     ///
     /// [`CollectionLoss`] when the members are not all that the cells say.
+    #[must_use]
     pub fn collection(
         &self,
         node: NodeId,

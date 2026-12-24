@@ -1,19 +1,19 @@
 //! [`NamespaceTable`] — the prefixes of the document that is written.
 
-use std::collections::BTreeSet;
-
-use iri_namespace::{PrefixLabel, RdfToolkitPrefixes};
-use iri_rfc3987::{Iri, IriRef};
-
-use super::FormError;
-use crate::FormatError;
+use {
+    super::FormError,
+    crate::FormatError,
+    iri_namespace::{PrefixLabel, RdfToolkitPrefixes},
+    iri_rfc3987::{Iri, IriRef},
+    std::collections::BTreeSet,
+};
 
 /// The namespaces of the properties of a document.
 pub(crate) struct PropertyNamespaces {
     // bounded: the bytes are capped by `limit`.
     namespaces: BTreeSet<String>,
-    bytes: usize,
-    limit: usize,
+    bytes:      usize,
+    limit:      usize,
 }
 
 impl PropertyNamespaces {
@@ -49,7 +49,7 @@ pub(crate) struct NamespaceTable {
     /// In the order of the declarations.
     // bounded: by the limits on declared prefixes and property namespaces.
     bindings: Vec<(PrefixLabel<String>, IriRef<String>)>,
-    names: RdfToolkitPrefixes,
+    names:    RdfToolkitPrefixes,
 }
 
 impl NamespaceTable {
@@ -67,7 +67,7 @@ impl NamespaceTable {
         declared: impl Iterator<
             Item = (&'a PrefixLabel<String>, &'a IriRef<String>),
         >,
-        properties: PropertyNamespaces,
+        properties: &PropertyNamespaces,
     ) -> Result<Self, FormError> {
         let mut bindings: Vec<_> = declared
             .map(|(label, namespace)| (label.clone(), namespace.clone()))
@@ -94,12 +94,14 @@ impl NamespaceTable {
             bindings.push(Self::binding(label, namespace));
         }
         bindings.sort_by(|(left, _), (right, _)| {
-            left.as_str().encode_utf16().cmp(right.as_str().encode_utf16())
+            left.as_str()
+                .encode_utf16()
+                .cmp(right.as_str().encode_utf16())
         });
         for (label, namespace) in &bindings {
             if !label.is_default() && namespace.as_str().contains('%') {
                 return Err(FormError::EntityValue {
-                    prefix: label.as_str().to_owned(),
+                    prefix:    label.as_str().to_owned(),
                     namespace: namespace.as_str().to_owned(),
                 });
             }
@@ -122,7 +124,9 @@ impl NamespaceTable {
         bindings: &[(PrefixLabel<String>, IriRef<String>)],
         namespace: &str,
     ) -> bool {
-        bindings.iter().any(|(_, bound)| bound.as_str() == namespace)
+        bindings
+            .iter()
+            .any(|(_, bound)| bound.as_str() == namespace)
     }
 
     fn binding(

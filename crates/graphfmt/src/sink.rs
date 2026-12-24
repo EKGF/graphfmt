@@ -1,8 +1,9 @@
 //! [`DocumentSink`] — where the formatted document goes.
 
-use std::io;
-
-use tokio::io::{AsyncWrite, AsyncWriteExt};
+use {
+    std::io,
+    tokio::io::{AsyncWrite, AsyncWriteExt},
+};
 
 /// Takes a formatted document in parts. The formatter waits for each part, so
 /// a slow sink slows the formatter down.

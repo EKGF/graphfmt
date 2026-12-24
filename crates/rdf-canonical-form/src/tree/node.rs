@@ -5,7 +5,7 @@ use {
     crate::{row::Tagged, text::Utf16Order},
     iri_rfc3987::Iri,
     rdf_structural_model::{Literal, Subject},
-    std::cmp::Ordering,
+    std::{cmp::Ordering, collections::BTreeSet},
 };
 
 /// A node of one [`SubjectTree`](super::SubjectTree).

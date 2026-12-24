@@ -1,8 +1,9 @@
 //! [`IndentedXml`] — element output with rdf-toolkit's white space.
 
-use std::borrow::Cow;
-
-use super::{FormError, escape::Escape};
+use {
+    super::{FormError, escape::Escape},
+    std::borrow::Cow,
+};
 
 /// Writes XML with one tab per level.
 ///
@@ -10,12 +11,12 @@ use super::{FormError, escape::Escape};
 /// when the next line starts. So a line that is ended twice holds only tabs.
 #[derive(Default)]
 pub(super) struct IndentedXml {
-    text: String,
-    level: usize,
+    text:          String,
+    level:         usize,
     is_line_start: bool,
     // bounded: by the nesting depth of the ordering limits.
-    open: Vec<Cow<'static, str>>,
-    tag: Tag,
+    open:          Vec<Cow<'static, str>>,
+    tag:           Tag,
     /// Whether the last thing written is element text.
     is_after_text: bool,
 }

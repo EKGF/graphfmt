@@ -1,14 +1,23 @@
 //! [`FiboFormatter`] — one document in, the formatted document out.
 
-use iri_rfc3987::Iri;
-use rdf_canonical_form::OrderingStage;
-use rdf_xml_codec::RdfXmlReader;
-use sort_governor::SorterHandle;
-use tokio::io::AsyncRead;
-
-use crate::{
-    ChangeObserver, DocumentSink, FormatBudget, FormatError,
-    fibo::{LiteralNormaliser, NamespaceTable, PropertyNamespaces, References, Writer},
+use {
+    crate::{
+        ChangeObserver,
+        DocumentSink,
+        FormatBudget,
+        FormatError,
+        fibo::{
+            LiteralNormaliser,
+            NamespaceTable,
+            PropertyNamespaces,
+            References,
+            Writer,
+        },
+    },
+    rdf_canonical_form::OrderingStage,
+    rdf_xml_codec::RdfXmlReader,
+    sort_governor::SorterHandle,
+    tokio::io::AsyncRead,
 };
 
 /// Formats RDF/XML documents in the layout that rdf-toolkit 2.0 writes with
@@ -48,11 +57,7 @@ impl FiboFormatter {
         sink: &mut impl DocumentSink,
         changes: &mut impl ChangeObserver,
     ) -> Result<(), FormatError> {
-        let scope = Iri::parse("urn:graphfmt:document")
-            .expect("the scope is an IRI")
-            .into();
-        let config =
-            self.budget.reader(scope, References::unresolved_base(), length);
+        let config = self.budget.reader(length);
         let mut reader = RdfXmlReader::new(source, config);
         let mut stage =
             OrderingStage::open(self.sorter.clone(), self.budget.ordering())
@@ -74,7 +79,8 @@ impl FiboFormatter {
                 .map_err(FormatError::Write)?;
             stage.insert(triple).await?;
         }
-        let table = NamespaceTable::new(reader.declared_prefixes(), properties)?;
+        let table =
+            NamespaceTable::new(reader.declared_prefixes(), &properties)?;
         let mut graph = stage.finish().await?;
         let mut writer = Writer::new(&table);
         writer.start(graph.ontology())?;
@@ -93,6 +99,8 @@ impl FiboFormatter {
         writer: &mut Writer<'_>,
     ) -> Result<(), FormatError> {
         let part = writer.take();
-        sink.write(part.as_bytes()).await.map_err(FormatError::Write)
+        sink.write(part.as_bytes())
+            .await
+            .map_err(FormatError::Write)
     }
 }

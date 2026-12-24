@@ -13,10 +13,13 @@ mod namespaces;
 mod references;
 mod writer;
 
-pub use error::{FormError, NameRole};
-pub use literal::{ChangeObserver, LiteralChange, LiteralChanges};
-
-pub(crate) use literal::LiteralNormaliser;
-pub(crate) use namespaces::{NamespaceTable, PropertyNamespaces};
-pub(crate) use references::References;
-pub(crate) use writer::Writer;
+pub use {
+    error::{FormError, NameRole},
+    literal::{ChangeObserver, LiteralChange, LiteralChanges},
+};
+pub(crate) use {
+    literal::LiteralNormaliser,
+    namespaces::{NamespaceTable, PropertyNamespaces},
+    references::References,
+    writer::Writer,
+};

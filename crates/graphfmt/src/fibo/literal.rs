@@ -1,9 +1,16 @@
 //! The three ways in which the layout changes literals.
 
-use std::{borrow::Cow, fmt, io};
-
-use rdf_structural_model::{
-    LanguageTag, Literal, LiteralFacets, LiteralMetadata, Subject, Term, Triple,
+use {
+    rdf_structural_model::{
+        LanguageTag,
+        Literal,
+        LiteralFacets,
+        LiteralMetadata,
+        Subject,
+        Term,
+        Triple,
+    },
+    std::{borrow::Cow, fmt, io},
 };
 
 /// Hears about every literal that the layout does not keep as it is.
@@ -18,11 +25,11 @@ pub trait ChangeObserver: Send {
 /// A literal that the layout does not keep as it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiteralChange {
-    subject: Subject,
+    subject:  Subject,
     property: String,
-    before: Literal<String>,
-    after: Literal<String>,
-    changes: LiteralChanges,
+    before:   Literal<String>,
+    after:    Literal<String>,
+    changes:  LiteralChanges,
 }
 
 impl LiteralChange {
@@ -51,11 +58,11 @@ impl LiteralChange {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LiteralChanges {
     /// White space at the start or end was removed.
-    pub trimmed: bool,
+    pub trimmed:   bool,
     /// Carriage returns became line feeds.
     pub line_ends: bool,
     /// The region in the language tag was put in upper case.
-    pub language: bool,
+    pub language:  bool,
 }
 
 impl LiteralChanges {
@@ -69,8 +76,14 @@ impl fmt::Display for LiteralChanges {
         let mut separator = "";
         for (applies, text) in [
             (self.trimmed, "removed white space at its ends"),
-            (self.line_ends, "replaced carriage returns by line feeds"),
-            (self.language, "put the region of its language in upper case"),
+            (
+                self.line_ends,
+                "replaced carriage returns by line feeds",
+            ),
+            (
+                self.language,
+                "put the region of its language in upper case",
+            ),
         ] {
             if applies {
                 write!(f, "{separator}{text}")?;
@@ -104,7 +117,11 @@ impl LiteralNormaliser {
         };
         observer.literal_changed(&change).await?;
         let (subject, predicate, _) = triple.into_parts();
-        Ok(Triple::new(subject, predicate, Term::Literal(change.after)))
+        Ok(Triple::new(
+            subject,
+            predicate,
+            Term::Literal(change.after),
+        ))
     }
 
     fn change(
@@ -124,12 +141,14 @@ impl LiteralNormaliser {
         let trimmed = text.trim_matches(|c: char| c <= ' ');
         changes.trimmed = trimmed.len() != text.len();
         let facets = match literal.metadata().facets() {
-            LiteralFacets::Language(tag) => match Self::region(tag) {
-                Some(tag) => {
-                    changes.language = true;
-                    LiteralFacets::Language(tag)
-                },
-                None => LiteralFacets::Language(tag.clone()),
+            LiteralFacets::Language(tag) => {
+                match Self::region(tag) {
+                    Some(tag) => {
+                        changes.language = true;
+                        LiteralFacets::Language(tag)
+                    },
+                    None => LiteralFacets::Language(tag.clone()),
+                }
             },
             other => other.clone(),
         };

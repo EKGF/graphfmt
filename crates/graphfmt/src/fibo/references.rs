@@ -1,9 +1,10 @@
 //! Finds relative IRIs that nothing resolves.
 
-use iri_rfc3987::Iri;
-use rdf_structural_model::{Subject, Term, Triple};
-
-use super::FormError;
+use {
+    super::FormError,
+    iri_rfc3987::Iri,
+    rdf_structural_model::{Subject, Term, Triple},
+};
 
 /// The IRI references of a document.
 pub(crate) struct References;
@@ -13,8 +14,17 @@ impl References {
     /// anything else, so an IRI that has it was relative.
     const UNRESOLVED: &str = "graphfmt-unresolved://document/";
 
+    /// The scope of the blank nodes of a document.
+    pub(crate) fn scope() -> Iri<String> {
+        Iri::parse("urn:graphfmt:document")
+            .expect("the scope is an IRI")
+            .into()
+    }
+
     pub(crate) fn unresolved_base() -> Iri<String> {
-        Iri::parse(Self::UNRESOLVED).expect("the base is an IRI").into()
+        Iri::parse(Self::UNRESOLVED)
+            .expect("the base is an IRI")
+            .into()
     }
 
     /// Refuse a statement with an IRI that was resolved against no real base.

@@ -7,11 +7,17 @@ mod formatter;
 mod sink;
 mod tool;
 
-pub use budget::FormatBudget;
-pub use error::FormatError;
-pub use fibo::{
-    ChangeObserver, FormError, LiteralChange, LiteralChanges, NameRole,
+pub use {
+    budget::FormatBudget,
+    error::FormatError,
+    fibo::{
+        ChangeObserver,
+        FormError,
+        LiteralChange,
+        LiteralChanges,
+        NameRole,
+    },
+    formatter::FiboFormatter,
+    sink::{DocumentSink, WriterSink},
+    tool::{Arguments, ExitCode, Tool},
 };
-pub use formatter::FiboFormatter;
-pub use sink::{DocumentSink, WriterSink};
-pub use tool::{Arguments, ExitCode, Tool};

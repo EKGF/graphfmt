@@ -54,7 +54,7 @@ impl SortKey {
                 _ => {
                     self.0.extend_from_slice(
                         character.encode_utf8(&mut [0; 4]).as_bytes(),
-                    )
+                    );
                 },
             }
         }

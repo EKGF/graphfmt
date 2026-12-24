@@ -165,6 +165,7 @@ struct Plain<'a> {
 }
 
 /// What is left to encode.
+#[derive(Clone, Copy)]
 enum Step<'a> {
     Node(NodeId),
     Property(&'a Property),

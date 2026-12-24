@@ -1,9 +1,10 @@
 //! [`FormError`] — what the layout cannot say.
 
-use std::fmt;
-
-use iri_namespace::RdfToolkitNameError;
-use rdf_canonical_form::CollectionLoss;
+use {
+    iri_namespace::RdfToolkitNameError,
+    rdf_canonical_form::CollectionLoss,
+    std::fmt,
+};
 
 /// The graph says something that the layout has no way to write.
 ///
@@ -15,9 +16,9 @@ pub enum FormError {
     #[error("cannot write the {role} <{iri}>: {reason}")]
     Name {
         /// Where the IRI occurs.
-        role: NameRole,
+        role:   NameRole,
         /// The IRI.
-        iri: String,
+        iri:    String,
         /// What is wrong with its name.
         reason: RdfToolkitNameError,
     },
@@ -27,11 +28,11 @@ pub enum FormError {
     )]
     Collection {
         /// The subject that has the collection as value.
-        subject: String,
+        subject:  String,
         /// The property that has the collection as value.
         property: String,
         /// What would be lost.
-        loss: CollectionLoss,
+        loss:     CollectionLoss,
     },
     /// The type `rdf:Description` cannot be told from the element that is
     /// written for a node without a type.
@@ -46,7 +47,7 @@ pub enum FormError {
         /// The character.
         character: char,
         /// The text it occurs in.
-        text: String,
+        text:      String,
     },
     /// A namespace with a percent sign, which starts a parameter entity in
     /// the value of an XML entity.
@@ -56,7 +57,7 @@ pub enum FormError {
     )]
     EntityValue {
         /// The prefix.
-        prefix: String,
+        prefix:    String,
         /// The namespace.
         namespace: String,
     },

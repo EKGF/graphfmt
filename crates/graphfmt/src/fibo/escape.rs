@@ -7,7 +7,10 @@ pub(super) struct Escape;
 
 impl Escape {
     /// Append `text` to `out`.
-    pub(super) fn append(out: &mut String, text: &str) -> Result<(), FormError> {
+    pub(super) fn append(
+        out: &mut String,
+        text: &str,
+    ) -> Result<(), FormError> {
         // ASCII without anything special is the common case.
         let is_plain = |byte: &u8| {
             matches!(byte, b' '..=b'~' | b'\n' | b'\t') &&
