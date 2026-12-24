@@ -6,16 +6,15 @@ use {
         DocumentSink,
         FormatBudget,
         FormatError,
-        fibo::{
-            LiteralNormaliser,
-            NamespaceTable,
-            PropertyNamespaces,
-            References,
-            Writer,
-        },
+        literal::LiteralNormaliser,
     },
     rdf_canonical_form::OrderingStage,
-    rdf_xml_codec::RdfXmlReader,
+    rdf_xml_codec::{
+        DocumentPrefixes,
+        DocumentWriter,
+        PropertyNamespaces,
+        RdfXmlReader,
+    },
     sort_governor::SorterHandle,
     tokio::io::AsyncRead,
 };
@@ -72,17 +71,17 @@ impl FiboFormatter {
                     return Err(FormatError::Read { error, position });
                 },
             };
-            References::check(&triple)?;
             properties.observe(triple.predicate())?;
             let triple = LiteralNormaliser::normalise(triple, changes)
                 .await
                 .map_err(FormatError::Write)?;
             stage.insert(triple).await?;
         }
-        let table =
-            NamespaceTable::new(reader.declared_prefixes(), &properties)?;
+        let prefixes =
+            DocumentPrefixes::new(reader.declared_prefixes(), &properties)?;
         let mut graph = stage.finish().await?;
-        let mut writer = Writer::new(&table);
+        let mut writer = DocumentWriter::new(&prefixes);
+        // `--infer-base-iri`: the base is the first ontology.
         writer.start(graph.ontology())?;
         while let Some(subject) = graph.next_subject().await? {
             writer.subject(&subject)?;
@@ -96,7 +95,7 @@ impl FiboFormatter {
 
     async fn send(
         sink: &mut impl DocumentSink,
-        writer: &mut Writer<'_>,
+        writer: &mut DocumentWriter<'_>,
     ) -> Result<(), FormatError> {
         let part = writer.take();
         sink.write(part.as_bytes())

@@ -1,0 +1,74 @@
+# graphfmt
+
+A formatter for RDF and OWL files. It writes one document for one graph,
+whatever the order of the statements in the file, so that a small change to an
+ontology is a small diff, whichever editor saved it.
+
+graphfmt is at an early stage: it has not been released, and it has one
+layout, for RDF/XML.
+
+```sh
+graphfmt --fibo ontology.rdf other.rdf   # rewrite the files in place
+graphfmt --fibo --check *.rdf            # list the files that would change
+graphfmt --fibo < in.rdf > out.rdf       # standard input to standard output
+```
+
+## The layout of `--fibo`
+
+`--fibo` writes RDF/XML as the EDM Council's
+[rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 does with the
+options that the Financial Industry Business Ontology
+([FIBO](https://github.com/edmcouncil/fibo)) uses in its commit hook:
+`--use-dtd-subset --inline-blank-nodes --infer-base-iri
+--omit-xmlns-namespace`. The rules of that layout are the work of the authors
+of rdf-toolkit, and graphfmt follows them with thanks.
+
+FIBO has 296 RDF/XML files, and the hook formats 291 of them. graphfmt gives
+290 of those 291 back byte for byte, also after their statements were put in a
+random order. For the other five it writes what rdf-toolkit writes.
+
+The one file that differs, `SecuritiesIdentificationIndividuals.rdf`, has two
+restrictions that rdf-toolkit cannot tell apart, so it keeps the order it
+finds. graphfmt always writes them in the same order, and rdf-toolkit leaves
+the result as it is.
+
+### Three changes to literals
+
+As rdf-toolkit does, `--fibo` removes white space at the ends of a literal,
+turns carriage returns into line feeds, and puts the region of a language tag
+in upper case (`en-us` becomes `en-US`). Each literal that changes is reported
+on standard error.
+
+### What is refused
+
+rdf-toolkit leaves out or changes a statement in some cases. graphfmt stops
+with an error instead, and leaves the file as it was. The most common one is a
+blank node that two statements refer to: nested in one place, it would be lost
+in the other. The error names the node and the statements.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Every file was formatted, or was formatted already |
+| 1 | `--check` found files that would change |
+| 2 | The command line is not valid |
+| 3 | A file is not valid RDF/XML; the message has the line and column |
+| 4 | The graph cannot be written in this layout |
+| 5 | A file could not be read or written |
+| 6 | A limit on memory or nesting was reached |
+
+All files are processed even if one fails. The code is that of the first
+failure; 1 is returned only if nothing failed.
+
+A file is replaced only when its new content is complete. A failure leaves it
+as it was.
+
+## Large files
+
+The statements are sorted in up to 256 MiB of memory, and on disk beyond that.
+One top-level subject with everything nested in it has to fit in 64 MiB.
+
+## Licence
+
+MIT. [NOTICE.md](NOTICE.md) has the licence of rdf-toolkit.

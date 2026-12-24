@@ -1,38 +1,35 @@
-[workspace]
-resolver = "3"
-members = ["crates/rdf-canonical-form", "crates/graphfmt"]
-
-[workspace.package]
+[package]
+name = "graphfmt"
+description = "Canonical formatter for RDF and OWL files: one stable layout, small diffs"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99.1"
 license = "MIT"
 repository = "https://github.com/EKGF/graphfmt"
+readme = "README.md"
+# Not released yet.
 publish = false
 
-[workspace.dependencies]
+[dependencies]
 async-fs-io = "0.2.22"
-blake3 = "1"
 clap = { version = "4", features = ["derive"] }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-iri-namespace = "0.2.40"
-iri-rfc3987 = "0.3"
-proptest = "1"
-rdf-canonical-form = { path = "crates/rdf-canonical-form" }
+iri-rfc3987 = "0.3.22"
+rdf-canonical-form = "0.0.1"
 rdf-structural-model = "0.7.38"
-rdf-xml-codec = "0.0.19"
-serde = { version = "1", features = ["derive"] }
-serde_bytes = "0.11"
+rdf-xml-codec = { version = "0.0.23", features = ["document-writer"] }
 sort-governor = "0.4.23"
 thiserror = "2"
-tokio = { version = "1", default-features = false }
+tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "rt-multi-thread"] }
 
-[workspace.lints.rust]
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["process", "sync", "time"] }
+
+[lints.rust]
 warnings = "deny"
 missing_docs = "deny"
 unsafe_code = "deny"
 
-[workspace.lints.clippy]
+[lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 

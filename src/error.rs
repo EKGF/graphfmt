@@ -1,9 +1,9 @@
 //! [`FormatError`] — why a document was not formatted.
 
 use {
-    crate::{ExitCode, FormError},
+    crate::ExitCode,
     rdf_canonical_form::OrderingError,
-    rdf_xml_codec::{DocumentPosition, Error as ReadError},
+    rdf_xml_codec::{DocumentError, DocumentPosition, Error as ReadError},
     sort_governor::SorterError,
     std::io,
 };
@@ -24,13 +24,7 @@ pub enum FormatError {
     Order(#[from] OrderingError),
     /// The form cannot say what the graph says.
     #[error(transparent)]
-    Form(#[from] FormError),
-    /// The properties use more namespaces than the budget allows.
-    #[error("the namespaces of the properties take more than {limit} bytes")]
-    Namespaces {
-        /// The limit in bytes.
-        limit: usize,
-    },
+    Form(#[from] DocumentError),
     /// The output or a report could not be written.
     #[error("cannot write: {0}")]
     Write(#[source] io::Error),
@@ -67,8 +61,8 @@ impl FormatError {
                 SorterError::Gone,
             )) |
             Self::Write(_) => ExitCode::Io,
+            Self::Form(DocumentError::Namespaces { .. }) => ExitCode::Budget,
             Self::Order(_) | Self::Form(_) => ExitCode::Form,
-            Self::Namespaces { .. } => ExitCode::Budget,
         }
     }
 }

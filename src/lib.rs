@@ -2,22 +2,16 @@
 
 mod budget;
 mod error;
-mod fibo;
 mod formatter;
+mod literal;
 mod sink;
 mod tool;
 
 pub use {
     budget::FormatBudget,
     error::FormatError,
-    fibo::{
-        ChangeObserver,
-        FormError,
-        LiteralChange,
-        LiteralChanges,
-        NameRole,
-    },
     formatter::FiboFormatter,
+    literal::{ChangeObserver, LiteralChange, LiteralChanges},
     sink::{DocumentSink, WriterSink},
     tool::{Arguments, ExitCode, Tool},
 };

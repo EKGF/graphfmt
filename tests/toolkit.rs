@@ -14,7 +14,8 @@ use {
         random::Random,
         shuffle::Shuffler,
     },
-    graphfmt::{ExitCode, FormError, FormatError},
+    graphfmt::{ExitCode, FormatError},
+    rdf_xml_codec::Error as ReadError,
 };
 
 struct Fixture {
@@ -179,12 +180,16 @@ async fn relative_iris_without_a_base_are_refused() {
     let error = Formatter::new().format(&text).await.unwrap_err();
     assert!(
         matches!(
-            &error,
-            FormatError::Form(FormError::RelativeIri { reference })
-                if reference == "#a"
-        ),
+                   &error,
+                   FormatError::Read {
+        error: ReadError::RelativeIri { reference },
+        position: Some(_),
+        }
+                       if &**reference == "#a"
+               ),
         "{error:?}"
     );
+    assert_eq!(error.exit_code(), ExitCode::Parse);
 }
 
 #[tokio::test]
