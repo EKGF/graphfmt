@@ -1,13 +1,14 @@
 # graphfmt
 
-A formatter for RDF and OWL files. It writes one document for one graph,
-whatever the order of the statements in the file, so that a small change to an
-ontology is a small diff, whichever editor saved it. The package installs the
-`graphfmt` command.
+A formatter for graph files. It works on any RDF: data, vocabularies, SHACL shapes
+and ontologies. It writes one document for one graph, whatever the order of the
+statements in the file, so that a small change is a small diff, whichever tool
+saved it. The package installs the `graphfmt` command.
 
 ```sh
 uv tool install graphfmt
-graphfmt --fibo ontology.rdf           # rewrite the file in place
+graphfmt data.ttl                      # rewrite the file in place
+graphfmt --fibo ontology.rdf           # RDF/XML in the layout of FIBO
 graphfmt --fibo --check ontology.rdf   # exit with code 1 if it would change
 ```
 

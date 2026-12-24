@@ -1,6 +1,6 @@
 [package]
 name = "graphfmt"
-description = "Canonical formatter for RDF and OWL files: one stable layout, small diffs"
+description = "Canonical formatter for graph files (RDF data, vocabularies, ontologies): small diffs"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99.1"

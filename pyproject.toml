@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "graphfmt"
 dynamic = ["version"]
-description = "Canonical formatter for RDF and OWL files: one stable layout, small diffs"
+description = "Canonical formatter for graph files (RDF data, vocabularies, ontologies): small diffs"
 readme = "packaging/PYPI_README.md"
 requires-python = ">=3.10"
 license = "MIT"

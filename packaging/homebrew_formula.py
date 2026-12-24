@@ -7,7 +7,7 @@ import hashlib
 from pathlib import Path
 
 FORMULA = '''class Graphfmt < Formula
-  desc "Formatter for RDF and OWL files: one stable layout, small diffs"
+  desc "Formatter for graph files: RDF data, vocabularies and ontologies"
   homepage "https://ekgf.org/graphfmt/"
   license "MIT"
 

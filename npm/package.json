@@ -1,7 +1,7 @@
 {
   "name": "@ekgf/graphfmt",
   "version": "0.0.0",
-  "description": "Formatter for RDF and OWL files: one stable layout, small diffs",
+  "description": "Canonical formatter for graph files (RDF data, vocabularies, ontologies): small diffs",
   "license": "MIT",
   "homepage": "https://ekgf.org/graphfmt/",
   "repository": {
