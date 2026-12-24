@@ -1,6 +1,6 @@
 ---
 title: "Usage"
-description: "How to format RDF/XML files with graphfmt, check them without changing them, and use standard input and output."
+description: "How to format Turtle and RDF/XML files with graphfmt, check them without changing them, and use standard input and output."
 permalink: /usage/
 nav_order: 4
 grapharch:
@@ -12,40 +12,58 @@ grapharch:
 ## Format files
 
 ```sh
-graphfmt --fibo ontology.rdf
+graphfmt shop.ttl
 ```
 
 graphfmt rewrites the file in place. You can name several files, and use the
 wildcards of your shell:
 
 ```sh
-graphfmt --fibo *.rdf
+graphfmt *.ttl
 ```
 
 If all goes well, it prints nothing. A file that is formatted already is not
 touched, so its modification time stays the same.
 
-`--fibo` selects [the FIBO layout](fibo-layout.md). It is the one layout there is
-now, and you have to name it: without `--fibo`, graphfmt stops with an error. The
-default layout without an option is [planned](canonical-layout.md).
+### Which layout
 
-graphfmt reads RDF/XML, whatever the extension of the file. Files that end in
-`.owl` are often RDF/XML, but not always; if one is in another format, graphfmt
-says that it is not valid RDF/XML and leaves it alone.
+| File | Command | Layout |
+| --- | --- | --- |
+| Turtle | `graphfmt shop.ttl` | [The canonical layout](canonical-layout.md) |
+| RDF/XML | `graphfmt --fibo ontology.rdf` | [The FIBO layout](fibo-layout.md) |
+
+The canonical layout for RDF/XML is [planned](planned.md). Until then, graphfmt stops
+with an error if you leave out `--fibo` for an RDF/XML file.
+
+### Which syntax
+
+The name of the file tells: `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are
+RDF/XML. If a name says something else, or nothing, use `--syntax`:
+
+```sh
+graphfmt --syntax turtle data.txt
+```
+
+`--fibo` always reads RDF/XML, whatever the name. Files that end in `.owl` are often
+RDF/XML, but not always; if one is in another format, graphfmt says that it is not valid
+and leaves it alone.
 
 ### All files in a directory
 
-graphfmt takes files, not directories. In a Git repository, format all RDF/XML
-files with:
+graphfmt takes files, not directories. In a Git repository, format all Turtle files
+with:
 
 ```sh
-git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo
+git ls-files -z '*.ttl' | xargs -0 graphfmt
 ```
+
+To leave some files out, name them in a
+[`.namespaces` file](namespaces.md#leave-files-alone).
 
 ## Check files without changing them
 
 ```sh
-graphfmt --fibo --check *.rdf
+graphfmt --check *.ttl
 ```
 
 This writes nothing. It lists the files that would change, one on each line, and
@@ -55,21 +73,22 @@ ends with [exit code](exit-codes.md) 1 if there are any. Use it
 ## Standard input and output
 
 Without files, or with `-`, graphfmt reads from standard input and writes the
-result to standard output:
+result to standard output. There is no file name, so tell the syntax:
 
 ```sh
+graphfmt --syntax turtle < in.ttl > out.ttl
 graphfmt --fibo < in.rdf > out.rdf
 ```
 
 Do not send the output to the file that you read from: your shell empties it
-before graphfmt starts. Use `graphfmt --fibo ontology.rdf` for that.
+before graphfmt starts. Use `graphfmt shop.ttl` for that.
 
 ## What it prints
 
 | Where | What |
 | --- | --- |
 | Standard output | The files that would change, with `--check`; or the document, when it reads standard input |
-| Standard error | [Changes to literals](fibo-layout.md#three-changes-to-literals), and errors |
+| Standard error | Errors; warnings about [namespaces](namespaces.md); files that were left out; and, with `--fibo`, [changes to literals](fibo-layout.md#three-changes-to-literals) |
 
 An error starts with the name of the file, and with the line and column if there
 is one:
@@ -88,13 +107,16 @@ failed.
 
 Files do not have to fit in memory. graphfmt sorts the statements in up to 256 MiB
 of memory, and on disk beyond that, in the directory for temporary files. One
-subject, with everything nested in it, has to fit in 64 MiB.
+subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nest up to
+512 levels deep.
 
 ## Options
 
 | Option | Meaning |
 | --- | --- |
 | `--fibo` | Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO |
+| `--syntax <SYNTAX>` | Read `turtle` or `rdf-xml`, whatever the name of the file. Not with `--fibo` |
+| `--remove-comments` | Format a file that has [comments](canonical-layout.md#comments), and leave them out |
 | `--check` | Write nothing; list the files that would change, and exit with code 1 if there are any |
 | `-h`, `--help` | Print help |
 | `-V`, `--version` | Print the version |

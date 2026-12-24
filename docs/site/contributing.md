@@ -41,7 +41,8 @@ are the only exception, and each one is reported.
 ## Architecture
 
 ```text
-RdfXmlReader → LiteralNormaliser → OrderingStage → DocumentWriter → DocumentSink
+--fibo:    RdfXmlReader → LiteralNormaliser → OrderingStage → DocumentWriter → DocumentSink
+otherwise: TurtleReader → PrefixCollector → OrderingStage → DocumentWriter → DocumentSink
 ```
 
 Most of the work is done in libraries of their own. Change them there:
@@ -49,12 +50,14 @@ Most of the work is done in libraries of their own. Change them there:
 - [rdf-canonical-form](https://github.com/legra-ai/rdf-canonical-form) decides the
   order of the statements, and sorts them on disk when there are many;
 - [rdf-xml-codec](https://github.com/legra-ai/rdf-xml-codec) reads RDF/XML, and
-  writes its layout;
+  writes the FIBO layout;
+- [rdf-turtle-codec](https://github.com/legra-ai/rdf-turtle-codec) reads Turtle, and
+  writes the canonical layout;
 - [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI
-  splits into a prefix and a name.
+  splits into a prefix and a name, and which prefix a namespace gets.
 
-This repository has the command line, the changes of literals, and the choice of the
-base IRI.
+This repository has the command line, the `.namespaces` files, the choice of which
+namespaces need a prefix, and for `--fibo` the changes of literals and the base IRI.
 
 ## Verification
 
@@ -70,13 +73,17 @@ python3 -m unittest discover -s packaging/tests
 node --test npm/tests/launcher.test.cjs
 ```
 
-Two slow tests need a release build. The first formats all of FIBO, also with its
-statements in random orders. The second measures memory.
+Three slow tests are left out by default. The first formats all of FIBO, also with its
+statements in random orders. The second formats the files of the W3C tests for Turtle.
+The third measures memory.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo
 GRAPHFMT_FIBO_DIR=target/fibo \
   cargo test --release --test fibo -- --ignored --nocapture
+./.scripts/fetch-w3c.sh target/w3c
+GRAPHFMT_W3C_DIR=target/w3c \
+  cargo test --release --test w3c -- --ignored --nocapture
 cargo test --release --test memory -- --ignored --nocapture
 ```
 
@@ -85,7 +92,7 @@ Write a failing test first when you correct a bug.
 ## Commits
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with
-exactly one scope: `cli`, `fibo`, `order`, `docs`, `ci`, `deps` or `release`. CI checks
+exactly one scope: `cli`, `fibo`, `form`, `order`, `docs`, `ci`, `deps` or `release`. CI checks
 the messages. Commits have to be signed.
 
 ## Releases
