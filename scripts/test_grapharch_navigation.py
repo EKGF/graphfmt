@@ -5,6 +5,12 @@ from pathlib import Path
 import sys
 
 
+PRINCIPLES = [
+    f"principles/{page}"
+    for page in ("one-graph-one-document", "nothing-is-lost", "safe-to-run", "tested-on-real-files")
+]
+
+
 class Navigation(HTMLParser):
     def __init__(self, path):
         super().__init__()
@@ -59,8 +65,12 @@ def verify(site):
     for page in (
         "install", "usage", "why", "fibo-layout", "canonical-layout", "namespaces",
         "automation", "exit-codes", "library", "planned", "contributing",
+        *PRINCIPLES,
     ):
         assert any(link.endswith(f"{page}/") for link in links), f"Missing Documentation link: {page}"
+
+    for page in PRINCIPLES:
+        assert f'href="{page}/"' in homepage, f"The card does not link to its page: {page}"
 
 
 if __name__ == "__main__":

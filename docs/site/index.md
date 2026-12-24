@@ -71,21 +71,21 @@ Change the color of the lamp in any tool, format again, and the diff is one line
 
 ## Principles
 
-### One graph, one document
+### [One graph, one document](principle-one-graph-one-document.md)
 
 The same statements give the same file, whatever their order was.
 
-### Nothing is lost
+### [Nothing is lost](principle-nothing-is-lost.md)
 
-What the layout cannot write is an error. No statement is dropped.
+What the layout cannot write is an error. Nothing is dropped silently.
 
-### Safe to run
+### [Safe to run](principle-safe-to-run.md)
 
 A file is replaced only when its new content is complete.
 
-### Tested on real files
+### [Tested on real files](principle-tested-on-real-files.md)
 
-The tests cover the W3C's files for Turtle and RDF/XML, and all of FIBO, a large financial ontology.
+The tests cover the W3C's own test files and all of FIBO, a large financial ontology.
 
 ## Learn more
 
