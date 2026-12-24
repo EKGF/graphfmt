@@ -101,6 +101,17 @@ ontology.rdf: note: <http://example.com/pets#Dog> <http://www.w3.org/2000/01/rdf
 
 These are the only changes to what a file says.
 
+## Comments
+
+This layout has no comments and no XML processing instructions, because rdf-toolkit
+leaves them out. graphfmt says so, and where the first one is:
+
+```text
+ontology.rdf:2: warning: the --fibo layout leaves out 3 comments
+```
+
+[The canonical layout](canonical-layout.md#comments) keeps comments.
+
 ## What is refused
 
 Some graphs cannot be written in this layout without losing or changing a

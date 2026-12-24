@@ -66,4 +66,8 @@ The layout that you choose, the prefixes that the file declares, and your
 [`.namespaces` files](namespaces.md). They decide how names are written, not what the
 graph says.
 
+Your comments too. They are not in the graph, so graphfmt
+[keeps each one](canonical-layout.md#comments) with what it belongs to. If several belong
+to the same thing, they stay in the order of the file.
+
 [The canonical layout](canonical-layout.md) has the rules for the order.
