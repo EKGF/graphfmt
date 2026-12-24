@@ -42,7 +42,8 @@ are the only exception, and each one is reported.
 
 ```text
 --fibo:    RdfXmlReader → LiteralNormaliser → OrderingStage → DocumentWriter → DocumentSink
-otherwise: TurtleReader → PrefixCollector → OrderingStage → DocumentWriter → DocumentSink
+otherwise: TurtleReader or RdfXmlReader → PrefixCollector → OrderingStage
+           → the writer of the syntax → DocumentSink
 ```
 
 Most of the work is done in libraries of their own. Change them there:
@@ -50,7 +51,7 @@ Most of the work is done in libraries of their own. Change them there:
 - [rdf-canonical-form](https://github.com/legra-ai/rdf-canonical-form) decides the
   order of the statements, and sorts them on disk when there are many;
 - [rdf-xml-codec](https://github.com/legra-ai/rdf-xml-codec) reads RDF/XML, and
-  writes the FIBO layout;
+  writes the FIBO layout and the canonical layout;
 - [rdf-turtle-codec](https://github.com/legra-ai/rdf-turtle-codec) reads Turtle, and
   writes the canonical layout;
 - [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI
@@ -74,7 +75,7 @@ node --test npm/tests/launcher.test.cjs
 ```
 
 Three slow tests are left out by default. The first formats all of FIBO, also with its
-statements in random orders. The second formats the files of the W3C tests for Turtle.
+statements in random orders. The second formats the files of the W3C tests for Turtle and RDF/XML.
 The third measures memory.
 
 ```sh

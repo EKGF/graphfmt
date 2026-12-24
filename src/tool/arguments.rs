@@ -13,7 +13,7 @@ use {
     },
 };
 
-/// Rewrites RDF and OWL files in one canonical layout.
+/// Rewrites graph files in one canonical layout.
 ///
 /// Files are replaced in place, each one only after it was formatted
 /// completely. Without files, or with `-`, the tool reads standard input and

@@ -30,10 +30,8 @@ touched, so its modification time stays the same.
 | File | Command | Layout |
 | --- | --- | --- |
 | Turtle | `graphfmt shop.ttl` | [The canonical layout](canonical-layout.md) |
+| RDF/XML | `graphfmt shop.rdf` | [The canonical layout](canonical-layout.md#rdfxml) |
 | RDF/XML | `graphfmt --fibo ontology.rdf` | [The FIBO layout](fibo-layout.md) |
-
-The canonical layout for RDF/XML is [planned](planned.md). Until then, graphfmt stops
-with an error if you leave out `--fibo` for an RDF/XML file.
 
 ### Which syntax
 

@@ -143,9 +143,9 @@ impl Form1 {
         );
         let again = convert(&output).await.unwrap();
         assert!(again == output, "{name}: a second run changes it");
-        let shuffler = Shuffler::new(&layout).await;
+        let statements = Shuffler::new(&layout).await;
         for seed in 0..SEEDS {
-            let shuffled = shuffler.document(&mut Random::new(seed));
+            let shuffled = statements.document(&mut Random::new(seed));
             let from_shuffled = convert(&shuffled).await.unwrap();
             assert!(from_shuffled == output, "{name}: shuffled");
         }

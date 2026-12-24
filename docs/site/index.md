@@ -84,13 +84,14 @@ A file is replaced only when its new content is complete.
 
 ### Tested on real files
 
-The tests cover the W3C's Turtle files and all of FIBO, a large financial ontology.
+The tests cover the W3C's files for Turtle and RDF/XML, and all of FIBO, a large financial ontology.
 
 ## Learn more
 
 graphfmt has not been released yet: [build it from source](install.md).
 
 - [Why format graph files](why.md)
+- [The canonical layout](canonical-layout.md), for Turtle and RDF/XML
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
 - [CI and pre-commit](automation.md)
 - [Planned features](planned.md)
