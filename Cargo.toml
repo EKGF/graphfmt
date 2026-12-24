@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = ["crates/rdf-canonical-form", "crates/graphfmt"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+repository = "https://github.com/EKGF/graphfmt"
+publish = false
+
+[workspace.dependencies]
+async-fs-io = "0.2.22"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+iri-namespace = "0.2.40"
+iri-rfc3987 = "0.3"
+proptest = "1"
+rdf-canonical-form = { path = "crates/rdf-canonical-form" }
+rdf-structural-model = "0.7.38"
+rdf-xml-codec = "0.0.19"
+serde = { version = "1", features = ["derive"] }
+serde_bytes = "0.11"
+sort-governor = "0.4.23"
+thiserror = "2"
+tokio = { version = "1", default-features = false }
+
+[workspace.lints.rust]
+warnings = "deny"
+missing_docs = "deny"
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
