@@ -1,7 +1,7 @@
 //! [`FormatError`] — why a document was not formatted.
 
 use {
-    crate::ExitCode,
+    crate::{ExitCode, Omissions},
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
     rdf_structural_model::DocumentPosition,
@@ -12,6 +12,7 @@ use {
     rdf_xml_codec::{
         DocumentError as RdfXmlDocumentError,
         Error as RdfXmlReadError,
+        Form1Error,
     },
     sort_governor::SorterError,
     std::io,
@@ -77,16 +78,16 @@ pub enum FormatError {
     /// Turtle cannot say what the graph says.
     #[error(transparent)]
     Turtle(#[from] TurtleDocumentError),
+    /// RDF/XML cannot say what the graph says.
+    #[error(transparent)]
+    RdfXml(#[from] Form1Error),
     /// The source has comments, which are not part of the graph.
-    #[error(
-        "the document has {count} comment{}, which a graph cannot hold",
-        if *count == 1 { "" } else { "s" }
-    )]
-    Comments {
+    #[error("the document has {omissions}, which a graph cannot hold")]
+    Omissions {
         /// How many there are.
-        count: u64,
+        omissions: Omissions,
         /// Where the first one starts.
-        first: DocumentPosition,
+        first:     DocumentPosition,
     },
     /// The vocabularies of the document have too many namespaces.
     #[error("the namespaces of the document take more than {limit} bytes")]
@@ -114,7 +115,7 @@ impl FormatError {
     pub const fn position(&self) -> Option<DocumentPosition> {
         match self {
             Self::Read { position, .. } => *position,
-            Self::Comments { first, .. } => Some(*first),
+            Self::Omissions { first, .. } => Some(*first),
             _ => None,
         }
     }
@@ -138,11 +139,13 @@ impl FormatError {
             Self::Scratch(_) |
             Self::Write(_) => ExitCode::Io,
             Self::Fibo(RdfXmlDocumentError::Namespaces { .. }) |
+            Self::RdfXml(Form1Error::Depth { .. }) |
             Self::Namespaces { .. } => ExitCode::Budget,
             Self::Order(_) |
             Self::Fibo(_) |
             Self::Turtle(_) |
-            Self::Comments { .. } => ExitCode::Form,
+            Self::RdfXml(_) |
+            Self::Omissions { .. } => ExitCode::Form,
         }
     }
 }

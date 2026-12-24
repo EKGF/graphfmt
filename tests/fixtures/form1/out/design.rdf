@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:ex="http://example.org/"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+
+    <ex:Reviewed rdf:about="http://example.org/Account">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Class"/>
+        <rdfs:subClassOf rdf:resource="http://example.org/Agreement"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://example.org/hasHolder"/>
+                <owl:someValuesFrom rdf:resource="http://example.org/Party"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:label xml:lang="en">account</rdfs:label>
+        <rdfs:label xml:lang="nl">rekening</rdfs:label>
+        <owl:disjointWith rdf:resource="http://example.org/Person"/>
+        <owl:disjointWith rdf:resource="http://example.org/Place"/>
+    </ex:Reviewed>
+
+</rdf:RDF>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:ex="http://example.org/"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+
+    <owl:Ontology rdf:about="http://example.org/">
+        <owl:imports rdf:resource="http://a.example/"/>
+        <owl:versionInfo>2</owl:versionInfo>
+    </owl:Ontology>
+
+    <owl:Class rdf:about="http://example.org/B"/>
+
+    <owl:Class rdf:about="http://example.org/a"/>
+
+    <owl:Class rdf:about="http://example.org/b"/>
+
+    <rdf:Description rdf:about="http://example.org/o">
+        <ex:v rdf:resource="http://example.org/a"/>
+        <ex:v rdf:resource="http://example.org/b"/>
+        <ex:v rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">10</ex:v>
+        <ex:v rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">9</ex:v>
+        <ex:v>B</ex:v>
+        <ex:v rdf:datatype="http://example.org/t">a</ex:v>
+        <ex:v>a</ex:v>
+        <ex:v xml:lang="en">a</ex:v>
+        <ex:v xml:lang="nl">a</ex:v>
+        <ex:v>b</ex:v>
+        <ex:v>
+            <rdf:Description>
+                <ex:x rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</ex:x>
+            </rdf:Description>
+        </ex:v>
+        <ex:v>
+            <rdf:Description>
+                <ex:x rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</ex:x>
+            </rdf:Description>
+        </ex:v>
+    </rdf:Description>
+
+    <owl:ObjectProperty rdf:about="http://example.org/p">
+        <rdfs:subPropertyOf rdf:resource="http://example.org/r"/>
+        <rdfs:label>l</rdfs:label>
+        <rdfs:comment>c</rdfs:comment>
+        <ex:a rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</ex:a>
+        <ex:z rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</ex:z>
+        <rdfs:domain rdf:resource="http://example.org/a"/>
+        <rdfs:range rdf:resource="http://example.org/a"/>
+        <owl:inverseOf rdf:resource="http://example.org/q"/>
+    </owl:ObjectProperty>
+
+    <owl:Class rdf:about="http://example.org/é"/>
+
+    <rdf:Description rdf:about="urn:z">
+        <rdfs:label>z</rdfs:label>
+    </rdf:Description>
+
+    <rdf:Description>
+        <rdfs:label>anonymous</rdfs:label>
+    </rdf:Description>
+
+</rdf:RDF>

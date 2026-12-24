@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:ex="http://example.org/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+
+    <ex:TypeWithALongNameThatFillsTheLine1 rdf:about="http://example.org/s">
+        <rdf:type rdf:resource="http://example.org/TypeWithALongNameThatFillsTheLine2"/>
+        <rdf:type rdf:resource="http://example.org/TypeWithALongNameThatFillsTheLine3"/>
+        <ex:lines rdf:resource="http://example.org/x"/>
+        <ex:lines>first
+second</ex:lines>
+        <ex:one>a single value that is far too long for one line stays behind its predicate, because there is nothing to line it up with</ex:one>
+        <ex:tri rdf:resource="http://example.org/aNameThatIsQuiteLongAndTakesALotOfRoom"/>
+        <ex:tri rdf:resource="http://example.org/bNameThatIsQuiteLongAndTakesALotOfRoom"/>
+        <ex:tri rdf:resource="http://example.org/cNameThatIsTooLong"/>
+        <ex:two rdf:resource="http://example.org/aNameThatIsQuiteLongAndTakesALotOfRoom"/>
+        <ex:two rdf:resource="http://example.org/bNameThatIsQuiteLongAndTakesALotOfRoom"/>
+        <ex:two rdf:resource="http://example.org/cNameThat"/>
+    </ex:TypeWithALongNameThatFillsTheLine1>
+
+</rdf:RDF>

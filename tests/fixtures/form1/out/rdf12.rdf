@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:ex="http://example.org/"
+    xmlns:its="http://www.w3.org/2005/11/its"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    rdf:version="1.2"
+    its:version="2.0">
+
+    <rdf:Description rdf:about="http://example.org/s">
+        <ex:p xml:lang="ar" its:dir="rtl">a</ex:p>
+        <ex:q rdf:resource="http://example.org/o"/>
+    </rdf:Description>
+
+    <rdf:Description>
+        <ex:since rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2020</ex:since>
+        <rdf:reifies rdf:parseType="Triple">
+            <rdf:Description rdf:about="http://example.org/s">
+                <ex:q rdf:resource="http://example.org/o"/>
+            </rdf:Description>
+        </rdf:reifies>
+    </rdf:Description>
+
+    <rdf:Description rdf:nodeID="c3d6a75b60a58a16d">
+        <rdf:reifies rdf:parseType="Triple">
+            <rdf:Description rdf:about="http://example.org/s">
+                <rdf:type rdf:resource="http://example.org/T"/>
+            </rdf:Description>
+        </rdf:reifies>
+        <rdf:reifies rdf:parseType="Triple">
+            <rdf:Description rdf:nodeID="c3d6a75b60a58a16d">
+                <ex:p rdf:nodeID="caf1349b9f5f9a1a6"/>
+            </rdf:Description>
+        </rdf:reifies>
+    </rdf:Description>
+
+</rdf:RDF>

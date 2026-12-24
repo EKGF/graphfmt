@@ -9,6 +9,7 @@ use {
         FormatBudget,
         FormatError,
         ProjectPrefixes,
+        Syntax,
     },
     async_fs_io::AsyncFile,
     sort_governor::SorterHandle,
@@ -20,8 +21,8 @@ use {
 pub(super) enum Layout {
     /// The layout of FIBO, in RDF/XML.
     Fibo,
-    /// Canonical form 1, in Turtle.
-    Canonical { comments: Comments },
+    /// Canonical form 1.
+    Canonical { syntax: Syntax, comments: Comments },
 }
 
 /// What to do with a document that has comments.
@@ -83,10 +84,17 @@ impl Job<'_> {
                 self.fibo(&formatters.fibo, &mut source, console, sink)
                     .await
             },
-            Layout::Canonical { comments } => {
+            Layout::Canonical { syntax, comments } => {
                 let formatter = &formatters.canonical;
-                self.canonical(formatter, comments, &mut source, console, sink)
-                    .await
+                self.canonical(
+                    formatter,
+                    syntax,
+                    comments,
+                    &mut source,
+                    console,
+                    sink,
+                )
+                .await
             },
         };
         let error = match result {
@@ -118,23 +126,32 @@ impl Job<'_> {
     async fn canonical(
         &self,
         formatter: &CanonicalFormatter,
+        syntax: Syntax,
         comments: Comments,
         source: &mut AsyncFile,
         console: &mut Console,
         sink: &mut impl DocumentSink,
     ) -> Result<Findings, FormatError> {
         let length = source.metadata().await?.len();
-        let document =
-            Box::pin(formatter.prepare(source, Some(length), self.project))
-                .await?;
+        let document = Box::pin(formatter.prepare(
+            source,
+            Some(length),
+            (syntax, syntax),
+            self.project,
+        ))
+        .await?;
         if comments == Comments::Refuse {
-            document.refuse_comments()?;
+            document.refuse_omissions()?;
         }
         let is_doubtful = console
-            .prefixes(self.name, document.prefixes())
+            .findings(self.name, document.prefixes())
             .await
             .map_err(FormatError::Write)?;
-        document.write(sink).await?;
+        let generated = document.write(sink).await?;
+        console
+            .generated(self.name, &generated)
+            .await
+            .map_err(FormatError::Write)?;
         Ok(if is_doubtful {
             Findings::NearDuplicates
         } else {

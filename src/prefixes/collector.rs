@@ -6,24 +6,29 @@ use {
         namespaces::Namespaces,
         vocabulary::Vocabulary,
     },
-    crate::{FormatError, ProjectPrefixes},
+    crate::{FormatError, ProjectPrefixes, Syntax},
     iri_namespace::{
         BuiltInPrefixes,
         IriSplit,
+        NameSyntax,
         PrefixBinding,
         PrefixResolution,
         PrefixResolver,
         PrefixSource,
+        TableDistance,
     },
     rdf_structural_model::{Term, Triple},
     rdf_turtle_codec::DocumentWriter,
+    rdf_xml_codec::Form1Writer,
     sort_governor::SorterHandle,
 };
 
 /// Sees every statement of a document, and then chooses the prefixes.
 pub(crate) struct PrefixCollector {
-    terms: Namespaces,
-    links: LinkNamespaces,
+    /// The syntax of the new document, which decides where names are.
+    syntax: Syntax,
+    terms:  Namespaces,
+    links:  LinkNamespaces,
 }
 
 impl PrefixCollector {
@@ -31,14 +36,42 @@ impl PrefixCollector {
     pub(crate) async fn open(
         sorter: &SorterHandle,
         limit: usize,
+        syntax: Syntax,
     ) -> Result<Self, FormatError> {
+        let mut terms = Namespaces::new(limit);
+        if syntax == Syntax::RdfXml {
+            terms.add(Form1Writer::RDF_NAMESPACE)?;
+        }
         Ok(Self {
-            terms: Namespaces::new(limit),
+            syntax,
+            terms,
             links: LinkNamespaces::open(sorter).await?,
         })
     }
 
     pub(crate) async fn observe(
+        &mut self,
+        triple: &Triple,
+    ) -> Result<(), FormatError> {
+        match self.syntax {
+            Syntax::Turtle => self.observe_names(triple).await,
+            Syntax::RdfXml => self.observe_elements(triple),
+        }
+    }
+
+    /// In RDF/XML only the names of elements have a prefix, and they all need
+    /// one.
+    fn observe_elements(&mut self, triple: &Triple) -> Result<(), FormatError> {
+        let mut result = Ok(());
+        Form1Writer::namespaces(triple, &mut |namespace| {
+            if result.is_ok() {
+                result = self.terms.add(namespace);
+            }
+        });
+        result
+    }
+
+    async fn observe_names(
         &mut self,
         triple: &Triple,
     ) -> Result<(), FormatError> {
@@ -55,7 +88,7 @@ impl PrefixCollector {
                 if !Vocabulary::has(role, triple.predicate()) {
                     links.push(split);
                 } else if result.is_ok() {
-                    result = self.terms.add(&split);
+                    result = self.terms.add(split.namespace());
                 }
             });
             result?;
@@ -74,14 +107,32 @@ impl PrefixCollector {
     /// Choose the prefixes, given those that the document declares itself.
     pub(crate) async fn resolve(
         self,
-        document: impl Iterator<Item = PrefixBinding> + Send,
+        document: Vec<PrefixBinding>,
         project: &ProjectPrefixes,
     ) -> Result<PrefixResolution, FormatError> {
+        let syntax = match self.syntax {
+            Syntax::Turtle => NameSyntax::Turtle,
+            Syntax::RdfXml => NameSyntax::RdfXml,
+        };
         let mut resolver = PrefixResolver::new();
-        resolver.declare_all(PrefixSource::Document, document);
-        resolver.declare_project(project.tables());
-        resolver
-            .declare_all(PrefixSource::BuiltIn, BuiltInPrefixes::bindings());
+        let mut declare = |source, bindings: &mut dyn Iterator<Item = _>| {
+            // Turtle allows a few prefixes that XML does not.
+            let usable = bindings.filter(|binding: &PrefixBinding| {
+                syntax.accepts_prefix(binding.label())
+            });
+            resolver.declare_all(source, usable);
+        };
+        declare(PrefixSource::Document, &mut document.into_iter());
+        let mut distance = TableDistance::NEAREST;
+        for table in project.tables() {
+            let source = PrefixSource::Project(distance);
+            declare(source, &mut table.bindings().cloned());
+            distance = distance.above();
+        }
+        declare(
+            PrefixSource::BuiltIn,
+            &mut BuiltInPrefixes::bindings(),
+        );
         self.terms.require(&mut resolver);
         self.links.offer(&mut resolver).await?;
         Ok(resolver.resolve())
