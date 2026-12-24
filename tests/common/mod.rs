@@ -4,6 +4,7 @@
 pub mod fingerprint;
 pub mod generate;
 pub mod random;
+pub mod remarks;
 pub mod shuffle;
 pub mod turtle;
 

@@ -1,0 +1,12 @@
+# The products of our shop.
+@prefix ex: <http://example.com/shop#> .
+# for the prices
+@prefix schema: <http://schema.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+
+ex: a owl:Ontology .
+#-------- lamps --------
+# Nobody buys this one any more.
+ex:lamp a schema:Product ; # in the window
+    # in euros
+    schema:price 40 .

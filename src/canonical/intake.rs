@@ -12,7 +12,6 @@ use {
     },
     rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
     rdf_structural_model::Triple,
-    sort_governor::SorterHandle,
 };
 
 /// Sends the statements and comments of a document to where they wait.
@@ -20,6 +19,9 @@ pub(super) struct Intake {
     pub(super) held:     DocumentComments,
     pub(super) stage:    OrderingStage,
     pub(super) prefixes: PrefixCollector,
+    /// Those at the top. They wait until it is known whether the document
+    /// has an ontology.
+    pub(super) top:      LooseComments,
     /// Present if comments become notes.
     pub(super) notes:    Option<NoteTaker>,
 }
@@ -45,12 +47,14 @@ impl Intake {
         (place, comment): (DocumentPlace, Comment),
     ) -> Result<(), FormatError> {
         match &mut self.notes {
-            // What those at the top are about is known at the end.
-            Some(notes) if !matches!(place, DocumentPlace::Start) => {
+            Some(_) if matches!(place, DocumentPlace::Start) => {
+                self.top.add(&comment).await
+            },
+            Some(notes) => {
                 let taken = notes.take((place, comment)).await?;
                 self.settle(taken).await
             },
-            _ => self.held.add((place, comment), &mut self.stage).await,
+            None => self.held.add((place, comment), &mut self.stage).await,
         }
     }
 
@@ -73,39 +77,32 @@ impl Intake {
 
     /// The source has nothing more: decide about the comments at the top.
     /// Returns whether they can become notes about an ontology.
-    pub(super) async fn top(
-        &mut self,
-        sorter: &SorterHandle,
-    ) -> Result<bool, FormatError> {
+    pub(super) async fn finish_top(&mut self) -> Result<bool, FormatError> {
         let Some(notes) = &mut self.notes else {
             return Ok(false);
         };
         let taken = notes.finish().await?;
         let has_ontology = notes.ontology().is_some();
         self.settle(taken).await?;
-        if !has_ontology {
-            return Ok(false);
-        }
-        let empty = LooseComments::new(sorter.clone());
-        let start = std::mem::replace(&mut self.held.start, empty);
-        let Some(mut start) = start.sorted().await? else {
-            return Ok(true);
-        };
-        while let Some(comment) = start.next().await? {
-            if let Some(notes) = &mut self.notes {
-                let taken = notes.take_top(comment).await?;
-                self.settle(taken).await?;
+        if let Some(mut top) = self.top.take().sorted().await? {
+            while let Some(comment) = top.next().await? {
+                if let Some(notes) = &mut self.notes {
+                    let taken = notes.take_top(comment).await?;
+                    self.settle(taken).await?;
+                }
             }
+            top.close().await?;
         }
-        start.close().await?;
         if let Some(notes) = &mut self.notes {
-            match notes.finish().await? {
-                Some(Taken::Kept(comments)) if notes.reads_turtle() => {
-                    self.held.attach(comments, &mut self.stage).await?;
-                },
-                taken => self.settle(taken).await?,
+            for taken in notes.finish().await? {
+                match taken {
+                    Taken::Kept(comments) => {
+                        self.held.attach(comments, &mut self.stage).await?;
+                    },
+                    note @ Taken::Note(_) => self.settle([note]).await?,
+                }
             }
         }
-        Ok(true)
+        Ok(has_ontology)
     }
 }

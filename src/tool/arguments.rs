@@ -38,6 +38,14 @@ pub struct Arguments {
     /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
+    /// Write the result to this file, or with `-` to standard output, and
+    /// leave the input as it is. The extension tells the syntax: use this to
+    /// convert a file
+    #[arg(long, short, value_name = "FILE", conflicts_with = "fibo")]
+    pub output:            Option<PathBuf>,
+    /// The syntax of the output, if its name does not tell
+    #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
+    pub to:                Option<Syntax>,
     /// Keep every comment as a comment. Without this option a remark above a
     /// named subject becomes a `skos:editorialNote` of that subject
     #[arg(long, conflicts_with_all = ["fibo", "remove_comments"])]
@@ -94,6 +102,17 @@ pub(super) enum Work {
     Standard,
     /// Files, in this order.
     Files(Vec<PathBuf>),
+    /// One input to an output of its own.
+    Convert(Conversion),
+}
+
+/// One input, and where to write the result.
+#[derive(Debug, Clone)]
+pub(super) struct Conversion {
+    /// The input, unless it is standard input.
+    pub(super) input:  Option<PathBuf>,
+    /// The output, unless it is standard output.
+    pub(super) output: Option<PathBuf>,
 }
 
 /// A command line that asks for something the tool does not do.
@@ -103,6 +122,12 @@ pub(super) enum UsageError {
     StandardInputWithoutSyntax,
     #[error("`-` stands for standard input and cannot be used with files")]
     StandardInputWithFiles,
+    #[error("--output is for one input")]
+    OutputForFiles,
+    #[error("--to needs --output for a file; `--output -` is standard output")]
+    SyntaxWithoutOutput,
+    #[error("--check compares with a file; name it with --output")]
+    CheckWithoutFile,
 }
 
 impl Arguments {
@@ -118,6 +143,9 @@ impl Arguments {
                 Err(UsageError::StandardInputWithoutSyntax)
             }
         };
+        if self.output.is_some() || self.to.is_some() {
+            return self.conversion(is_dash).map(Work::Convert);
+        }
         match self.files.as_slice() {
             [] => standard(),
             [only] if is_dash(only) => standard(),
@@ -128,8 +156,35 @@ impl Arguments {
         }
     }
 
-    /// What to write for the input called `name`.
-    pub(super) fn layout(&self, name: &Path) -> Result<Layout, Failure> {
+    fn conversion(
+        &self,
+        is_dash: impl Fn(&PathBuf) -> bool,
+    ) -> Result<Conversion, UsageError> {
+        let input = match self.files.as_slice() {
+            [] => None,
+            [only] => Some(only.clone()).filter(|file| !is_dash(file)),
+            _ => return Err(UsageError::OutputForFiles),
+        };
+        if input.is_none() && self.syntax.is_none() {
+            return Err(UsageError::StandardInputWithoutSyntax);
+        }
+        if input.is_some() && self.output.is_none() {
+            return Err(UsageError::SyntaxWithoutOutput);
+        }
+        let output = self.output.clone().filter(|file| !is_dash(file));
+        if output.is_none() && self.check {
+            return Err(UsageError::CheckWithoutFile);
+        }
+        Ok(Conversion { input, output })
+    }
+
+    /// What to write for the input called `name`, to the file `output` if it
+    /// has one of its own.
+    pub(super) fn layout(
+        &self,
+        name: &Path,
+        output: Option<&Path>,
+    ) -> Result<Layout, Failure> {
         if self.fibo {
             return Ok(Layout::Fibo);
         }
@@ -148,9 +203,17 @@ impl Arguments {
                 PrefixPrecedence::DocumentFirst
             },
         };
-        match self.syntax.or_else(|| Syntax::of_path(name)) {
-            Some(syntax) => Ok(Layout::Canonical { syntax, options }),
-            None => Err(Failure::UnknownSyntax),
-        }
+        let from = self
+            .syntax
+            .or_else(|| Syntax::of_path(name))
+            .ok_or(Failure::UnknownSyntax)?;
+        let to = match (self.to, output) {
+            (Some(to), _) => to,
+            (None, Some(output)) => {
+                Syntax::of_path(output).ok_or(Failure::UnknownOutput)?
+            },
+            (None, None) => from,
+        };
+        Ok(Layout::Canonical { syntaxes: (from, to), options })
     }
 }

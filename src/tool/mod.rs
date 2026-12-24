@@ -2,6 +2,7 @@
 
 mod arguments;
 mod column;
+mod convert;
 mod exit_code;
 mod failure;
 mod job;

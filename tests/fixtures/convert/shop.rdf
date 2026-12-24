@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:skos="http://www.w3.org/2004/02/skos/core#"
+    xmlns:schema="http://schema.org/">
+
+    <owl:Ontology rdf:about="http://example.com/shop#">
+        <skos:editorialNote>The products of our shop.</skos:editorialNote>
+    </owl:Ontology>
+
+    <schema:Product rdf:about="http://example.com/shop#lamp">
+        <!-- in euros -->
+        <schema:price rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">40</schema:price>
+        <skos:editorialNote>Nobody buys this one any more.</skos:editorialNote>
+        <skos:editorialNote>in the window</skos:editorialNote>
+    </schema:Product>
+
+    <!-- for the prices -->
+
+</rdf:RDF>

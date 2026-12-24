@@ -1,6 +1,7 @@
 //! Canonical form 1.
 
 mod body;
+mod carrier;
 mod comments;
 mod document_comments;
 mod formatter;
@@ -13,7 +14,9 @@ mod source;
 mod top;
 mod writer;
 
+pub(crate) use carrier::InSyntax;
 pub use {
+    carrier::LostComments,
     comments::Comments,
     formatter::CanonicalFormatter,
     omissions::Omissions,

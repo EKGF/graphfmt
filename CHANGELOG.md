@@ -14,6 +14,8 @@
   documents in a folder.
 - **`--override-prefixes`** gives every file the prefixes of the `.namespaces`
   files.
+- **`--output`** converts a file from Turtle to RDF/XML, or from RDF/XML to
+  Turtle, with its comments.
 - **Installation** with uv, pip, pipx, Homebrew, Cargo and npm, or as a ZIP
   with a checksum, for Linux, macOS and Windows.
 - **A [pre-commit](https://pre-commit.com) hook**, `graphfmt-fibo`.

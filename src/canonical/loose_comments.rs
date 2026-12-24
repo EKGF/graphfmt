@@ -28,6 +28,12 @@ impl LooseComments {
         Self { sorter, rows: None, count: 0 }
     }
 
+    /// Take the comments, so that none is left.
+    pub(super) fn take(&mut self) -> Self {
+        let empty = Self::new(self.sorter.clone());
+        std::mem::replace(self, empty)
+    }
+
     pub(super) const fn count(&self) -> u64 { self.count }
 
     pub(super) async fn add(

@@ -23,13 +23,13 @@ use {
 
 /// The command line tool. It owns the scratch directory and the budgets.
 pub struct Tool {
-    arguments:           Arguments,
-    pub(super) console:  Console,
-    pub(super) projects: ProjectLookup,
+    pub(super) arguments: Arguments,
+    pub(super) console:   Console,
+    pub(super) projects:  ProjectLookup,
 }
 
 /// What became of one input.
-enum Verdict {
+pub(super) enum Verdict {
     /// It was formatted, or compared with its canonical form.
     Done(Outcome, Findings),
     /// A `.namespaces` file says that it is not to be touched or checked.
@@ -43,7 +43,7 @@ impl Tool {
     /// The memory for the sorts of one document. Larger ones spill to disk.
     const SORT_BYTES: u64 = 256 * 1024 * 1024;
     /// The name for standard input in messages.
-    const STANDARD_INPUT: &str = "<stdin>";
+    pub(super) const STANDARD_INPUT: &str = "<stdin>";
 
     /// A tool for one command line.
     #[must_use]
@@ -93,6 +93,10 @@ impl Tool {
                 self.standard(&formatters, scratch.path()).await?
             },
             Work::Files(files) => self.files(&formatters, &files).await?,
+            Work::Convert(conversion) => {
+                self.convert(&formatters, scratch.path(), &conversion)
+                    .await?
+            },
         };
         drop((formatters, sorter));
         match scratch.remove().await {
@@ -131,7 +135,7 @@ impl Tool {
         if let Some(file) = project.excluding(&path) {
             return Ok(Verdict::Excluded(file.path().to_owned()));
         }
-        let layout = self.arguments.layout(name)?;
+        let layout = self.arguments.layout(name, None)?;
         let mode = if self.arguments.check {
             Mode::Check
         } else {
@@ -168,7 +172,7 @@ impl Tool {
         scratch: &Path,
     ) -> Result<Verdict, Failure> {
         let name = Path::new(Self::STANDARD_INPUT);
-        let layout = self.arguments.layout(name)?;
+        let layout = self.arguments.layout(name, None)?;
         let project = self.project_here().await?;
         let mut input = Spool::create(scratch).await?;
         input.fill(tokio::io::stdin()).await?;
@@ -189,7 +193,9 @@ impl Tool {
 
     /// The `.namespaces` files that count in the current folder. The layout
     /// of FIBO has no use for them.
-    async fn project_here(&mut self) -> Result<ProjectPrefixes, Failure> {
+    pub(super) async fn project_here(
+        &mut self,
+    ) -> Result<ProjectPrefixes, Failure> {
         if self.arguments.fibo {
             return Ok(ProjectPrefixes::default());
         }
@@ -198,7 +204,7 @@ impl Tool {
     }
 
     /// Report what became of an input, and return its exit code.
-    async fn conclude(
+    pub(super) async fn conclude(
         &mut self,
         name: &Path,
         verdict: Verdict,

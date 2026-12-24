@@ -2,7 +2,7 @@
 title: "Exit codes"
 description: "The exit codes of graphfmt, what each one means and what to do about it."
 permalink: /exit-codes/
-nav_order: 10
+nav_order: 11
 grapharch:
   subject: urn:graphfmt:website:page:exit-codes
 ---

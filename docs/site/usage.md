@@ -115,6 +115,8 @@ subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nes
 | Option | Meaning |
 | --- | --- |
 | `--fibo` | Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO |
+| `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
+| `--to <SYNTAX>` | The syntax of the output, `turtle` or `rdf-xml`, if its name does not tell |
 | `--syntax <SYNTAX>` | Read `turtle` or `rdf-xml`, whatever the name of the file. Not with `--fibo` |
 | `--keep-comments` | Keep remarks as comments; do not [make notes of them](comments.md) |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |

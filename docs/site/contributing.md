@@ -2,7 +2,7 @@
 title: "Contributing"
 description: "How to report a problem, build and test graphfmt, and send a change."
 permalink: /contributing/
-nav_order: 13
+nav_order: 14
 grapharch:
   subject: urn:graphfmt:website:page:contributing
 ---
