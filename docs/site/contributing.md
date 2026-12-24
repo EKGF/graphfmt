@@ -66,6 +66,8 @@ cargo clippy --bins -- -D warnings
 cargo clippy --tests -- -D warnings
 cargo test --lib
 cargo test --tests
+python3 -m unittest discover -s packaging/tests
+node --test npm/tests/launcher.test.cjs
 ```
 
 Two slow tests need a release build. The first formats all of FIBO, also with its
@@ -85,6 +87,12 @@ Write a failing test first when you correct a bug.
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with
 exactly one scope: `cli`, `fibo`, `order`, `docs`, `ci`, `deps` or `release`. CI checks
 the messages. Commits have to be signed.
+
+## Releases
+
+Nothing has been released yet, and merging a pull request does not release anything.
+[packaging/README.md](https://github.com/EKGF/graphfmt/blob/main/packaging/README.md)
+says how the packages are built, and what has to happen before the first release.
 
 ## This website
 

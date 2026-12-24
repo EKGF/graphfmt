@@ -158,8 +158,9 @@ that exists. The first automatic release is then 0.0.1.
 
 - [ ] **7. Open the gate.** Merge a pull request that changes `publish = false`
   to `publish = ["crates-io"]` in `Cargo.toml`. In the same pull request, change
-  the texts that say graphfmt has not been released: `README.md`,
-  `packaging/README.md`, and the pages in `docs/site/`. **That merge makes the
+  the texts that say graphfmt has not been released: `README.md`, this file, and
+  `index.md`, `install.md`, `automation.md`, `library.md`, `planned.md` and
+  `contributing.md` in `docs/site/`. **That merge makes the
   first release**, and from then on every merge that runs CI makes one.
 
 - [ ] **8. Check the release**, version 0.0.1: the run of `ci.yml` on the tag
