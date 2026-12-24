@@ -28,12 +28,12 @@ site:profile a ga:Profile ;
 site:sections a ga:Navigation ;
     dct:title "Main sections" ;
     ga:navigationRegion "primary" ;
-    ga:navigationEntry site:documentation, site:usage, site:why, site:fibo-layout, site:canonical-layout, site:namespaces, site:automation, site:exit-codes, site:library, site:planned, site:contributing .
+    ga:navigationEntry site:documentation, site:usage, site:why, site:fibo-layout, site:canonical-layout, site:namespaces, site:automation, site:exit-codes, site:library, site:planned, site:contributing, site:one-graph-one-document, site:nothing-is-lost, site:safe-to-run, site:tested-on-real-files .
 
 site:sidebar a ga:Navigation ;
     dct:title "Documentation" ;
     ga:navigationRegion "sidebar" ;
-    ga:navigationEntry site:guide-install, site:guide-usage, site:guide-why, site:guide-fibo-layout, site:guide-canonical-layout, site:guide-namespaces, site:guide-automation, site:guide-exit-codes, site:guide-library, site:guide-planned, site:guide-contributing .
+    ga:navigationEntry site:guide-install, site:guide-usage, site:guide-why, site:guide-fibo-layout, site:guide-canonical-layout, site:guide-namespaces, site:guide-automation, site:guide-exit-codes, site:guide-library, site:guide-planned, site:guide-contributing, site:guide-one-graph-one-document, site:guide-nothing-is-lost, site:guide-safe-to-run, site:guide-tested-on-real-files .
 
 site:documentation a ga:NavigationEntry ;
     dct:title "Documentation" ;
@@ -93,3 +93,21 @@ site:guide-planned a ga:NavigationEntry ;
 
 site:guide-contributing a ga:NavigationEntry ;
     ga:sourcePath "contributing.md" ; ga:order 11 .
+
+site:one-graph-one-document a ga:NavigationEntry ;
+    ga:parentEntry site:why ; ga:sourcePath "principle-one-graph-one-document.md" ; ga:order 1 .
+site:nothing-is-lost a ga:NavigationEntry ;
+    ga:parentEntry site:why ; ga:sourcePath "principle-nothing-is-lost.md" ; ga:order 2 .
+site:safe-to-run a ga:NavigationEntry ;
+    ga:parentEntry site:why ; ga:sourcePath "principle-safe-to-run.md" ; ga:order 3 .
+site:tested-on-real-files a ga:NavigationEntry ;
+    ga:parentEntry site:why ; ga:sourcePath "principle-tested-on-real-files.md" ; ga:order 4 .
+
+site:guide-one-graph-one-document a ga:NavigationEntry ;
+    ga:parentEntry site:guide-why ; ga:sourcePath "principle-one-graph-one-document.md" ; ga:order 1 .
+site:guide-nothing-is-lost a ga:NavigationEntry ;
+    ga:parentEntry site:guide-why ; ga:sourcePath "principle-nothing-is-lost.md" ; ga:order 2 .
+site:guide-safe-to-run a ga:NavigationEntry ;
+    ga:parentEntry site:guide-why ; ga:sourcePath "principle-safe-to-run.md" ; ga:order 3 .
+site:guide-tested-on-real-files a ga:NavigationEntry ;
+    ga:parentEntry site:guide-why ; ga:sourcePath "principle-tested-on-real-files.md" ; ga:order 4 .
