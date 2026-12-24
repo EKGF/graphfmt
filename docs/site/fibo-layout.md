@@ -34,36 +34,42 @@ with thanks.
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE rdf:RDF [
+	<!ENTITY loans "http://example.com/loans#">
 	<!ENTITY owl "http://www.w3.org/2002/07/owl#">
-	<!ENTITY pets "http://example.com/pets#">
 	<!ENTITY rdf "http://www.w3.org/1999/02/22-rdf-syntax-ns#">
 	<!ENTITY rdfs "http://www.w3.org/2000/01/rdf-schema#">
 	<!ENTITY xs "http://www.w3.org/2001/XMLSchema#">
 ]>
-<rdf:RDF xml:base="http://example.com/pets"
+<rdf:RDF xml:base="http://example.com/loans"
+	xmlns:loans="http://example.com/loans#"
 	xmlns:owl="http://www.w3.org/2002/07/owl#"
-	xmlns:pets="http://example.com/pets#"
 	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 	xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
 	xmlns:xs="http://www.w3.org/2001/XMLSchema#">
 	
-	<owl:Ontology rdf:about="http://example.com/pets">
+	<owl:Ontology rdf:about="http://example.com/loans">
 	</owl:Ontology>
 	
-	<owl:Class rdf:about="&pets;Animal">
-		<rdfs:label>animal</rdfs:label>
+	<owl:Class rdf:about="&loans;Loan">
+		<rdfs:label>loan</rdfs:label>
 	</owl:Class>
 	
-	<owl:Class rdf:about="&pets;Cat">
-		<rdfs:subClassOf rdf:resource="&pets;Animal"/>
-		<rdfs:label>cat</rdfs:label>
+	<owl:Class rdf:about="&loans;Mortgage">
+		<rdfs:subClassOf rdf:resource="&loans;Loan"/>
+		<rdfs:subClassOf>
+			<owl:Restriction>
+				<owl:onProperty rdf:resource="&loans;isSecuredBy"/>
+				<owl:someValuesFrom rdf:resource="&loans;Property"/>
+			</owl:Restriction>
+		</rdfs:subClassOf>
+		<rdfs:label>mortgage</rdfs:label>
 	</owl:Class>
 
 </rdf:RDF>
 ```
 
 - The prefixes come first, in alphabetical order, each one also as an *entity*, a
-  short name such as `&pets;` that keeps long IRIs readable.
+  short name such as `&loans;` that keeps long IRIs readable.
 - The base IRI is that of the ontology in the file.
 - The ontology itself comes before its classes and properties.
 - Restrictions and other blank nodes are nested in the place that uses them.
@@ -96,7 +102,7 @@ changes literals in three cases:
 graphfmt reports each literal that it changes on standard error:
 
 ```text
-ontology.rdf: note: <http://example.com/pets#Dog> <http://www.w3.org/2000/01/rdf-schema#label>: put the region of its language in upper case: "dog"@en-gb -> "dog"@en-GB
+ontology.rdf: note: <http://example.com/loans#Loan> <http://www.w3.org/2000/01/rdf-schema#label>: put the region of its language in upper case: "loan"@en-gb -> "loan"@en-GB
 ```
 
 These are the only changes to what a file says.
@@ -111,7 +117,7 @@ The most common case is a blank node that two statements refer to. The layout ne
 a blank node in the one place that uses it, so the second place would lose it:
 
 ```text
-ontology.rdf: error: blank node _:n cannot be written inline: 2 statements refer to it: <http://example.com/pets#A> <http://example.com/pets#p>; <http://example.com/pets#B> <http://example.com/pets#p>
+ontology.rdf: error: blank node _:house cannot be written inline: 2 statements refer to it: <http://example.com/loans#LoanA> <http://example.com/loans#isSecuredBy>; <http://example.com/loans#LoanB> <http://example.com/loans#isSecuredBy>
 ```
 
 Give the node an IRI, or repeat its content in each place.
