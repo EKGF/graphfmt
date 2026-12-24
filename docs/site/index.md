@@ -33,8 +33,10 @@ graphfmt --fibo ontology.rdf
 ```
 
 This reads `ontology.rdf`, puts its statements in a fixed order, and writes the
-file back in a fixed layout. Run it again and nothing changes. The meaning of the
-file stays the same: graphfmt changes how an ontology is written, not what it says.
+file back in a fixed layout. Run it again and nothing changes. graphfmt changes how
+an ontology is written, not what it says, apart from
+[three small changes to literals](fibo-layout.md#three-changes-to-literals), such as
+spaces at the end of a label. It reports each of those.
 
 graphfmt is at an early stage. It has not been released, so for now you build
 it [from source](install.md). It has one layout, for RDF/XML: the one that the
