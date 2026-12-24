@@ -23,8 +23,8 @@ Formatting helps most when nobody has to remember it. Two places can do it for y
 ## Before you start
 
 Look for remarks in comments that are not meant for others: graphfmt [makes them part of
-the graph](comments.md). Then format all files once, in a commit with no other changes. Its diff is large; the
-ones after it are small.
+the graph](comments.md). Then format all files once, in a commit with no other changes.
+Its diff is large; the ones after it are small.
 
 ```sh
 git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt
@@ -35,8 +35,7 @@ For RDF/XML in [the FIBO layout](fibo-layout.md), use `graphfmt --fibo` and only
 `.rdf` files.
 
 If graphfmt reports an error for a file, solve that first. See
-[comments](canonical-layout.md#comments) for Turtle, and
-[what `--fibo` refuses](fibo-layout.md#what-is-refused).
+[exit codes](exit-codes.md) and [what `--fibo` refuses](fibo-layout.md#what-is-refused).
 
 To keep that commit out of `git blame`, add its number to a file named
 `.git-blame-ignore-revs`. GitHub uses that file by itself.
