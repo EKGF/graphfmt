@@ -5,14 +5,14 @@ use {
         Arguments,
         ExitCode,
         arguments::Input,
-        column::Place,
         failure::Failure,
+        job::{Findings, Formatters, Job},
         replace::{Mode, Outcome, Replacement},
         report::Console,
         spool::Spool,
     },
-    crate::{DocumentSink, FiboFormatter, FormatBudget, FormatError},
-    async_fs_io::{AsyncFile, FsError, TempDir},
+    crate::{FormatBudget, ProjectLookup, ProjectPrefixes},
+    async_fs_io::TempDir,
     sort_governor::{SorterConfig, SorterHandle, StaticPressure},
     std::{
         io,
@@ -25,6 +25,15 @@ use {
 pub struct Tool {
     arguments: Arguments,
     console:   Console,
+    projects:  ProjectLookup,
+}
+
+/// What became of one input.
+enum Verdict {
+    /// It was formatted, or compared with its canonical form.
+    Done(Outcome, Findings),
+    /// A `.namespaces` file says that it is not to be touched or checked.
+    Excluded(PathBuf),
 }
 
 impl Tool {
@@ -39,7 +48,11 @@ impl Tool {
     /// A tool for one command line.
     #[must_use]
     pub fn new(arguments: Arguments) -> Self {
-        Self { arguments, console: Console::new() }
+        Self {
+            arguments,
+            console: Console::new(),
+            projects: ProjectLookup::new(),
+        }
     }
 
     /// Format every input, report every failure, and return the exit code of
@@ -69,14 +82,15 @@ impl Tool {
             Arc::new(StaticPressure::new(Self::SORT_BYTES, 0)),
             scratch.path().to_owned(),
         );
-        let formatter = FiboFormatter::new(sorter, FormatBudget::default());
+        let budget = FormatBudget::default();
+        let formatters = Formatters::new(&sorter, scratch.path(), budget);
         let code = match input {
             Input::Standard => {
-                self.standard(&formatter, scratch.path()).await?
+                self.standard(&formatters, scratch.path()).await?
             },
-            Input::Files(files) => self.files(&formatter, &files).await?,
+            Input::Files(files) => self.files(&formatters, &files).await?,
         };
-        drop(formatter);
+        drop((formatters, sorter));
         match scratch.remove().await {
             Ok(()) => Ok(code),
             Err(error) => Ok(code.then(self.fail(&root, &error.into()).await?)),
@@ -85,13 +99,13 @@ impl Tool {
 
     async fn files(
         &mut self,
-        formatter: &FiboFormatter,
+        formatters: &Formatters,
         files: &[PathBuf],
     ) -> io::Result<ExitCode> {
         let mut code = ExitCode::Success;
         for file in files {
-            code = code.then(match self.file(formatter, file).await {
-                Ok(outcome) => self.changed(file, outcome).await?,
+            code = code.then(match self.file(formatters, file).await {
+                Ok(verdict) => self.conclude(file, verdict).await?,
                 Err(failure) => self.fail(file, &failure).await?,
             });
         }
@@ -100,24 +114,32 @@ impl Tool {
 
     async fn file(
         &mut self,
-        formatter: &FiboFormatter,
+        formatters: &Formatters,
         name: &Path,
-    ) -> Result<Outcome, Failure> {
+    ) -> Result<Verdict, Failure> {
         // A link stays a link: the file it leads to is replaced.
         let path = async_fs_io::canonicalize(name).await?;
         if !async_fs_io::metadata(&path).await?.is_file() {
             return Err(Failure::NotAFile);
         }
+        let folder = path.parent().unwrap_or(&path);
+        let project = self.projects.find(folder).await?;
+        if let Some(file) = project.excluding(&path) {
+            return Ok(Verdict::Excluded(file.path().to_owned()));
+        }
+        let layout = self.arguments.layout(name)?;
         let mode = if self.arguments.check {
             Mode::Check
         } else {
             Mode::Write
         };
-        let mut replacement = Replacement::open(path.clone(), mode).await?;
-        match self.format(formatter, name, &path, &mut replacement).await {
-            Ok(()) => replacement.commit().await,
+        let mut sink = Replacement::open(path.clone(), mode).await?;
+        let job = Job { name, path: &path, layout, project: &project };
+        let formatted = job.run(formatters, &mut self.console, &mut sink);
+        match Box::pin(formatted).await {
+            Ok(findings) => Ok(Verdict::Done(sink.commit().await?, findings)),
             Err(failure) => {
-                replacement.discard().await?;
+                sink.discard().await?;
                 Err(failure)
             },
         }
@@ -125,94 +147,78 @@ impl Tool {
 
     async fn standard(
         &mut self,
-        formatter: &FiboFormatter,
+        formatters: &Formatters,
         scratch: &Path,
     ) -> io::Result<ExitCode> {
         let name = Path::new(Self::STANDARD_INPUT);
-        let result = if self.arguments.check {
-            self.check_standard(formatter, scratch).await
-        } else {
-            self.pass_standard(formatter, scratch).await
-        };
-        match result {
-            Ok(outcome) => self.changed(name, outcome).await,
+        match self.pass(formatters, scratch).await {
+            Ok(verdict) => self.conclude(name, verdict).await,
             Err(failure) => self.fail(name, &failure).await,
         }
     }
 
-    async fn check_standard(
+    /// Format standard input to standard output, or check it.
+    async fn pass(
         &mut self,
-        formatter: &FiboFormatter,
+        formatters: &Formatters,
         scratch: &Path,
-    ) -> Result<Outcome, Failure> {
-        let mut input = Spool::create(scratch).await?;
-        input.fill(tokio::io::stdin()).await?;
-        let path = input.path().to_owned();
-        let mut sink = Replacement::open(path.clone(), Mode::Check).await?;
+    ) -> Result<Verdict, Failure> {
         let name = Path::new(Self::STANDARD_INPUT);
-        self.format(formatter, name, &path, &mut sink).await?;
-        sink.commit().await
-    }
-
-    async fn pass_standard(
-        &mut self,
-        formatter: &FiboFormatter,
-        scratch: &Path,
-    ) -> Result<Outcome, Failure> {
+        let layout = self.arguments.layout(name)?;
+        let project = self.project_here().await?;
         let mut input = Spool::create(scratch).await?;
         input.fill(tokio::io::stdin()).await?;
         let path = input.path().to_owned();
+        let job = Job { name, path: &path, layout, project: &project };
+        if self.arguments.check {
+            let mut sink = Replacement::open(path.clone(), Mode::Check).await?;
+            let checked = job.run(formatters, &mut self.console, &mut sink);
+            let findings = Box::pin(checked).await?;
+            return Ok(Verdict::Done(sink.commit().await?, findings));
+        }
         let mut output = Spool::create(scratch).await?;
-        let name = Path::new(Self::STANDARD_INPUT);
-        self.format(formatter, name, &path, &mut output).await?;
+        let formatted = job.run(formatters, &mut self.console, &mut output);
+        let findings = Box::pin(formatted).await?;
         output.empty(&mut self.console.output).await?;
-        Ok(Outcome::Unchanged)
+        Ok(Verdict::Done(Outcome::Unchanged, findings))
     }
 
-    /// Format the file at `path`, which messages call `name`.
-    async fn format(
-        &mut self,
-        formatter: &FiboFormatter,
-        name: &Path,
-        path: &Path,
-        sink: &mut impl DocumentSink,
-    ) -> Result<(), Failure> {
-        let mut source = AsyncFile::open(path).await?;
-        let length = source.metadata().await?.len();
-        let mut changes = self.console.changes(name);
-        let result = formatter
-            .format(&mut source, Some(length), sink, &mut changes)
-            .await;
-        let Err(error) = result else {
-            return Ok(());
-        };
-        let place = Self::locate(&mut source, &error).await?;
-        Err(Failure::Format { error, place })
-    }
-
-    async fn locate(
-        source: &mut AsyncFile,
-        error: &FormatError,
-    ) -> Result<Option<Place>, FsError> {
-        match error {
-            FormatError::Read { position: Some(position), .. } => {
-                Place::locate(source, *position).await.map(Some)
-            },
-            _ => Ok(None),
+    /// The `.namespaces` files that count in the current folder. The layout
+    /// of FIBO has no use for them.
+    async fn project_here(&mut self) -> Result<ProjectPrefixes, Failure> {
+        if self.arguments.fibo {
+            return Ok(ProjectPrefixes::default());
         }
+        let folder = async_fs_io::canonicalize(".").await?;
+        Ok(self.projects.find(&folder).await?)
     }
 
-    /// List a file that would change.
-    async fn changed(
+    /// Report what became of an input, and return its exit code.
+    async fn conclude(
         &mut self,
         name: &Path,
-        outcome: Outcome,
+        verdict: Verdict,
     ) -> io::Result<ExitCode> {
-        if self.arguments.check && outcome == Outcome::Changed {
-            self.console.print(&format!("{}\n", name.display())).await?;
-            return Ok(ExitCode::WouldChange);
+        let name = name.display();
+        match verdict {
+            Verdict::Excluded(file) => {
+                let file = file.display();
+                let line = format!("{name}: note: excluded by {file}\n");
+                self.console.warn(&line).await?;
+                Ok(ExitCode::Success)
+            },
+            Verdict::Done(..) if !self.arguments.check => Ok(ExitCode::Success),
+            Verdict::Done(Outcome::Changed, _) => {
+                self.console.print(&format!("{name}\n")).await?;
+                Ok(ExitCode::WouldChange)
+            },
+            Verdict::Done(Outcome::Unchanged, Findings::NearDuplicates) => {
+                Ok(ExitCode::WouldChange)
+            },
+            Verdict::Done(Outcome::Unchanged, Findings::None) => {
+                Ok(ExitCode::Success)
+            },
         }
-        Ok(ExitCode::Success)
     }
 
     async fn fail(

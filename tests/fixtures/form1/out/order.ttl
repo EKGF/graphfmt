@@ -1,0 +1,43 @@
+PREFIX ex: <http://example.org/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+<http://example.org/> a owl:Ontology ;
+    owl:imports <http://a.example/> ;
+    owl:versionInfo "2" ;
+.
+
+ex:B a owl:Class ;
+.
+
+ex:a a owl:Class ;
+.
+
+ex:b a owl:Class ;
+.
+
+ex:o
+    ex:v ex:a , ex:b , 10 , 9 , "B" , "a"^^ex:t , "a" , "a"@en , "a"@nl , "b" , [ ex:x 1 ] , [ ex:x 2 ] ;
+.
+
+ex:p a owl:ObjectProperty ;
+    rdfs:subPropertyOf ex:r ;
+    rdfs:label "l" ;
+    rdfs:comment "c" ;
+    ex:a 2 ;
+    ex:z 1 ;
+    rdfs:domain ex:a ;
+    rdfs:range ex:a ;
+    owl:inverseOf ex:q ;
+.
+
+ex:é a owl:Class ;
+.
+
+<urn:z>
+    rdfs:label "z" ;
+.
+
+[]
+    rdfs:label "anonymous" ;
+.

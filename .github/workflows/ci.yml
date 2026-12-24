@@ -47,9 +47,12 @@ jobs:
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
       - run: ./.scripts/fetch-fibo.sh "$RUNNER_TEMP/fibo"
-      - name: Format every RDF/XML file of FIBO
+      - name: Format every file of FIBO
         run: GRAPHFMT_FIBO_DIR="$RUNNER_TEMP/fibo" cargo test --locked --release --test fibo -- --ignored --nocapture
-      - name: Measure the memory for a large document
+      - run: ./.scripts/fetch-w3c.sh "$RUNNER_TEMP/w3c"
+      - name: Format the documents of the W3C tests
+        run: GRAPHFMT_W3C_DIR="$RUNNER_TEMP/w3c" cargo test --locked --release --test w3c -- --ignored --nocapture
+      - name: Measure the memory for large documents
         run: cargo test --locked --release --test memory -- --ignored --nocapture
 
   packaging:

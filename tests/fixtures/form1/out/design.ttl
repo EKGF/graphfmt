@@ -1,0 +1,14 @@
+PREFIX ex: <http://example.org/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+ex:Account a ex:Reviewed , owl:Class ;
+    rdfs:subClassOf
+        ex:Agreement ,
+        [ a owl:Restriction ;
+            owl:onProperty ex:hasHolder ;
+            owl:someValuesFrom ex:Party
+        ] ;
+    rdfs:label "account"@en , "rekening"@nl ;
+    owl:disjointWith ex:Person , ex:Place ;
+.

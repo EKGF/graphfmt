@@ -1,0 +1,17 @@
+VERSION "1.2"
+PREFIX ex: <http://example.org/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+ex:s
+    ex:p "a"@ar--rtl ;
+    ex:q ex:o ;
+.
+
+[]
+    ex:since 2020 ;
+    rdf:reifies <<( ex:s ex:q ex:o )>> ;
+.
+
+_:c3d6a75b60a58a16d
+    rdf:reifies <<( ex:s a ex:T )>> , <<( _:c3d6a75b60a58a16d ex:p _:caf1349b9f5f9a1a6 )>> ;
+.

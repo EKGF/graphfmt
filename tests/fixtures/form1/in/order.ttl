@@ -1,0 +1,16 @@
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+_:n rdfs:label "anonymous" .
+ex:b a owl:Class .
+ex:a a owl:Class .
+<urn:z> rdfs:label "z" .
+ex:B a owl:Class .
+ex:é a owl:Class .
+<http://example.org/> owl:versionInfo "2" ; a owl:Ontology ; owl:imports <http://a.example/> .
+ex:p a owl:ObjectProperty ; owl:inverseOf ex:q ; ex:z 1 ; rdfs:comment "c" ; rdfs:label "l" ; rdfs:range ex:a ;
+  rdfs:domain ex:a ; rdfs:subPropertyOf ex:r ; ex:a 2 .
+ex:o ex:v [ ex:x 2 ] , "b" , ex:b , "a"@nl , "a"@en , "a" , 10 , 9 , [ ex:x 1 ] , ex:a , "a"^^ex:t , "B" .

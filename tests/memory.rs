@@ -41,6 +41,32 @@ fn document() -> String {
     text
 }
 
+/// The same kind of document in Turtle, with links to as many namespaces as
+/// there are subjects.
+fn turtle() -> String {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::from(
+        "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+         @prefix x: <http://e.x/> .\n",
+    );
+    for id in ids {
+        writeln!(
+            text,
+            "x:c{id} a rdfs:Class ; rdfs:label \"class number {id}\" ;\n\
+             rdfs:subClassOf x:c{} ; rdfs:seeAlso <http://l.x/{id}/doc> ;\n\
+             x:p [ x:q {} ; x:r [ x:q {id} ] ] ; x:s _:s{} .\n\
+             _:s{} x:t {id} .",
+            id / 2,
+            id % 50,
+            id / 3,
+            id / 3,
+        )
+        .unwrap();
+    }
+    text
+}
+
 async fn resident_kib(id: u32) -> Option<u64> {
     let id = id.to_string();
     let output = Command::new("ps")
@@ -54,13 +80,12 @@ async fn resident_kib(id: u32) -> Option<u64> {
         .ok()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "takes minutes, and needs a release build"]
-async fn a_large_document_is_sorted_on_disk() {
+/// Format `document` in place, and return the largest memory in KiB.
+async fn peak(name: &str, document: &str, arguments: &[&str]) -> u64 {
     let folder = Folder::new().await;
-    let path = folder.write("large.rdf", &document()).await;
+    let path = folder.write(name, document).await;
     let mut child = Command::new(env!("CARGO_BIN_EXE_graphfmt"))
-        .args(["--fibo"])
+        .args(arguments)
         .arg(&path)
         .stdin(Stdio::null())
         .spawn()
@@ -74,8 +99,25 @@ async fn a_large_document_is_sorted_on_disk() {
             break status.unwrap();
         }
     };
-    println!("peak resident memory: {} MiB", peak / 1024);
+    println!(
+        "{name}: peak resident memory: {} MiB",
+        peak / 1024
+    );
     assert!(status.success());
+    assert_eq!(folder.names().await, [name]);
+    peak
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_document_is_sorted_on_disk() {
+    let peak = peak("large.rdf", &document(), &["--fibo"]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
-    assert_eq!(folder.names().await, ["large.rdf"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_turtle_document_is_sorted_on_disk() {
+    let peak = peak("large.ttl", &turtle(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
 }

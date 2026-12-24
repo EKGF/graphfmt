@@ -1,0 +1,14 @@
+PREFIX ex: <http://example.org/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+ex:A
+    rdfs:subClassOf ex:B ;
+.
+
+[] a owl:Axiom ;
+    rdfs:comment "why" ;
+    owl:annotatedProperty rdfs:subClassOf ;
+    owl:annotatedSource ex:A ;
+    owl:annotatedTarget ex:B ;
+.

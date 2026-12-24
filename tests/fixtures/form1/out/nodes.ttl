@@ -1,0 +1,32 @@
+PREFIX ex: <http://example.org/>
+
+ex:a
+    ex:p _:cac3f9a4563f626cd ;
+    ex:q [ ex:only 1 ] ;
+.
+
+ex:b
+    ex:p _:cac3f9a4563f626cd ;
+.
+
+_:cb15a6a27c24e7550
+    ex:next _:c45d4574abf9d11eb ;
+    ex:v 2 ;
+.
+
+_:c45d4574abf9d11eb
+    ex:next _:cb15a6a27c24e7550 ;
+.
+
+_:cd93bb314fe94f366
+    ex:next _:cd93bb314fe94f366 ;
+.
+
+[]
+    ex:top 1 ;
+.
+
+_:cac3f9a4563f626cd
+    ex:v 1 ;
+    ex:w [ ex:deep 2 ] ;
+.

@@ -44,6 +44,15 @@ impl Shuffler {
         }
     }
 
+    /// The declarations as Turtle, and the statements.
+    pub fn into_turtle(self) -> (String, Vec<Triple>) {
+        let mut head = String::new();
+        for (prefix, namespace) in &self.prefixes {
+            writeln!(head, "PREFIX {prefix}: <{namespace}>").unwrap();
+        }
+        (head, self.triples)
+    }
+
     pub fn document(&self, random: &mut Random) -> String {
         let mut order: Vec<_> = (0..self.triples.len()).collect();
         random.shuffle(&mut order);

@@ -6,11 +6,12 @@
 pub enum ExitCode {
     /// Everything was formatted, or nothing had to change.
     Success     = 0,
-    /// `--check` found files that would change, and nothing failed.
+    /// `--check` found files that would change or that have namespaces that
+    /// are almost equal, and nothing failed.
     WouldChange = 1,
     /// The command line is not valid.
     Usage       = 2,
-    /// The input is not valid RDF/XML.
+    /// The input is not valid.
     Parse       = 3,
     /// The graph cannot be written in the requested form.
     Form        = 4,

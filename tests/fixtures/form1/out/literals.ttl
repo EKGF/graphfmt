@@ -1,0 +1,20 @@
+PREFIX ex: <http://example.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+ex:s
+    ex:control "\u0001\u007F\uFEFF" ;
+    ex:emoji "😀" ;
+    ex:empty "" ;
+    ex:lines """a
+"b" """ ;
+    ex:number " 1"^^xsd:integer , 01 , "1"^^xsd:int , 1 , 1.0 , 1e0 ;
+    ex:quote "back\\slash" , "it's" , "say \"hi\"" ;
+    ex:return
+        """a\r
+b""" ,
+        "a\rb" ;
+    ex:spaces "  a  " ;
+    ex:tab "a\tb" ;
+    ex:tag "a"@en-GB , "a"@EN-us ;
+    ex:truth "1"^^xsd:boolean , true ;
+.

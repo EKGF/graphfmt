@@ -3,8 +3,10 @@
 use {
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
+    rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
     rdf_xml_codec::{Config, LengthHint, MemoryBudget, XmlLiteralMode},
     std::num::NonZeroUsize,
+    tokio::io::AsyncRead,
 };
 
 /// The bounds on the state that is kept in memory while formatting. The
@@ -21,6 +23,8 @@ impl FormatBudget {
     /// How deep elements may nest in the source. The output never nests
     /// deeper than this for blank nodes within the ordering limits.
     const MAX_ELEMENT_DEPTH: usize = 8 * OrderingLimits::MAX_DEPTH;
+    /// What a declared prefix is taken to need.
+    const PREFIX_BYTES: usize = 256;
     /// The input buffer and the name cache of the reader.
     const READER_BYTES: usize = 64 * 1024;
 
@@ -65,6 +69,34 @@ impl FormatBudget {
         match length {
             Some(length) => config.with_length_hint(LengthHint::new(length)),
             None => config,
+        }
+    }
+
+    /// A reader for a Turtle document of `length` bytes.
+    pub(crate) fn turtle_reader<R: AsyncRead + Unpin>(
+        &self,
+        source: R,
+        length: Option<u64>,
+    ) -> TurtleReader<R> {
+        let limits = ReadLimits {
+            token_bytes: self.event_bytes,
+            prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
+        };
+        let version = RdfVersion::V12;
+        let reader = TurtleReader::new(
+            source,
+            rdf_turtle_codec::Syntax::Turtle,
+            version,
+            Self::scope(),
+            limits,
+        )
+        .with_nesting_limit(Self::MAX_ELEMENT_DEPTH);
+        match length {
+            Some(length) => {
+                let length = rdf_turtle_codec::LengthHint::new(length);
+                reader.with_length_hint(length)
+            },
+            None => reader,
         }
     }
 

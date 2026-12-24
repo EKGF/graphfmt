@@ -4,16 +4,20 @@ A formatter for RDF and OWL files. It writes one document for one graph,
 whatever the order of the statements in the file, so that a small change to an
 ontology is a small diff, whichever editor saved it.
 
-graphfmt is at an early stage: it has not been released, and it has one
-layout, for RDF/XML.
+graphfmt is at an early stage: it has not been released. It formats Turtle in
+its own canonical form, and RDF/XML in the layout that FIBO uses.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
 
 ```sh
-graphfmt --fibo ontology.rdf other.rdf   # rewrite the files in place
-graphfmt --fibo --check *.rdf            # list the files that would change
-graphfmt --fibo < in.rdf > out.rdf       # standard input to standard output
+graphfmt ontology.ttl other.ttl              # rewrite the files in place
+graphfmt --check *.ttl                       # list the files that would change
+graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
+graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 ```
+
+The file name tells the syntax: `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml`
+are RDF/XML. `--syntax` overrules it, and is needed for standard input.
 
 ## Install
 
@@ -50,6 +54,79 @@ repos:
 
 It formats the `.rdf` and `.owl` files of each commit. pre-commit builds
 graphfmt the first time, which needs a Rust toolchain and takes minutes.
+
+## The canonical form
+
+```turtle
+PREFIX ex: <http://example.org/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+ex:Account a ex:Reviewed , owl:Class ;
+    rdfs:subClassOf
+        ex:Agreement ,
+        [ a owl:Restriction ;
+            owl:onProperty ex:hasHolder ;
+            owl:someValuesFrom ex:Party
+        ] ;
+    rdfs:label "account"@en , "rekening"@nl ;
+    owl:disjointWith ex:Person , ex:Place ;
+.
+```
+
+The [design](https://legra-ai.github.io/rdf-turtle-codec/docs/deterministic-serialization/#form-1-turtle-layout)
+has every rule. In short:
+
+- **One order.** Ontologies come first, then the other IRIs, then blank nodes.
+  `rdf:type`, `rdfs:subClassOf`, `rdfs:label` and a few other properties come
+  first in a subject. The rest is in the order of Unicode code points.
+- **One rule for several values.** Types, other values and the members of a
+  list stay on one line if the whole line has at most 120 characters (Unicode
+  code points). Otherwise each one has a line of its own.
+- **Blank nodes** are written where they are used. One that is used twice, or
+  that refers to itself, gets a label made from its content, not a number, so
+  that a change elsewhere in the file does not rename it.
+- **Literals** are never changed.
+
+In a test with 300 random graphs, one more statement changed at most 10 lines
+of the file, and at most 5 in 299 of them.
+
+### Prefixes
+
+Only the prefixes that the text uses are declared, the shortest first. A prefix
+comes from the first of these that has one for the namespace:
+
+1. the document itself;
+2. the nearest `.namespaces` file: in the folder of the document, or in one
+   above it, up to the root of the repository (the folder with `.git`);
+3. the well-known vocabularies that are built in;
+4. the namespace itself: graphfmt makes a readable prefix from it, and says so.
+
+graphfmt makes a prefix only for a namespace of terms: those of subjects,
+properties, datatypes and classes. Links to other pages stay whole.
+
+A `.namespaces` file has one prefix and its namespace on each line:
+
+```text
+# our own
+acme https://data.acme.example/ns/
+
+# published by others: do not touch
+!vendor/**
+```
+
+A file that matches a line with `!` is not touched or checked. The patterns are
+those of `.gitignore`, relative to the folder of the `.namespaces` file.
+
+Two namespaces that are almost equal, such as `http://…` and `https://…`, are
+often a mistake. graphfmt warns about them and does not change them; `--check`
+fails.
+
+### Comments
+
+A graph has no comments, so the canonical form has none. graphfmt does not
+remove them behind your back: it refuses a file with comments unless you pass
+`--remove-comments`.
 
 ## The layout of `--fibo`
 
@@ -89,10 +166,10 @@ in the other. The error names the node and the statements.
 | Code | Meaning |
 | --- | --- |
 | 0 | Every file was formatted, or was formatted already |
-| 1 | `--check` found files that would change |
+| 1 | `--check` found files that would change, or namespaces that are almost equal |
 | 2 | The command line is not valid |
-| 3 | A file is not valid RDF/XML; the message has the line and column |
-| 4 | The graph cannot be written in this layout |
+| 3 | A file is not valid; the message has the line and column |
+| 4 | The graph cannot be written in this layout, or comments would be lost |
 | 5 | A file could not be read or written |
 | 6 | A limit on memory or nesting was reached |
 
@@ -105,7 +182,8 @@ as it was.
 ## Large files
 
 The statements are sorted in up to 256 MiB of memory, and on disk beyond that.
-One top-level subject with everything nested in it has to fit in 64 MiB.
+One top-level subject with everything nested in it has to fit in 64 MiB, and
+the namespaces of the terms in 16 MiB.
 
 ## Licence
 

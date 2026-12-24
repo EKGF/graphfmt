@@ -2,53 +2,128 @@
 
 use {
     crate::ExitCode,
+    async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
-    rdf_xml_codec::{DocumentError, DocumentPosition, Error as ReadError},
+    rdf_structural_model::DocumentPosition,
+    rdf_turtle_codec::{
+        DocumentError as TurtleDocumentError,
+        ReadError as TurtleReadError,
+    },
+    rdf_xml_codec::{
+        DocumentError as RdfXmlDocumentError,
+        Error as RdfXmlReadError,
+    },
     sort_governor::SorterError,
     std::io,
 };
 
+/// Why a source could not be read.
+#[derive(Debug, thiserror::Error)]
+pub enum SourceError {
+    /// It is not Turtle, or reading failed.
+    #[error(transparent)]
+    Turtle(#[from] TurtleReadError),
+    /// It is not RDF/XML, or reading failed.
+    #[error(transparent)]
+    RdfXml(#[from] RdfXmlReadError),
+}
+
+impl SourceError {
+    /// The exit code for this failure.
+    #[must_use]
+    pub const fn exit_code(&self) -> ExitCode {
+        match self {
+            Self::Turtle(TurtleReadError::Io(_)) |
+            Self::RdfXml(RdfXmlReadError::Io(_)) => ExitCode::Io,
+            Self::Turtle(
+                TurtleReadError::TokenLimit { .. } |
+                TurtleReadError::PrefixLimit { .. } |
+                TurtleReadError::NestingLimit { .. } |
+                TurtleReadError::NestedTextLimit { .. } |
+                TurtleReadError::BlankNodeExhausted,
+            ) |
+            Self::RdfXml(
+                RdfXmlReadError::InputLimit { .. } |
+                RdfXmlReadError::IdLimit { .. } |
+                RdfXmlReadError::PrefixLimit { .. } |
+                RdfXmlReadError::EventLimit { .. } |
+                RdfXmlReadError::LiteralLimit { .. } |
+                RdfXmlReadError::DepthLimit { .. } |
+                RdfXmlReadError::EntityDepthLimit { .. } |
+                RdfXmlReadError::EntityExpansionLimit { .. },
+            ) => ExitCode::Budget,
+            Self::Turtle(_) | Self::RdfXml(_) => ExitCode::Parse,
+        }
+    }
+}
+
 /// Why a document was not formatted.
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    /// The source is not RDF/XML, or could not be read.
+    /// The source is not valid, or could not be read.
     #[error("{error}")]
     Read {
         /// What the reader found.
-        error:    ReadError,
+        error:    SourceError,
         /// Where, if the error is about the document.
         position: Option<DocumentPosition>,
     },
     /// The statements have no canonical order.
     #[error(transparent)]
     Order(#[from] OrderingError),
-    /// The form cannot say what the graph says.
+    /// The layout of `--fibo` cannot say what the graph says.
     #[error(transparent)]
-    Form(#[from] DocumentError),
+    Fibo(#[from] RdfXmlDocumentError),
+    /// Turtle cannot say what the graph says.
+    #[error(transparent)]
+    Turtle(#[from] TurtleDocumentError),
+    /// The source has comments, which are not part of the graph.
+    #[error(
+        "the document has {count} comment{}, which a graph cannot hold",
+        if *count == 1 { "" } else { "s" }
+    )]
+    Comments {
+        /// How many there are.
+        count: u64,
+        /// Where the first one starts.
+        first: DocumentPosition,
+    },
+    /// The vocabularies of the document have too many namespaces.
+    #[error("the namespaces of the document take more than {limit} bytes")]
+    Namespaces {
+        /// The bytes they may take.
+        limit: usize,
+    },
+    /// A temporary file could not be used.
+    #[error(transparent)]
+    Scratch(#[from] FsError),
     /// The output or a report could not be written.
     #[error("cannot write: {0}")]
     Write(#[source] io::Error),
 }
 
+impl From<SorterError> for FormatError {
+    fn from(error: SorterError) -> Self {
+        Self::Order(OrderingError::Sort(error))
+    }
+}
+
 impl FormatError {
+    /// Where in the source the failure is, if it is in one place.
+    #[must_use]
+    pub const fn position(&self) -> Option<DocumentPosition> {
+        match self {
+            Self::Read { position, .. } => *position,
+            Self::Comments { first, .. } => Some(*first),
+            _ => None,
+        }
+    }
+
     /// The exit code for this failure.
     #[must_use]
     pub const fn exit_code(&self) -> ExitCode {
         match self {
-            Self::Read { error, .. } => {
-                match error {
-                    ReadError::Io(_) => ExitCode::Io,
-                    ReadError::InputLimit { .. } |
-                    ReadError::IdLimit { .. } |
-                    ReadError::PrefixLimit { .. } |
-                    ReadError::EventLimit { .. } |
-                    ReadError::LiteralLimit { .. } |
-                    ReadError::DepthLimit { .. } |
-                    ReadError::EntityDepthLimit { .. } |
-                    ReadError::EntityExpansionLimit { .. } => ExitCode::Budget,
-                    _ => ExitCode::Parse,
-                }
-            },
+            Self::Read { error, .. } => error.exit_code(),
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
                 SorterError::Io(_) |
@@ -60,9 +135,14 @@ impl FormatError {
                 SorterError::Worker(_) |
                 SorterError::Gone,
             )) |
+            Self::Scratch(_) |
             Self::Write(_) => ExitCode::Io,
-            Self::Form(DocumentError::Namespaces { .. }) => ExitCode::Budget,
-            Self::Order(_) | Self::Form(_) => ExitCode::Form,
+            Self::Fibo(RdfXmlDocumentError::Namespaces { .. }) |
+            Self::Namespaces { .. } => ExitCode::Budget,
+            Self::Order(_) |
+            Self::Fibo(_) |
+            Self::Turtle(_) |
+            Self::Comments { .. } => ExitCode::Form,
         }
     }
 }

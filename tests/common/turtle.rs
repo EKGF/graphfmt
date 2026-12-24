@@ -1,0 +1,241 @@
+//! Turtle documents: read, compared, written in another order.
+
+use {
+    super::random::Random,
+    graphfmt::{
+        CanonicalFormatter,
+        FormatBudget,
+        FormatError,
+        ProjectPrefixes,
+        WriterSink,
+    },
+    iri_rfc3987::Iri,
+    rdf_structural_model::{
+        BlankNodeId,
+        DatasetItem,
+        LiteralFacets,
+        Subject,
+        Term,
+        Triple,
+    },
+    rdf_turtle_codec::{RdfVersion, ReadLimits, Syntax, TurtleReader},
+    sort_governor::{SorterConfig, SorterHandle, StaticPressure},
+    std::{
+        collections::{BTreeMap, HashSet, hash_map::DefaultHasher},
+        fmt::Write as _,
+        hash::{Hash, Hasher},
+        num::NonZeroUsize,
+        sync::Arc,
+    },
+};
+
+/// The formatter for form 1 as a library, for text in memory.
+#[derive(Clone)]
+pub struct Canonical(CanonicalFormatter);
+
+impl Canonical {
+    pub fn new() -> Self { Self::with_budget(FormatBudget::default()) }
+
+    pub fn with_budget(budget: FormatBudget) -> Self {
+        let sorter = SorterHandle::spawn(
+            SorterConfig::from_fd_limit(256),
+            64,
+            Arc::new(StaticPressure::new(512 * 1024 * 1024, 0)),
+            std::env::temp_dir(),
+        );
+        let scratch = std::env::temp_dir();
+        Self(CanonicalFormatter::new(sorter, scratch, budget))
+    }
+
+    pub async fn format(&self, text: &str) -> Result<String, FormatError> {
+        let project = ProjectPrefixes::default();
+        let document = self.0.prepare(text.as_bytes(), None, &project);
+        let mut sink = WriterSink(Vec::new());
+        Box::pin(document).await?.write(&mut sink).await?;
+        Ok(String::from_utf8(sink.0).unwrap())
+    }
+}
+
+/// The distinct statements of a document.
+#[derive(Clone)]
+pub struct Graph(Vec<Triple>);
+
+impl Graph {
+    pub fn new(triples: impl IntoIterator<Item = Triple>) -> Self {
+        let mut seen = HashSet::new();
+        let mut distinct = Vec::new();
+        for triple in triples {
+            if seen.insert(triple.clone()) {
+                distinct.push(triple);
+            }
+        }
+        Self(distinct)
+    }
+
+    pub async fn read(text: &str) -> Self {
+        let iri = |text: &str| Iri::parse_owned(text.to_owned()).unwrap();
+        let limits = ReadLimits {
+            token_bytes: NonZeroUsize::new(1 << 24).unwrap(),
+            prefixes:    4096,
+        };
+        let mut reader = TurtleReader::new(
+            text.as_bytes(),
+            Syntax::Turtle,
+            RdfVersion::V12,
+            iri("urn:test"),
+            limits,
+        )
+        .with_nesting_limit(4096);
+        let mut triples = Vec::new();
+        loop {
+            match reader.next_item().await {
+                Ok(Some(DatasetItem::Quad(quad))) => {
+                    triples.push(quad.into_parts().0);
+                },
+                Ok(Some(_)) => {},
+                Ok(None) => return Self::new(triples),
+                Err(error) => {
+                    panic!("{error} at {:?}", reader.error_position())
+                },
+            }
+        }
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Triple> { self.0.iter() }
+
+    pub fn len(&self) -> usize { self.0.len() }
+
+    /// The statements one by one, without any prefix.
+    pub fn lines(&self) -> Vec<String> { self.0.iter().map(line).collect() }
+
+    /// A document with the same statements in a random order, and with other
+    /// labels. `head` goes first.
+    pub fn shuffled(&self, head: &str, random: &mut Random) -> String {
+        let mut lines = self.lines();
+        random.shuffle(&mut lines);
+        let mut labels = BTreeMap::new();
+        let mut document = head.to_owned();
+        for line in lines {
+            let mut parts = line.split("_:");
+            document.push_str(parts.next().unwrap());
+            for part in parts {
+                let end = part.find(' ').unwrap();
+                let label = labels.len();
+                let label = labels
+                    .entry(part[..end].to_owned())
+                    .or_insert_with(|| random.below(1 << 40) * 4096 + label);
+                write!(document, "_:x{label}{}", &part[end..]).unwrap();
+            }
+        }
+        document
+    }
+
+    /// Equal for graphs that differ in blank node labels alone and, but for
+    /// contrived graphs, for no others. It shares no code with the formatter.
+    pub fn fingerprint(&self) -> Vec<u64> {
+        let mut colors = BTreeMap::<String, u64>::new();
+        // Colours that are all different do not change any more.
+        for _ in 0..self.0.len().min(24) + 2 {
+            let mut next = BTreeMap::<String, Vec<u64>>::new();
+            for triple in &self.0 {
+                let hash = color(triple, &colors);
+                nodes(triple, &mut |node, place| {
+                    let label = node.label().to_owned();
+                    next.entry(label).or_default().push(of(&(hash, place)));
+                });
+            }
+            colors = next
+                .into_iter()
+                .map(|(node, mut hashes)| {
+                    hashes.sort_unstable();
+                    (node, of(&hashes))
+                })
+                .collect();
+        }
+        let mut hashes: Vec<_> =
+            self.0.iter().map(|triple| color(triple, &colors)).collect();
+        hashes.sort_unstable();
+        hashes
+    }
+}
+
+fn of(value: &impl Hash) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn nodes(triple: &Triple, see: &mut dyn FnMut(&BlankNodeId<String>, u8)) {
+    if let Subject::BlankNode(node) = triple.subject() {
+        see(node, 0);
+    }
+    match triple.object() {
+        Term::BlankNode(node) => see(node, 1),
+        Term::Triple(nested) => {
+            nodes(nested, &mut |node, place| see(node, place + 2));
+        },
+        _ => {},
+    }
+}
+
+fn color(triple: &Triple, colors: &BTreeMap<String, u64>) -> u64 {
+    let node = |node: &BlankNodeId<String>| {
+        colors.get(node.label()).copied().unwrap_or(0)
+    };
+    let subject = match triple.subject() {
+        Subject::BlankNode(label) => of(&(0, node(label))),
+        other => of(&(1, other)),
+    };
+    let object = match triple.object() {
+        Term::BlankNode(label) => of(&(0, node(label))),
+        Term::Triple(nested) => of(&(1, color(nested, colors))),
+        other => of(&(2, other)),
+    };
+    of(&(subject, triple.predicate(), object))
+}
+
+fn line(triple: &Triple) -> String { format!("{} .\n", statement(triple)) }
+
+fn statement(triple: &Triple) -> String {
+    let subject = match triple.subject() {
+        Subject::Iri(iri) => format!("<{iri}>"),
+        Subject::BlankNode(node) => format!("_:{}", node.label()),
+        Subject::Extension(never) => match *never {},
+    };
+    let object = match triple.object() {
+        Term::Iri(iri) => format!("<{iri}>"),
+        Term::BlankNode(node) => format!("_:{}", node.label()),
+        Term::Triple(nested) => format!("<<( {} )>>", statement(nested)),
+        Term::Literal(literal) => {
+            let mut text = String::from("\"");
+            for letter in literal.lexical().chars() {
+                match letter {
+                    '"' => text.push_str("\\\""),
+                    '\\' => text.push_str("\\\\"),
+                    // The underscore keeps `_:` out of the text.
+                    '_' | '\0'..=' ' => {
+                        write!(text, "\\u{:04X}", u32::from(letter)).unwrap();
+                    },
+                    _ => text.push(letter),
+                }
+            }
+            text.push('"');
+            match literal.metadata().facets() {
+                LiteralFacets::None => {
+                    write!(text, "^^<{}>", literal.metadata().datatype())
+                },
+                LiteralFacets::Language(tag) => {
+                    write!(text, "@{}", tag.as_str())
+                },
+                LiteralFacets::Directional { language, direction } => {
+                    let direction = direction.as_str();
+                    write!(text, "@{}--{direction}", language.as_str())
+                },
+            }
+            .unwrap();
+            text
+        },
+        Term::Extension(never) => match *never {},
+    };
+    format!("{subject} <{}> {object}", triple.predicate())
+}

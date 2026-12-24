@@ -114,12 +114,18 @@ async fn changed_literals_are_reported() {
 async fn usage_errors_have_code_2() {
     let folder = Folder::new().await;
     folder.write("a.rdf", INPUT).await;
+    folder.write("a.txt", INPUT).await;
     for (arguments, message) in [
-        (&["a.rdf"][..], "not available yet"),
-        (&[], "not available yet"),
+        (&["a.rdf"][..], "not available for RDF/XML yet"),
+        (&["a.txt"], "does not tell the syntax"),
+        (&[], "standard input has no file name"),
         (
             &["--fibo", "-", "a.rdf"],
             "cannot be used with files",
+        ),
+        (
+            &["--fibo", "--syntax", "turtle"],
+            "cannot be used with",
         ),
         (&["--unknown"], "unexpected argument"),
     ] {
