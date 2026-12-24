@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shop data. Licence: CC0. -->
+<rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:schema="http://schema.org/">
+
+    <rdf:Description rdf:about="http://example.com/shop#cup">
+        <!-- <schema:color>red</schema:color> -->
+        <schema:name>Cup</schema:name>
+    </rdf:Description>
+
+    <!-- ======== Orders ======== -->
+
+    <!-- The first order of the year.
+           Paid in cash. -->
+    <schema:Order rdf:about="http://example.com/shop#order-7">
+        <!-- by whom -->
+        <!-- a new customer -->
+        <schema:customer>
+            <schema:Person>
+                <schema:name>Ada</schema:name>
+                <!-- no telephone -->
+            </schema:Person>
+        </schema:customer>
+        <schema:orderedItem rdf:resource="http://example.com/shop#teapot"/> <!-- the blue one -->
+    </schema:Order>
+
+    <!-- The end. -->
+
+</rdf:RDF>

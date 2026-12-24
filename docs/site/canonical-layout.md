@@ -100,17 +100,37 @@ For the layout that FIBO uses, see [`--fibo`](fibo-layout.md).
 
 ## Comments
 
-Comments are not part of the graph, and the canonical layout does not have them yet.
-graphfmt does not remove them silently. It refuses the file and tells where the first
-comment is:
+Each comment stays with what it belongs to, also when that moves:
 
-```text
-shop.ttl:2:1: error: the document has 1 comment, which a graph cannot hold; --remove-comments formats it without them
+```turtle
+# Our best seller.
+ex:teapot a schema:Product ;
+    schema:color "blue" ; # was green until 2025
+    # in euros
+    schema:price 40 ;
+.
 ```
 
-If you do not need the comments, `--remove-comments` formats the file without them.
-The same goes for XML comments and processing instructions. Keeping comments is
-[planned](planned.md).
+- **On lines of its own**, a comment belongs to what follows it: a subject, a property,
+  a value or a prefix.
+- **At the end of a line**, it belongs to what that line says.
+- **At the top**, before the first prefix, it belongs to the file. Without prefixes, that
+  is what comes before the first empty line.
+- **With nothing after it**, it stays at the end of its subject, blank node, list or file.
+
+The text never changes, apart from its indentation. If a prefix is not used, its line
+goes, but its comment moves to the top of the file.
+
+A heading such as `##### Products #####` belongs to the subject below it. Subjects are
+sorted, so the heading goes where that subject goes.
+
+`--remove-comments` leaves all comments out. XML comments follow the same rules. Processing
+instructions, such as `<?xml-stylesheet …?>`, have no place in this layout, so graphfmt
+refuses a file that has them:
+
+```text
+shop.rdf:2:1: error: the document has 1 processing instruction, which would be lost; --remove-comments formats it without them, and without comments
+```
 
 ## Not the same as RDFC-1.0
 

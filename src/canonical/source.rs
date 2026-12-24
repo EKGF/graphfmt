@@ -1,9 +1,11 @@
 //! [`Source`] — the statements of a document.
 
 use {
-    crate::{FormatBudget, FormatError, Omissions, SourceError, Syntax},
+    super::{Comments, Omissions},
+    crate::{FormatBudget, FormatError, SourceError, Syntax},
     iri_namespace::{PrefixBinding, PrefixLabel},
     iri_rfc3987::IriRef,
+    rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::{DatasetItem, Triple},
     rdf_turtle_codec::TurtleReader,
     rdf_xml_codec::RdfXmlReader,
@@ -22,14 +24,25 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
         syntax: Syntax,
         length: Option<u64>,
         budget: &FormatBudget,
+        comments: Comments,
     ) -> Self {
+        let is_kept = comments == Comments::Keep;
+        let limit = budget.comment_bytes();
         match syntax {
             Syntax::Turtle => {
-                Self::Turtle(Box::new(budget.turtle_reader(source, length)))
+                let mut reader = budget.turtle_reader(source, length);
+                if is_kept {
+                    reader = reader.with_comments(limit);
+                }
+                Self::Turtle(Box::new(reader))
             },
             Syntax::RdfXml => {
                 let config = budget.form_1_reader(length);
-                Self::RdfXml(Box::new(RdfXmlReader::new(source, config)))
+                let mut reader = RdfXmlReader::new(source, config);
+                if is_kept {
+                    reader = reader.with_comments(limit);
+                }
+                Self::RdfXml(Box::new(reader))
             },
         }
     }
@@ -66,18 +79,34 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
         Err(FormatError::Read { error, position })
     }
 
-    /// What the document has beside the statements.
-    pub(super) const fn omissions(&self) -> Omissions {
+    /// The comments that were read since the last call and are to be kept.
+    pub(super) fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {
         match self {
+            Self::Turtle(reader) => reader.take_comments(),
+            Self::RdfXml(reader) => reader.take_comments(),
+        }
+    }
+
+    /// How many comments are to be kept, and what the new document will not
+    /// have.
+    pub(super) fn omissions(&self, comments: Comments) -> (u64, Omissions) {
+        let omissions = match self {
             Self::Turtle(reader) => {
                 let comments = reader.comments();
                 Omissions::new(comments.count(), 0, comments.first())
             },
-            Self::RdfXml(reader) => {
-                let found = reader.omissions();
-                let (comments, instructions) =
-                    (found.comments(), found.instructions());
-                Omissions::new(comments, instructions, found.first())
+            Self::RdfXml(reader) => Omissions::from(reader.omissions()),
+        };
+        match (comments, self) {
+            (Comments::Remove, _) => (0, omissions),
+            (Comments::Keep, Self::Turtle(_)) => {
+                (omissions.comments(), Omissions::default())
+            },
+            (Comments::Keep, Self::RdfXml(reader)) => {
+                let first = reader.omissions().first_instruction();
+                let instructions = omissions.instructions();
+                let lost = Omissions::new(0, instructions, first);
+                (omissions.comments(), lost)
             },
         }
     }

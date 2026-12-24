@@ -41,6 +41,7 @@ impl SourceError {
                 TurtleReadError::PrefixLimit { .. } |
                 TurtleReadError::NestingLimit { .. } |
                 TurtleReadError::NestedTextLimit { .. } |
+                TurtleReadError::CommentLimit { .. } |
                 TurtleReadError::BlankNodeExhausted,
             ) |
             Self::RdfXml(
@@ -48,6 +49,7 @@ impl SourceError {
                 RdfXmlReadError::IdLimit { .. } |
                 RdfXmlReadError::PrefixLimit { .. } |
                 RdfXmlReadError::EventLimit { .. } |
+                RdfXmlReadError::CommentLimit { .. } |
                 RdfXmlReadError::LiteralLimit { .. } |
                 RdfXmlReadError::DepthLimit { .. } |
                 RdfXmlReadError::EntityDepthLimit { .. } |
@@ -81,13 +83,31 @@ pub enum FormatError {
     /// RDF/XML cannot say what the graph says.
     #[error(transparent)]
     RdfXml(#[from] Form1Error),
-    /// The source has comments, which are not part of the graph.
-    #[error("the document has {omissions}, which a graph cannot hold")]
+    /// The source has something that the canonical layout does not keep.
+    #[error("the document has {omissions}, which would be lost")]
     Omissions {
         /// How many there are.
         omissions: Omissions,
         /// Where the first one starts.
         first:     DocumentPosition,
+    },
+    /// Some comments got no place in the new document. This is a fault of the
+    /// formatter, and better than losing them silently.
+    #[error(
+        "the document has {read} comments and its canonical form {written}; \
+         please report this"
+    )]
+    LostComments {
+        /// The comments in the source.
+        read:    u64,
+        /// The comments in the new document.
+        written: u64,
+    },
+    /// The comments on the prefixes of the document are too long.
+    #[error("the comments on prefixes take more than {limit} bytes")]
+    PrefixComments {
+        /// The bytes they may take.
+        limit: usize,
     },
     /// The vocabularies of the document have too many namespaces.
     #[error("the namespaces of the document take more than {limit} bytes")]
@@ -140,11 +160,13 @@ impl FormatError {
             Self::Write(_) => ExitCode::Io,
             Self::Fibo(RdfXmlDocumentError::Namespaces { .. }) |
             Self::RdfXml(Form1Error::Depth { .. }) |
+            Self::PrefixComments { .. } |
             Self::Namespaces { .. } => ExitCode::Budget,
             Self::Order(_) |
             Self::Fibo(_) |
             Self::Turtle(_) |
             Self::RdfXml(_) |
+            Self::LostComments { .. } |
             Self::Omissions { .. } => ExitCode::Form,
         }
     }

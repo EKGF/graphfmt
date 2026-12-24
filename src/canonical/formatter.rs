@@ -1,7 +1,12 @@
 //! [`CanonicalFormatter`] — canonical form 1.
 
 use {
-    super::{PreparedDocument, source::Source},
+    super::{
+        Comments,
+        PreparedDocument,
+        document_comments::DocumentComments,
+        source::Source,
+    },
     crate::{
         FormatBudget,
         FormatError,
@@ -19,9 +24,9 @@ use {
 /// Formats Turtle and RDF/XML documents in canonical form 1.
 ///
 /// The text depends on the graph, on the prefixes that the document declares,
-/// and on the `.namespaces` files of the project. It does not depend on the
-/// order of the statements or on the labels of blank nodes, and no literal is
-/// changed.
+/// on the `.namespaces` files of the project, and on the comments with what
+/// they belong to. It does not depend on the order of the statements or on the
+/// labels of blank nodes, and no literal is changed.
 #[derive(Clone)]
 pub struct CanonicalFormatter {
     sorter:  SorterHandle,
@@ -55,8 +60,12 @@ impl CanonicalFormatter {
         length: Option<u64>,
         (from, to): (Syntax, Syntax),
         project: &ProjectPrefixes,
+        comments: Comments,
     ) -> Result<PreparedDocument, FormatError> {
-        let mut source = Source::new(source, from, length, &self.budget);
+        let mut source =
+            Source::new(source, from, length, &self.budget, comments);
+        let mut held =
+            DocumentComments::new(&self.sorter, self.budget.name_bytes(), to);
         let mut stage = OrderingStage::open(
             self.sorter.clone(),
             DocumentOrder::Form1,
@@ -73,14 +82,22 @@ impl CanonicalFormatter {
             }
             prefixes.observe(&triple).await?;
             stage.insert(triple).await?;
+            for comment in source.take_comments() {
+                held.add(comment, &mut stage).await?;
+            }
         }
-        let omissions = source.omissions();
+        for comment in source.take_comments() {
+            held.add(comment, &mut stage).await?;
+        }
+        let (read, omissions) = source.omissions(comments);
         let prefixes = prefixes.resolve(source.prefixes(), project).await?;
         Ok(PreparedDocument {
             graph: Box::pin(stage.finish()).await?,
             prefixes,
             version,
             omissions,
+            comments: held,
+            read,
             syntax: to,
             scratch: self.scratch.clone(),
         })

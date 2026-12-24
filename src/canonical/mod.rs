@@ -1,13 +1,18 @@
 //! Canonical form 1.
 
 mod body;
+mod comments;
+mod document_comments;
 mod formatter;
+mod loose_comments;
 mod omissions;
 mod prepared;
 mod source;
+mod top;
 mod writer;
 
 pub use {
+    comments::Comments,
     formatter::CanonicalFormatter,
     omissions::Omissions,
     prepared::PreparedDocument,

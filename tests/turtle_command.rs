@@ -1,4 +1,4 @@
-//! The command line for Turtle: `.namespaces`, comments and exit codes.
+//! The command line for Turtle: `.namespaces` and exit codes.
 
 mod common;
 
@@ -63,25 +63,6 @@ async fn standard_input_goes_to_standard_output() {
         folder.run(&check, FORMATTED).await,
         ran(0, "", "")
     );
-}
-
-#[tokio::test]
-async fn comments_are_refused_unless_told_otherwise() {
-    let text = format!("{FORMATTED}  # why\n# what\n");
-    let folder = repository(&[("a.ttl", &text)]).await;
-    for arguments in [&["a.ttl"][..], &["--check", "a.ttl"]] {
-        let refused = folder.run(arguments, "").await;
-        assert_eq!((refused.code, refused.output.as_str()), (4, ""));
-        assert_eq!(
-            refused.errors,
-            "a.ttl:15:3: error: the document has 2 comments, which a graph \
-             cannot hold; --remove-comments formats it without them\n"
-        );
-    }
-    assert_eq!(folder.read("a.ttl").await, text);
-    let removed = folder.run(&["--remove-comments", "a.ttl"], "").await;
-    assert_eq!(removed, ran(0, "", ""));
-    assert_eq!(folder.read("a.ttl").await, FORMATTED);
 }
 
 #[tokio::test]

@@ -24,6 +24,10 @@ impl<'a> Body<'a> {
         Self { scratch, end: Vec::new(), start: None }
     }
 
+    pub(super) const fn is_empty(&self) -> bool {
+        self.start.is_none() && self.end.is_empty()
+    }
+
     pub(super) async fn push(&mut self, part: &str) -> Result<(), FormatError> {
         self.end.extend_from_slice(part.as_bytes());
         if self.end.len() < Self::IN_MEMORY {

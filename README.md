@@ -137,9 +137,18 @@ fails.
 
 ### Comments
 
-A graph has no comments, so the canonical form has none. graphfmt does not
-remove them behind your back: it refuses a file with comments unless you pass
-`--remove-comments`. The same goes for XML processing instructions.
+Comments are not part of the graph, but graphfmt keeps them, each with what it
+belongs to:
+
+- A comment on lines of its own belongs to what follows it: a subject, a property,
+  a value or a prefix. It moves with that.
+- A comment at the end of a line belongs to what that line says.
+- Comments before the first directive stay at the top, and comments with nothing
+  after them stay at the end of their block.
+
+The text never changes, apart from its indentation. `--remove-comments` leaves
+the comments out. XML processing instructions have no place in the canonical
+form: a file that has them is refused, unless you pass that option.
 
 ## The layout of `--fibo`
 
@@ -167,6 +176,11 @@ turns carriage returns into line feeds, and puts the region of a language tag
 in upper case (`en-us` becomes `en-US`). Each literal that changes is reported
 on standard error.
 
+### Comments
+
+As rdf-toolkit does, `--fibo` leaves out comments and XML processing
+instructions. graphfmt says so on standard error, with their number.
+
 ### What is refused
 
 rdf-toolkit leaves out or changes a statement in some cases. graphfmt stops
@@ -182,7 +196,7 @@ in the other. The error names the node and the statements.
 | 1 | `--check` found files that would change, or namespaces that are almost equal |
 | 2 | The command line is not valid |
 | 3 | A file is not valid; the message has the line and column |
-| 4 | The graph cannot be written in this layout, or comments would be lost |
+| 4 | The graph cannot be written in this layout, or something would be lost |
 | 5 | A file could not be read or written |
 | 6 | A limit on memory or nesting was reached |
 

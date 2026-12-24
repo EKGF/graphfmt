@@ -29,7 +29,7 @@ This program formats the Turtle document on standard input:
 
 ```rust
 use {
-    graphfmt::{CanonicalFormatter, FormatBudget, ProjectLookup, Syntax, WriterSink},
+    graphfmt::{CanonicalFormatter, Comments, FormatBudget, ProjectLookup, Syntax, WriterSink},
     sort_governor::{SorterConfig, SorterHandle, StaticPressure},
     std::sync::Arc,
 };
@@ -52,7 +52,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let source = tokio::io::stdin();
     let syntaxes = (Syntax::Turtle, Syntax::Turtle);
-    let document = formatter.prepare(source, None, syntaxes, &project).await?;
+    let document = formatter
+        .prepare(source, None, syntaxes, &project, Comments::Keep)
+        .await?;
     document.refuse_omissions()?;
     let mut output = Vec::new();
     document.write(&mut WriterSink(&mut output)).await?;
@@ -64,8 +66,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
   and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`.
 - Before you write anything, the `PreparedDocument` tells you about the prefixes
-  (`prefixes`), and about the comments and XML processing instructions that would be lost
-  (`omissions`). Leave `refuse_omissions` out to write the document without them.
+  (`prefixes`), and about what would be lost (`omissions`): the processing instructions of
+  XML and, with `Comments::Remove`, the comments. Leave `refuse_omissions` out to write the document without them.
 - `ProjectPrefixes::default()` stands for no `.namespaces` file.
 - `ProjectPrefixes::excluding` tells whether a file is to be left alone. The formatter
   does not ask this itself, because it does not know the name of the file.

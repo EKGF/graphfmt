@@ -42,7 +42,7 @@ fn document() -> String {
 }
 
 /// The same kind of document in Turtle, with links to as many namespaces as
-/// there are subjects.
+/// there are subjects, and three comments for each.
 fn turtle() -> String {
     let mut ids: Vec<_> = (0..SUBJECTS).collect();
     Random::new(1).shuffle(&mut ids);
@@ -53,10 +53,11 @@ fn turtle() -> String {
     for id in ids {
         writeln!(
             text,
-            "x:c{id} a rdfs:Class ; rdfs:label \"class number {id}\" ;\n\
+            "# about number {id}\n\
+             x:c{id} a rdfs:Class ; # a class\n rdfs:label \"class number {id}\" ;\n\
              rdfs:subClassOf x:c{} ; rdfs:seeAlso <http://l.x/{id}/doc> ;\n\
              x:p [ x:q {} ; x:r [ x:q {id} ] ] ; x:s _:s{} .\n\
-             _:s{} x:t {id} .",
+             _:s{} x:t {id} .\n# {id}\n\n",
             id / 2,
             id % 50,
             id / 3,

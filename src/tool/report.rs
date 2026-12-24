@@ -1,7 +1,7 @@
 //! What the tool prints.
 
 use {
-    crate::{ChangeObserver, LiteralChange},
+    crate::{ChangeObserver, LiteralChange, Omissions},
     iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
     rdf_structural_model::{Literal, LiteralFacets, Subject},
     std::{fmt::Write as _, io, path::Path},
@@ -30,6 +30,23 @@ impl Console {
     pub(super) async fn warn(&mut self, line: &str) -> io::Result<()> {
         self.errors.write_all(line.as_bytes()).await?;
         self.errors.flush().await
+    }
+
+    /// Report what a document in the layout of FIBO does not have.
+    pub(super) async fn omissions(
+        &mut self,
+        name: &Path,
+        omissions: Omissions,
+    ) -> io::Result<()> {
+        let Some(first) = omissions.first() else {
+            return Ok(());
+        };
+        let line = format!(
+            "{}:{}: warning: the --fibo layout leaves out {omissions}\n",
+            name.display(),
+            first.line(),
+        );
+        self.warn(&line).await
     }
 
     /// Report the prefixes that were generated for a document.

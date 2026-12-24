@@ -56,7 +56,7 @@ impl Failure {
             } => {
                 format!(
                     "{name}:{place}: error: {self}; --remove-comments formats \
-                     it without them\n"
+                     it without them, and without comments\n"
                 )
             },
             Self::Format { place: Some(place), .. } => {

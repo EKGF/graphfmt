@@ -6,6 +6,7 @@ use {
         DocumentSink,
         FormatBudget,
         FormatError,
+        Omissions,
         SourceError,
         literal::LiteralNormaliser,
     },
@@ -44,7 +45,8 @@ impl FiboFormatter {
     /// Format the document in `source`, of about `length` bytes if known.
     ///
     /// The layout does not keep every literal as it is; each one that
-    /// changes is reported to `changes`.
+    /// changes is reported to `changes`. It has no comments, and no processing
+    /// instructions; what the document had is returned.
     ///
     /// # Errors
     ///
@@ -56,7 +58,7 @@ impl FiboFormatter {
         length: Option<u64>,
         sink: &mut impl DocumentSink,
         changes: &mut impl ChangeObserver,
-    ) -> Result<(), FormatError> {
+    ) -> Result<Omissions, FormatError> {
         let config = self.budget.reader(length);
         let mut reader = RdfXmlReader::new(source, config);
         let mut stage = OrderingStage::open(
@@ -95,7 +97,8 @@ impl FiboFormatter {
             }
         }
         writer.end();
-        Self::send(sink, &mut writer).await
+        Self::send(sink, &mut writer).await?;
+        Ok(Omissions::from(reader.omissions()))
     }
 
     async fn send(

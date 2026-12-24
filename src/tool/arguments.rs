@@ -1,11 +1,8 @@
 //! [`Arguments`] — the command line.
 
 use {
-    super::{
-        failure::Failure,
-        job::{Comments, Layout},
-    },
-    crate::Syntax,
+    super::{failure::Failure, job::Layout},
+    crate::{Comments, Syntax},
     clap::Parser,
     std::{
         ffi::OsStr,
@@ -28,9 +25,9 @@ pub struct Arguments {
     /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:          Option<Syntax>,
-    /// Format a file that has comments or processing instructions, and leave
-    /// them out. They are not part of the graph; without this option such a
-    /// file is refused
+    /// Leave out the comments, and also the processing instructions of XML.
+    /// Without this option comments stay with what they belong to, and a file
+    /// with processing instructions is refused
     #[arg(long, conflicts_with = "fibo")]
     pub remove_comments: bool,
     /// Write nothing; list the files that would change and exit with code 1
@@ -88,7 +85,7 @@ impl Arguments {
         let comments = if self.remove_comments {
             Comments::Remove
         } else {
-            Comments::Refuse
+            Comments::Keep
         };
         match self.syntax.or_else(|| Syntax::of_path(name)) {
             Some(syntax) => Ok(Layout::Canonical { syntax, comments }),

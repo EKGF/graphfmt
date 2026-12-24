@@ -13,7 +13,7 @@ mod tool;
 
 pub use {
     budget::FormatBudget,
-    canonical::{CanonicalFormatter, Omissions, PreparedDocument},
+    canonical::{CanonicalFormatter, Comments, Omissions, PreparedDocument},
     error::{FormatError, SourceError},
     formatter::FiboFormatter,
     literal::{ChangeObserver, LiteralChange, LiteralChanges},

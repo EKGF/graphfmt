@@ -2,8 +2,8 @@
 
 use {rdf_structural_model::DocumentPosition, std::fmt};
 
-/// The comments and processing instructions of a document. They are not part
-/// of the graph, so no document that is written from it has them.
+/// The comments and processing instructions of a document that the new one
+/// does not have. They are not part of the graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Omissions {
     comments:     u64,
@@ -12,7 +12,7 @@ pub struct Omissions {
 }
 
 impl Omissions {
-    pub(super) const fn new(
+    pub(crate) const fn new(
         comments: u64,
         instructions: u64,
         first: Option<DocumentPosition>,
@@ -31,6 +31,16 @@ impl Omissions {
     /// Where the first of them starts, if there is any.
     #[must_use]
     pub const fn first(&self) -> Option<DocumentPosition> { self.first }
+}
+
+impl From<rdf_xml_codec::Omissions> for Omissions {
+    fn from(found: rdf_xml_codec::Omissions) -> Self {
+        Self::new(
+            found.comments(),
+            found.instructions(),
+            found.first(),
+        )
+    }
 }
 
 impl fmt::Display for Omissions {

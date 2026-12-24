@@ -50,7 +50,7 @@ async fn the_layout_of_the_source_makes_no_difference() {
 }
 
 #[tokio::test]
-async fn comments_and_instructions_are_refused() {
+async fn processing_instructions_are_refused() {
     let text = FORMATTED.replace("\n\n", "\n\n<!-- why --><?tool do?>\n");
     let folder = Folder::new().await;
     folder.write(".git", "").await;
@@ -59,8 +59,9 @@ async fn comments_and_instructions_are_refused() {
     assert_eq!((refused.code, refused.output.as_str()), (4, ""));
     assert!(
         refused.errors.contains(
-            "error: the document has 2 comments and 2 processing \
-             instructions, which a graph cannot hold; --remove-comments"
+            "error: the document has 2 processing instructions, which would \
+             be lost; --remove-comments formats it without them, and without \
+             comments\n"
         ),
         "{}",
         refused.errors
