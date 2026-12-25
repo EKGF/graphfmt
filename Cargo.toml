@@ -27,10 +27,10 @@ futures-util = { version = "0.3", default-features = false }
 ignore = "0.4.35"
 iri-namespace = "0.2.44"
 iri-rfc3987 = "0.3.22"
-rdf-canonical-form = "0.0.6"
+rdf-canonical-form = "0.0.8"
 rdf-structural-model = "0.7.38"
-rdf-turtle-codec = { version = "0.0.28", features = ["document-writer"] }
-rdf-xml-codec = { version = "0.0.28", features = ["document-writer"] }
+rdf-turtle-codec = { version = "0.0.30", features = ["document-writer"] }
+rdf-xml-codec = { version = "0.0.30", features = ["document-writer"] }
 sort-governor = "0.4.23"
 thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "rt-multi-thread"] }
