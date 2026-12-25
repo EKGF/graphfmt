@@ -5,6 +5,7 @@ use {
         links::LinkNamespaces,
         namespaces::Namespaces,
         rename::PrefixRename,
+        subjects::SubjectNamespaces,
         vocabulary::Vocabulary,
     },
     crate::{FormatError, ProjectPrefixes, Syntax},
@@ -20,7 +21,7 @@ use {
         TableDistance,
     },
     rdf_structural_model::{Term, Triple},
-    rdf_turtle_codec::DocumentWriter,
+    rdf_turtle_codec::{DocumentWriter, NameRole},
     rdf_xml_codec::Form1Writer,
     sort_governor::SorterHandle,
 };
@@ -34,9 +35,10 @@ pub(crate) struct ChosenPrefixes {
 /// Sees every statement of a document, and then chooses the prefixes.
 pub(crate) struct PrefixCollector {
     /// The syntax of the new document, which decides where names are.
-    syntax: Syntax,
-    terms:  Namespaces,
-    links:  LinkNamespaces,
+    syntax:   Syntax,
+    terms:    Namespaces,
+    subjects: SubjectNamespaces,
+    links:    LinkNamespaces,
 }
 
 impl PrefixCollector {
@@ -53,6 +55,7 @@ impl PrefixCollector {
         Ok(Self {
             syntax,
             terms,
+            subjects: SubjectNamespaces::open(sorter).await?,
             links: LinkNamespaces::open(sorter).await?,
         })
     }
@@ -83,23 +86,32 @@ impl PrefixCollector {
         &mut self,
         triple: &Triple,
     ) -> Result<(), FormatError> {
+        let is_ontology = SubjectNamespaces::is_ontology(triple);
         let mut next = Some(triple);
         while let Some(triple) = next {
             // bounded: the IRIs of one statement.
             let mut links = Vec::new();
+            let mut subject = None;
             let mut result = Ok(());
             DocumentWriter::names(triple, &mut |role, iri| {
                 // An IRI without a namespace is always written in full.
                 let Ok(split) = IriSplit::of(iri) else {
                     return;
                 };
-                if !Vocabulary::has(role, triple.predicate()) {
+                if role == NameRole::Subject {
+                    subject = Some((iri, split));
+                } else if !Vocabulary::has(role, triple.predicate()) {
                     links.push(split);
                 } else if result.is_ok() {
                     result = self.terms.add(split.namespace());
                 }
             });
             result?;
+            if let Some((subject, split)) = subject &&
+                !self.terms.has(split.namespace())
+            {
+                self.subjects.add(subject, is_ontology).await?;
+            }
             for split in links {
                 self.links.add(split).await?;
             }
@@ -115,9 +127,12 @@ impl PrefixCollector {
     /// The namespaces of all terms, and those of links that `is_known`
     /// accepts.
     pub(crate) async fn used(
-        self,
+        mut self,
         is_known: impl Fn(&str) -> bool,
     ) -> Result<Vec<String>, FormatError> {
+        self.subjects
+            .finish(&mut self.terms, &mut self.links)
+            .await?;
         let mut used = self.terms.into_set();
         used.extend(self.links.known(is_known).await?);
         Ok(used.into_iter().collect())
@@ -125,7 +140,7 @@ impl PrefixCollector {
 
     /// Choose the prefixes, given those that the document declares itself.
     pub(crate) async fn resolve(
-        self,
+        mut self,
         document: Vec<PrefixBinding>,
         project: &ProjectPrefixes,
         precedence: PrefixPrecedence,
@@ -156,6 +171,9 @@ impl PrefixCollector {
             PrefixSource::BuiltIn,
             &mut BuiltInPrefixes::bindings(),
         );
+        self.subjects
+            .finish(&mut self.terms, &mut self.links)
+            .await?;
         self.terms.require(&mut resolver);
         self.links.offer(&mut resolver).await?;
         let resolution = resolver.resolve();

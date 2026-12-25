@@ -4,6 +4,7 @@ mod collector;
 mod links;
 mod namespaces;
 mod rename;
+mod subjects;
 mod vocabulary;
 
 pub(crate) use collector::{ChosenPrefixes, PrefixCollector};
