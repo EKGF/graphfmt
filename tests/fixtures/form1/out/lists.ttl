@@ -4,11 +4,11 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
 ex:s
     ex:broken [ rdf:first 1 ] ;
-    ex:empty rdf:nil ;
+    ex:empty () ;
     ex:extra [
         rdfs:label "head" ;
         rdf:first 1 ;
-        rdf:rest rdf:nil
+        rdf:rest ()
     ] ;
     ex:long ( ex:aMemberWithALongName1 ex:aMemberWithALongName2 ex:aMemberWithALongName3 ex:aMemberWithALongName4 ) ;
     ex:nested (
