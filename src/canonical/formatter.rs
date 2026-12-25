@@ -14,6 +14,7 @@ use {
         EditorialNotes,
         FormatBudget,
         FormatError,
+        LeftOutComments,
         NamespacesSurvey,
         ProjectPrefixes,
         Syntax,
@@ -76,9 +77,9 @@ impl CanonicalFormatter {
         let version = Box::pin(read).await?;
         let has_ontology = Box::pin(intake.finish_top()).await?;
         let Intake { held, stage, prefixes, notes, .. } = intake;
-        let (converted, notes) = match notes {
+        let (converted, notes, generated) = match notes {
             Some(notes) => notes.close().await?,
-            None => (0, EditorialNotes::NONE),
+            None => (0, EditorialNotes::NONE, LeftOutComments::NONE),
         };
         let (read, omissions) = source.omissions(comments);
         let ChosenPrefixes { resolution, renames } = prefixes
@@ -90,7 +91,11 @@ impl CanonicalFormatter {
             renames,
             version,
             omissions,
-            kept: read - converted - held.carrier.lost().count(),
+            kept: read -
+                converted -
+                generated.count() -
+                held.carrier.lost().count(),
+            generated,
             lost: held.carrier.lost(),
             comments: held,
             notes,

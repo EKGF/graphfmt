@@ -146,6 +146,10 @@ impl Job<'_> {
             .lost(self.name, document.lost_comments())
             .await
             .map_err(FormatError::Write)?;
+        console
+            .generated_comments(self.name, document.generated_comments())
+            .await
+            .map_err(FormatError::Write)?;
         let kept = document.kept_comments();
         console
             .notes(self.name, document.take_notes(), kept)

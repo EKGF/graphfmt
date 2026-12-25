@@ -5,8 +5,8 @@ use {
         ChangeObserver,
         EditorialNotes,
         FormatError,
+        LeftOutComments,
         LiteralChange,
-        LostComments,
         Omissions,
         PrefixRename,
     },
@@ -61,7 +61,7 @@ impl Console {
     pub(super) async fn lost(
         &mut self,
         name: &Path,
-        lost: LostComments,
+        lost: LeftOutComments,
     ) -> io::Result<()> {
         let Some(first) = lost.first() else {
             return Ok(());
@@ -76,6 +76,30 @@ impl Console {
              no `--` and no control characters in a comment\n"
         );
         self.warn(&line).await
+    }
+
+    /// Report the comments that the OWL API generated.
+    pub(super) async fn generated_comments(
+        &mut self,
+        name: &Path,
+        generated: LeftOutComments,
+    ) -> io::Result<()> {
+        let Some(first) = generated.first() else {
+            return Ok(());
+        };
+        let (name, line) = (name.display(), first.line());
+        let comments = match generated.count() {
+            1 => {
+                "this comment is left out: the OWL API generated it".to_owned()
+            },
+            count => {
+                format!(
+                    "{count} comments are left out: the OWL API generated them"
+                )
+            },
+        };
+        self.warn(&format!("{name}:{line}: note: {comments}\n"))
+            .await
     }
 
     /// Report the comments that became notes, and how many are `kept`.

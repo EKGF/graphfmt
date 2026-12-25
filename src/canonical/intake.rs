@@ -87,7 +87,8 @@ impl Intake {
         if let Some(mut top) = self.top.take().sorted().await? {
             while let Some(comment) = top.next().await? {
                 if let Some(notes) = &mut self.notes {
-                    let taken = notes.take_top(comment).await?;
+                    let taken =
+                        notes.take((DocumentPlace::Start, comment)).await?;
                     self.settle(taken).await?;
                 }
             }
@@ -96,10 +97,10 @@ impl Intake {
         if let Some(notes) = &mut self.notes {
             for taken in notes.finish().await? {
                 match taken {
-                    Taken::Kept(comments) => {
+                    Taken::Kept(comments) if has_ontology => {
                         self.held.attach(comments, &mut self.stage).await?;
                     },
-                    note @ Taken::Note(_) => self.settle([note]).await?,
+                    other => self.settle([other]).await?,
                 }
             }
         }
