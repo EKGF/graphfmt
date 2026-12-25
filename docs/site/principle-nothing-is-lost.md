@@ -13,7 +13,7 @@ What the layout cannot write is an error. Nothing is dropped silently.
 
 ## What it means
 
-Comments are not part of a graph, but none is lost. A remark about a
+Comments are not part of a graph, but nothing that a person wrote is lost. A remark about a
 subject [becomes a note in the graph](comments.md), and every other comment
 [stays](canonical-layout.md#comments) with what it belongs to:
 
@@ -25,6 +25,9 @@ ex:lamp a schema:Product ;
 ```
 
 These notes are the only statements that graphfmt adds, and it reports each one.
+
+One kind of comment goes: what the OWL API [generated](comments.md#what-the-owl-api-generated-is-left-out),
+because nobody wrote it. graphfmt says how many, and `--keep-comments` keeps them.
 
 It counts the comments: if one had no place in the new file, that would be an error. To
 leave them out, say so with `--remove-comments`.

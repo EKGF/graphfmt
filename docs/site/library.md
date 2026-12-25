@@ -81,12 +81,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
   has the prefixes that change.
 - `Comments` tells what happens to comments: `ToNotes` [makes notes](comments.md) of remarks,
-  as the command does; `Keep` and `Remove` leave the graph as it is.
+  as the command does, and leaves out what the OWL API generated; `Keep` and `Remove` leave the graph as it is.
 - Before you write anything, the `PreparedDocument` tells you about the prefixes
   (`prefixes`), and about what would be lost (`omissions`): the processing instructions of
   XML and, with `Comments::Remove`, the comments. Leave
   `refuse_omissions` out to write the document without them. `take_notes` has the comments
-  that became notes.
+  that became notes, and `generated_comments` tells how many the OWL API had generated.
 - `ProjectPrefixes::default()` stands for no `.namespaces` file.
 - To create or update a `.namespaces` file, as `graphfmt namespaces` does, give each document
   to `survey` with one `NamespacesSurvey` (`new_survey` makes it), and ask that for its

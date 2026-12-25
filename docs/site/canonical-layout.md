@@ -48,7 +48,7 @@ file and the labels of blank nodes make no difference.
   other properties come first. The rest is in the order of Unicode code points.
 - **One rule for several values.** They stay on one line if that line has at most 120
   characters. Otherwise each value gets a line of its own. The same goes for types,
-  and for the members of a list.
+  and for the members of a list. An empty list is `()`.
 - **Blank nodes** are written where they are used. A blank node that is used twice, or
   that leads back to itself, needs a label. graphfmt makes it from the content of the
   node, such as `_:cac3f9a4563f626cd`. A change elsewhere in the file does not change it.
@@ -90,7 +90,8 @@ has every detail.
 The order, the blank nodes, the prefixes and the values follow the rules above. RDF/XML
 has a few more:
 
-- The element of a subject is its first type.
+- An individual is an `owl:NamedIndividual` element, whatever its other types are. The
+  element of any other subject is its first type.
 - There are no entities, and every IRI is written in full.
 - A property needs a name that XML allows. If its IRI has none, graphfmt stops with an
   error. It does the same for the few control characters that XML does not have.
@@ -100,8 +101,9 @@ For the layout that FIBO uses, see [`--fibo`](fibo-layout.md).
 
 ## Comments
 
-A remark above a subject [becomes a note in the graph](comments.md). Every other comment
-stays with what it belongs to, also when that moves:
+A remark above a subject [becomes a note in the graph](comments.md), and the comments that the OWL API
+[generated](comments.md#what-the-owl-api-generated-is-left-out) are left out. Every other
+comment stays with what it belongs to, also when that moves:
 
 ```turtle
 ##### Our best sellers #####
@@ -125,7 +127,7 @@ goes, but its comment moves to the top of the file.
 A heading such as `##### Products #####` belongs to the subject below it. Subjects are
 sorted, so the heading goes where that subject goes.
 
-`--keep-comments` keeps remarks as comments too, and `--remove-comments` leaves all
+`--keep-comments` keeps all of them as comments, and `--remove-comments` leaves all
 comments out. XML comments follow the same rules. Processing
 instructions, such as `<?xml-stylesheet …?>`, have no place in this layout, so graphfmt
 refuses a file that has them:
