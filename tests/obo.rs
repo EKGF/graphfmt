@@ -1,0 +1,158 @@
+//! Formats ontologies of the OBO Foundry.
+//!
+//! Needs `GRAPHFMT_OBO_DIR`, a folder that `.scripts/fetch-obo.sh` made, and a
+//! release build: `cargo test --release --test obo -- --ignored --nocapture`.
+
+mod common;
+
+use {
+    common::{
+        Folder,
+        fingerprint::Fingerprint,
+        random::Random,
+        read,
+        shuffle::Shuffler,
+        turtle::Graph,
+    },
+    std::path::PathBuf,
+};
+
+const SEEDS: u64 = 4;
+
+/// One of the ontologies, in a folder of its own.
+struct Ontology {
+    name:   &'static str,
+    source: String,
+    folder: Folder,
+}
+
+impl Ontology {
+    const FILE: &str = "ontology.owl";
+
+    async fn open(name: &'static str) -> Self {
+        let root = std::env::var_os("GRAPHFMT_OBO_DIR")
+            .expect("GRAPHFMT_OBO_DIR names a folder of fetch-obo.sh");
+        let path = PathBuf::from(root).join(name).with_extension("owl");
+        let folder = Folder::new().await;
+        // The search for `.namespaces` files ends here.
+        folder.write(".git", "").await;
+        Self { name, source: read(&path).await, folder }
+    }
+
+    /// Run the command, which has to end with `code`.
+    async fn run(&self, arguments: &[&str], code: i32) -> String {
+        let ran = self.folder.run(arguments, "").await;
+        let name = self.name;
+        assert_eq!(ran.code, code, "{name}: {}", ran.errors);
+        ran.errors
+    }
+
+    /// Format `text` in place.
+    async fn format(&self, options: &[&str], text: &str) -> String {
+        self.folder.write(Self::FILE, text).await;
+        self.run(&[options, &[Self::FILE]].concat(), 0).await;
+        self.folder.read(Self::FILE).await
+    }
+
+    async fn check(&self) {
+        let name = self.name;
+        let graph = Fingerprint::of(&self.source).await;
+        let output = self.format(&[], &self.source).await;
+        assert!(
+            Fingerprint::of(&output).await == graph,
+            "{name}: graph"
+        );
+        self.run(&["--check", Self::FILE], 0).await;
+
+        // Turtle has no comments of several lines, and the shuffled documents
+        // have no comments at all.
+        let bare = self.format(&["--remove-comments"], &self.source).await;
+        self.run(&[Self::FILE, "-o", "converted.ttl"], 0).await;
+        let turtle = self.folder.read("converted.ttl").await;
+        let turtle = Graph::read(&turtle).await.iter().cloned().collect();
+        assert!(
+            Fingerprint::of_statements(turtle) == graph,
+            "{name}: graph in Turtle"
+        );
+        self.run(&["converted.ttl", "-o", "back.owl"], 0).await;
+        assert!(
+            self.folder.read("back.owl").await == bare,
+            "{name}: there and back"
+        );
+
+        let shuffler = Shuffler::new(&bare).await;
+        for seed in 0..SEEDS {
+            let document = shuffler.document(&mut Random::new(seed));
+            assert!(
+                Fingerprint::of(&document).await == graph,
+                "{name}: seed {seed}: graph"
+            );
+            let from_shuffled = self.format(&[], &document).await;
+            assert!(from_shuffled == bare, "{name}: seed {seed}");
+        }
+        println!("{name}: {} bytes", output.len());
+    }
+
+    /// The FIBO layout changes white space in literals, so the graph can be
+    /// another one after the first run.
+    async fn check_fibo(&self) {
+        let output = self.format(&["--fibo"], &self.source).await;
+        let graph = Fingerprint::of(&output).await;
+        self.run(&["--fibo", "--check", Self::FILE], 0).await;
+        let shuffler = Shuffler::new(&output).await;
+        for seed in 0..SEEDS {
+            let document = shuffler.document(&mut Random::new(seed));
+            assert!(
+                Fingerprint::of(&document).await == graph,
+                "{}: seed {seed}: graph",
+                self.name
+            );
+            let from_shuffled = self.format(&["--fibo"], &document).await;
+            assert!(
+                from_shuffled == output,
+                "{}: seed {seed}",
+                self.name
+            );
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs the OBO ontologies and a release build"]
+async fn ontologies_have_one_canonical_form() {
+    for name in ["bfo", "iao", "obi", "ro", "so"] {
+        Ontology::open(name).await.check().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs the OBO ontologies and a release build"]
+async fn ontologies_have_one_fibo_layout() {
+    for name in ["bfo", "obi", "so"] {
+        Ontology::open(name).await.check_fibo().await;
+    }
+}
+
+/// The lists of their SWRL rules have cells of the type `swrl:AtomList`, which
+/// the FIBO layout cannot say. rdf-toolkit 2.0 leaves these types out.
+#[tokio::test]
+#[ignore = "needs the OBO ontologies and a release build"]
+async fn lists_with_typed_cells_have_no_fibo_layout() {
+    for name in ["iao", "ro"] {
+        let ontology = Ontology::open(name).await;
+        ontology
+            .folder
+            .write(Ontology::FILE, &ontology.source)
+            .await;
+        let errors = ontology.run(&["--fibo", Ontology::FILE], 4).await;
+        assert!(
+            errors.contains("a cell of the collection has an rdf:type"),
+            "{name}: {errors}"
+        );
+        let after = ontology.folder.read(Ontology::FILE).await;
+        assert!(
+            after == ontology.source,
+            "{name}: the file changed"
+        );
+    }
+}

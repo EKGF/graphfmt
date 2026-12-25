@@ -74,14 +74,18 @@ python3 -m unittest discover -s packaging/tests
 node --test npm/tests/launcher.test.cjs
 ```
 
-Three slow tests are left out by default. The first formats all of FIBO, also with its
-statements in random orders. The second formats the files of the W3C tests for Turtle and RDF/XML.
-The third measures memory.
+Four slow tests are left out by default. The first formats all of FIBO, also with its
+statements in random orders. The second does that with five ontologies of the
+[OBO Foundry](https://obofoundry.org/). The third formats the files of the W3C tests for
+Turtle and RDF/XML. The fourth measures memory.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo
 GRAPHFMT_FIBO_DIR=target/fibo \
   cargo test --release --test fibo -- --ignored --nocapture
+./.scripts/fetch-obo.sh target/obo
+GRAPHFMT_OBO_DIR=target/obo \
+  cargo test --release --test obo -- --ignored --nocapture
 ./.scripts/fetch-w3c.sh target/w3c
 GRAPHFMT_W3C_DIR=target/w3c \
   cargo test --release --test w3c -- --ignored --nocapture
