@@ -1,6 +1,6 @@
 //! The facts about web pages with RDFa.
 
-use crate::formats::{Format, PrefixUse};
+use crate::formats::{Format, PrefixUse, RelativeIris};
 
 /// In the syntax of HTML.
 pub(in crate::formats) const HTML: Format = Format {
@@ -13,6 +13,7 @@ pub(in crate::formats) const HTML: Format = Format {
     comments:            None,
     has_prefix_comments: false,
     prefixes:            Some(PrefixUse::Terms),
+    relative_iris:       RelativeIris::Resolved,
     has_named_graphs:    false,
     is_writable:         false,
 };

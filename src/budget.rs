@@ -1,6 +1,7 @@
 //! [`FormatBudget`] — the memory that formatting one document may use.
 
 use {
+    crate::DocumentBase,
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
     rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
@@ -121,10 +122,17 @@ impl FormatBudget {
     }
 
     /// The configuration of the reader for the RDFa in a web page.
-    pub(crate) fn rdfa_reader(&self) -> RdfaConfig {
+    pub(crate) fn rdfa_reader(
+        &self,
+        base: Option<&DocumentBase>,
+    ) -> RdfaConfig {
         let length = ByteLimit::new(Self::nonzero(Self::MAX_PAGE_BYTES));
         let depth = Self::nonzero(Self::MAX_ELEMENT_DEPTH);
-        RdfaConfig::without_base(length, depth)
+        let config = match base {
+            Some(base) => RdfaConfig::new(base.as_iri().clone(), length, depth),
+            None => RdfaConfig::without_base(length, depth),
+        };
+        config
             .with_blank_node_scope(Self::scope())
             .with_declared_prefixes(self.name_bytes)
             .with_element_limit(self.event_bytes)

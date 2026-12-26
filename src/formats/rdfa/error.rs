@@ -1,4 +1,4 @@
-//! The exit codes for the errors of the RDFa reader.
+//! What the errors of the RDFa reader mean.
 
 use {crate::ExitCode, rdf_rdfa_codec::Error};
 
@@ -18,5 +18,14 @@ pub(crate) const fn exit_code(error: &Error) -> ExitCode {
         Error::ElementLimit { .. } |
         Error::ExpansionLimit { .. } => ExitCode::Budget,
         _ => ExitCode::Parse,
+    }
+}
+
+/// The relative IRI that needs the address of the page, if that is the error.
+/// It is empty for the page itself.
+pub(crate) fn unresolved(error: &Error) -> Option<&str> {
+    match error {
+        Error::RelativeIri { reference } => Some(reference),
+        _ => None,
     }
 }

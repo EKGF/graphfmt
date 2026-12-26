@@ -5,7 +5,10 @@ mod error;
 mod format;
 mod reader;
 
-pub(crate) use {error::exit_code, reader::RdfaReader};
+pub(crate) use {
+    error::{exit_code, unresolved},
+    reader::RdfaReader,
+};
 pub(super) use {
     format::{HTML, XHTML},
     reader::Host,

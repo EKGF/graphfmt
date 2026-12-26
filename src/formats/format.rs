@@ -25,6 +25,8 @@ pub(crate) struct Format {
     pub(crate) has_prefix_comments: bool,
     /// Where names have a prefix, if there are prefixes.
     pub(crate) prefixes:            Option<PrefixUse>,
+    /// What happens to relative IRIs.
+    pub(crate) relative_iris:       RelativeIris,
     /// Whether it can hold graphs beside the default graph. No format says
     /// so yet: the ordering stage does not keep graphs apart.
     pub(crate) has_named_graphs:    bool,
@@ -49,6 +51,23 @@ pub(crate) enum PrefixUse {
     /// Each property and the type of a subject is the name of an XML element,
     /// which needs one. Nothing else has one.
     Elements,
+}
+
+/// What happens to relative IRIs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RelativeIris {
+    /// They stay as they are, so the address of the document has no use.
+    Kept,
+    /// They are resolved against the address of the document, or against a
+    /// base in it. Without either they are errors.
+    Resolved,
+}
+
+impl Format {
+    /// Whether the address of the document counts.
+    pub(crate) const fn takes_base(&self) -> bool {
+        matches!(self.relative_iris, RelativeIris::Resolved)
+    }
 }
 
 impl Syntax {

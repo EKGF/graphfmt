@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod base;
 mod budget;
 mod canonical;
 mod error;
@@ -17,6 +18,7 @@ mod syntax;
 mod tool;
 
 pub use {
+    base::{DocumentBase, DocumentBaseError},
     budget::FormatBudget,
     canonical::{
         CanonicalFormatter,

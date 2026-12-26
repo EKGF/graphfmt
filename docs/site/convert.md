@@ -44,6 +44,25 @@ graphfmt shop.html --output shop.ttl
 `.html` and `.htm` files are read as HTML, and `.xhtml` files as XML. For standard input,
 use `--syntax html` or `--syntax xhtml`.
 
+### Tell the address of the page
+
+A file does not say where it was published. Many pages need that address: those with a
+relative link in a statement, such as `tour.jpg`, and those with a `vocab`, as in
+`vocab="https://schema.org/"`. Without it, graphfmt stops with an error at the first place
+that needs it. Give it with `--base`:
+
+```sh
+graphfmt shop.html --base https://shop.example/lamps --output shop.ttl
+```
+
+The page can also have the address itself, in `<base href="https://shop.example/lamps">`.
+That one wins over `--base`. Relative links that are not in a statement do not matter.
+
+`--base` is for one page at a time. Relative IRIs in Turtle and RDF/XML stay as they are, so
+those files do not take it.
+
+### What is not converted
+
 Only the graph is converted, not the text of the page or its comments. This works in one
 direction: graphfmt never changes or writes a web page.
 
@@ -56,10 +75,6 @@ direction: graphfmt never changes or writes a web page.
   ```
 
 - **A page without RDFa** gives an empty file, also with a warning.
-- **The address of the page is not known.** A statement about `#lamp` or about the page
-  itself needs that address, so graphfmt stops with an error. Add it to the page with
-  `<base href="https://shop.example/lamps">`. An RDFa `vocab` needs it too. Relative links
-  that are not in a statement do not matter.
 - **Large pages.** A page can have up to 64 MiB.
 
 ## Keep two files in step

@@ -3,8 +3,9 @@
 ## Unreleased
 
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
-  an HTML or XHTML page as Turtle or RDF/XML. The page stays as it is. graphfmt warns if the
-  page has JSON-LD, which it does not read, or no RDFa. See
+  an HTML or XHTML page as Turtle or RDF/XML. The page stays as it is. `--base` tells the
+  address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
+  it does not read, or no RDFa. See
   [Convert a file](https://ekgf.org/graphfmt/convert/#get-the-graph-of-a-web-page).
 - **Turtle files that start with a byte order mark**, as some editors on Windows write
   them, are formatted, and lose the mark. graphfmt refused them, and only read the mark

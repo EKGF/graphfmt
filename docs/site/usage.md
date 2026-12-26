@@ -126,6 +126,7 @@ subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nes
 | `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
 | `--to <SYNTAX>` | The syntax of the output, `turtle` or `rdf-xml`, if its name does not tell |
 | `--syntax <SYNTAX>` | Read `turtle` or `rdf-xml`, whatever the name of the file. Not with `--fibo` |
+| `--base <IRI>` | The [address of the web page](convert.md#tell-the-address-of-the-page) that is read. For one file, and only for HTML and XHTML |
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |
 | `--override-prefixes` | Use [the prefixes of the `.namespaces` files](namespaces.md#use-the-same-prefixes-everywhere) also where a file declares others. Not with `--fibo` |

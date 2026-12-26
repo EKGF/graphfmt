@@ -33,6 +33,11 @@ pub(super) enum Failure {
          format with --output, or the format with --to"
     )]
     ReadOnly(Syntax),
+    #[error(
+        "--base is the address of a web page; relative IRIs in {0} stay as \
+         they are"
+    )]
+    UnusedBase(Syntax),
     #[error("another program made this file in the meantime")]
     MadeMeanwhile,
     #[error(transparent)]
@@ -64,15 +69,31 @@ impl Failure {
         match self {
             Self::Format { error, .. } => error.exit_code(),
             Self::Project(error) => error.exit_code(),
-            Self::UnknownSyntax | Self::UnknownOutput | Self::ReadOnly(_) => {
-                ExitCode::Usage
-            },
+            Self::UnknownSyntax |
+            Self::UnknownOutput |
+            Self::ReadOnly(_) |
+            Self::UnusedBase(_) => ExitCode::Usage,
             Self::File(_) |
             Self::Stream(_) |
             Self::NotAFile |
             Self::NotAFolder |
             Self::MadeMeanwhile |
             Self::ChangedMeanwhile => ExitCode::Io,
+        }
+    }
+
+    /// Why the address of a page is needed for `iri`, which is empty for the
+    /// page itself.
+    fn needs_address(iri: &str) -> String {
+        if iri.is_empty() {
+            "the page says something about itself here (a `vocab` does so \
+             too), and its address on the web is not known"
+                .to_owned()
+        } else {
+            format!(
+                "\"{iri}\" is only a part of an address, and the address of \
+                 the page on the web is not known"
+            )
         }
     }
 
@@ -87,6 +108,16 @@ impl Failure {
                 format!(
                     "{name}:{place}: error: {self}; --remove-comments formats \
                      it without them, and without comments\n"
+                )
+            },
+            Self::Format {
+                place: Some(place),
+                error: FormatError::Read { error, .. },
+            } if let Some(iri) = error.unresolved() => {
+                format!(
+                    "{name}:{place}: error: {}; if you know it, add --base, \
+                     as in --base https://example.com/page\n",
+                    Self::needs_address(iri)
                 )
             },
             Self::Format { place: Some(place), .. } => {

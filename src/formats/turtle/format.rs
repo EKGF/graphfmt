@@ -1,6 +1,6 @@
 //! The facts about Turtle.
 
-use crate::formats::{CommentMarks, Format, PrefixUse};
+use crate::formats::{CommentMarks, Format, PrefixUse, RelativeIris};
 
 pub(in crate::formats) const FORMAT: Format = Format {
     name:                "Turtle",
@@ -10,6 +10,7 @@ pub(in crate::formats) const FORMAT: Format = Format {
     comments:            Some(CommentMarks::Hash),
     has_prefix_comments: true,
     prefixes:            Some(PrefixUse::Terms),
+    relative_iris:       RelativeIris::Kept,
     has_named_graphs:    false,
     is_writable:         true,
 };

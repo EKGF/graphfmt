@@ -36,7 +36,7 @@ mod writer;
 
 pub use remark::SourceRemark;
 pub(crate) use {
-    format::{CommentMarks, Format, PrefixUse},
+    format::{CommentMarks, Format, PrefixUse, RelativeIris},
     output::Output,
     reader::{ReadSettings, Reader},
     source::Source,

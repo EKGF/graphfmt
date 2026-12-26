@@ -51,7 +51,7 @@ impl<R: AsyncRead + Unpin + Send> RdfaReader<R> {
         host: Host,
         settings: ReadSettings<'_>,
     ) -> Self {
-        let config = settings.budget.rdfa_reader();
+        let config = settings.budget.rdfa_reader(settings.base);
         let page = match host {
             Host::Html => {
                 Page::Html(Box::new(HtmlReader::new(source, &config)))

@@ -2,7 +2,13 @@
 
 use {
     super::{failure::Failure, job::Layout},
-    crate::{CanonicalOptions, Comments, PrefixPrecedence, Syntax},
+    crate::{
+        CanonicalOptions,
+        Comments,
+        DocumentBase,
+        PrefixPrecedence,
+        Syntax,
+    },
     clap::{Args, Parser, Subcommand},
     std::{
         ffi::OsStr,
@@ -47,6 +53,11 @@ pub struct Arguments {
     /// The syntax of the output, if its name does not tell
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub to:                Option<Syntax>,
+    /// The address of the web page that is read, such as
+    /// `https://example.com/page`. Pages with relative links in their `RDFa`,
+    /// or with a `vocab`, need it
+    #[arg(long, value_name = "IRI", conflicts_with = "fibo")]
+    pub base:              Option<DocumentBase>,
     /// Keep every comment as a comment. Without this option a remark above a
     /// named subject becomes a `skos:editorialNote` of that subject,
     /// and what the OWL API generated is left out
@@ -137,6 +148,8 @@ pub(super) enum UsageError {
     OutputForFiles,
     #[error("--to needs --output for a file; `--output -` is standard output")]
     SyntaxWithoutOutput,
+    #[error("--base is the address of one page; name one input")]
+    BaseForFiles,
     #[error("--check compares with a file; name it with --output")]
     CheckWithoutFile,
 }
@@ -150,6 +163,9 @@ impl Arguments {
             #[cfg(feature = "lsp")]
             Some(Command::Lsp) => return Ok(Work::Serve),
             None => {},
+        }
+        if self.base.is_some() && self.files.len() > 1 {
+            return Err(UsageError::BaseForFiles);
         }
         let is_dash = |file: &PathBuf| file.as_os_str() == OsStr::new("-");
         let standard = || {
@@ -218,11 +234,15 @@ impl Arguments {
             } else {
                 PrefixPrecedence::DocumentFirst
             },
+            base: self.base.clone(),
         };
         let from = self
             .syntax
             .or_else(|| Syntax::of_path(name))
             .ok_or(Failure::UnknownSyntax)?;
+        if self.base.is_some() && !from.format().takes_base() {
+            return Err(Failure::UnusedBase(from));
+        }
         let to = match (self.to, output) {
             (Some(to), _) => to,
             (None, Some(output)) => {

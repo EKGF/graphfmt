@@ -2,7 +2,7 @@
 
 use {
     super::SourceRemark,
-    crate::{Comments, FormatBudget, FormatError, Omissions},
+    crate::{Comments, DocumentBase, FormatBudget, FormatError, Omissions},
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::DatasetItem,
@@ -46,6 +46,9 @@ pub(crate) struct ReadSettings<'a> {
     pub(crate) length:   Option<u64>,
     pub(crate) budget:   &'a FormatBudget,
     pub(crate) comments: Comments,
+    /// The address of the document, if known. Only for a format that
+    /// [takes](super::Format::takes_base) it.
+    pub(crate) base:     Option<&'a DocumentBase>,
 }
 
 impl ReadSettings<'_> {

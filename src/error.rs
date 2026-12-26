@@ -49,6 +49,16 @@ impl SourceError {
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
+
+    /// The relative IRI that needs the address of the document, if that is
+    /// why it could not be read. It is empty for the document itself.
+    #[must_use]
+    pub fn unresolved(&self) -> Option<&str> {
+        match self {
+            Self::Rdfa(error) => rdfa::unresolved(error),
+            Self::Turtle(_) | Self::RdfXml(_) => None,
+        }
+    }
 }
 
 /// Why a document was not formatted.
@@ -78,6 +88,9 @@ pub enum FormatError {
     /// The format to write can only be read.
     #[error("graphfmt can read {0}, but not write it")]
     ReadOnly(Syntax),
+    /// A base was given for a format that has no use for one.
+    #[error("relative IRIs in {0} stay as they are, so a base has no use")]
+    UnusedBase(Syntax),
     /// The document has a named graph, and the new format has none.
     #[error(
         "the document has the graph {}, and {} has no named graphs",
@@ -161,7 +174,7 @@ impl FormatError {
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
-            Self::ReadOnly(_) => ExitCode::Usage,
+            Self::ReadOnly(_) | Self::UnusedBase(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
                 SorterError::Io(_) |
