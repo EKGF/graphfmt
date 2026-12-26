@@ -150,3 +150,26 @@ async fn a_large_notation3_document_is_streamed() {
     let peak = peak("large.n3", &text, &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
+
+/// The same statements in many named graphs. Three graphs share each node.
+fn trig() -> String {
+    let turtle = turtle();
+    let (head, body) = turtle.split_once("# about").unwrap();
+    let mut text = head.to_owned();
+    for (at, part) in body.split("# about").enumerate() {
+        let graph = at % 1000;
+        writeln!(
+            text,
+            "# graph {at}\nGRAPH x:g{graph} {{\n# about{part}}}\n"
+        )
+        .unwrap();
+    }
+    text
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_dataset_is_sorted_on_disk() {
+    let peak = peak("large.trig", &trig(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}

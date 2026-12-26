@@ -83,13 +83,19 @@ impl Suite {
                 before.fingerprint(),
                 "{name}"
             );
-            for to in [Syntax::Turtle, Syntax::RdfXml] {
+            for to in [Syntax::Turtle, Syntax::RdfXml, Syntax::TriG] {
                 let converted = formatter.convert(&source, syntax, to).await;
                 let output = match converted {
                     Ok(output) => output,
                     // XML has no names for some properties, and no way to
                     // write some characters.
                     Err(FormatError::RdfXml(_)) if syntax != to => continue,
+                    Err(FormatError::NamedGraph { .. })
+                        if syntax == Syntax::TriG =>
+                    {
+                        assert!(source.contains('{'), "{name}");
+                        continue;
+                    },
                     Err(error) => panic!("{name} to {to}: {error}"),
                 };
                 let after = Graph::read_as(&output, to).await;
@@ -105,7 +111,9 @@ impl Suite {
     fn with_base(name: &str, source: &str, syntax: Syntax) -> String {
         let base = format!("http://base.example/{name}");
         match syntax {
-            Syntax::Turtle => format!("@base <{base}> .{source}"),
+            Syntax::Turtle | Syntax::TriG => {
+                format!("@base <{base}> .{source}")
+            },
             Syntax::RdfXml => {
                 let mut root = 0;
                 loop {
@@ -166,4 +174,17 @@ async fn rdf_xml_documents_keep_their_graph() {
     let kinds = ["#TestXMLEval"];
     let count = Suite::check_all(&folders, &kinds, Syntax::RdfXml).await;
     assert!(count >= 130, "{count}");
+}
+
+#[tokio::test]
+#[ignore = "needs a checkout of the W3C tests"]
+async fn trig_documents_keep_their_dataset() {
+    let folders = [
+        "rdf11/rdf-trig",
+        "rdf12/rdf-trig/eval",
+        "rdf12/rdf-trig/syntax",
+    ];
+    let kinds = ["#TestTrigEval", "#TestTrigPositiveSyntax"];
+    let count = Suite::check_all(&folders, &kinds, Syntax::TriG).await;
+    assert!(count >= 290, "{count}");
 }

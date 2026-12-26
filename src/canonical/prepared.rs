@@ -113,14 +113,19 @@ impl PreparedDocument {
         let prefixes = self.prefixes.to_prefix_map();
         let mut writer = Output::open(self.syntax, &prefixes, self.version)?;
         let mut body = Body::new(&self.scratch);
-        while let Some(subject) = graph.next_subject().await? {
-            writer.subject(&subject)?;
-            if writer.is_full() {
-                body.push(&writer.take()).await?;
+        Self::subjects(&mut graph, &mut writer, &mut body).await?;
+        // Comments on a subject without statements have no better place than
+        // the end. Above a named graph they would seem to be about it.
+        let strays = graph.take_stray_comments();
+        while let Some(block) = graph.next_graph().await? {
+            writer.begin_graph(&block)?;
+            Self::subjects(&mut graph, &mut writer, &mut body).await?;
+            for comment in graph.take_stray_comments() {
+                writer.comment_at_end(&comment)?;
             }
+            writer.end_graph(&block)?;
         }
-        // Comments on a subject without statements have no better place.
-        for comment in graph.take_stray_comments() {
+        for comment in strays {
             writer.comment_at_end(&comment)?;
         }
         Self::end(comments.end, &mut writer, &mut body).await?;
@@ -167,6 +172,21 @@ impl PreparedDocument {
             .map(|it| it.binding().clone())
             .filter(|binding| writer.uses(binding.label().as_str()))
             .collect())
+    }
+
+    /// Write the subjects of one graph.
+    async fn subjects(
+        graph: &mut OrderedGraph,
+        writer: &mut Output<'_>,
+        body: &mut Body<'_>,
+    ) -> Result<(), FormatError> {
+        while let Some(subject) = graph.next_subject().await? {
+            writer.subject(&subject)?;
+            if writer.is_full() {
+                body.push(&writer.take()).await?;
+            }
+        }
+        Ok(())
     }
 
     /// Put the remarks among the comments of unused prefixes directly above

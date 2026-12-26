@@ -1,6 +1,6 @@
 ---
 title: "Use as a library"
-description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
+description: "How to format Turtle, TriG and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
 nav_order: 14
 grapharch:
@@ -77,8 +77,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
-  and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`. If they differ,
-  `lost_comments` tells which comments XML cannot have.
+  and the one to write: `Syntax::Turtle`, `Syntax::TriG` or `Syntax::RdfXml`. If they
+  differ, `lost_comments` tells which comments XML cannot have, and a named graph is an
+  error unless the new document is TriG.
 - `Syntax::Html` and `Syntax::Xhtml` can only be read. `remarks` then tells whether the page
   has no statements, or [has JSON-LD that is not
   read](convert.md#get-the-graph-of-a-web-page).

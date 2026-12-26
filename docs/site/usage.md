@@ -1,6 +1,6 @@
 ---
 title: "Usage"
-description: "How to format Turtle, RDF/XML and Notation3 files with graphfmt, check them without changing them, and use standard input and output."
+description: "How to format Turtle, TriG, RDF/XML and Notation3 files with graphfmt, check them without changing them, and use standard input and output."
 permalink: /usage/
 nav_order: 4
 grapharch:
@@ -36,8 +36,8 @@ touched, so its modification time stays the same.
 
 ### Which syntax
 
-The name of the file tells: `.ttl` is Turtle, `.n3` is Notation3, and `.rdf`,
-`.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
+The name of the file tells: `.ttl` is Turtle, `.trig` is TriG, `.n3` is Notation3, and
+`.rdf`, `.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
 [only read](convert.md#get-the-graph-of-a-web-page). If a name says something else, or
 nothing, use `--syntax`:
 
@@ -86,7 +86,7 @@ before graphfmt starts. Use `graphfmt shop.ttl` for that.
 
 ## Relative IRIs
 
-`<lamp>` in Turtle, or `rdf:about="lamp"` in RDF/XML, is only the last part of an IRI. The
+`<lamp>` in Turtle and TriG, or `rdf:about="lamp"` in RDF/XML, is only the last part of an IRI. The
 rest comes from the address of the file. graphfmt writes full IRIs, so that the graph stays
 the same when the file moves. It takes the address from the file, if it has `@base`,
 `BASE` or `xml:base`. If it has none, tell the address with `--base`:
@@ -152,8 +152,8 @@ long as you like. The text waits on disk until graphfmt has checked it.
 | --- | --- |
 | `--fibo` | Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO |
 | `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
-| `--to <SYNTAX>` | The syntax of the output, `turtle`, `rdf-xml` or `n3`, if its name does not tell |
-| `--syntax <SYNTAX>` | Read `turtle`, `rdf-xml` or `n3`, whatever the name of the file. Not with `--fibo` |
+| `--to <SYNTAX>` | The syntax of the output, `turtle`, `trig`, `rdf-xml` or `n3`, if its name does not tell |
+| `--syntax <SYNTAX>` | Read `turtle`, `trig`, `rdf-xml` or `n3`, whatever the name of the file. Not with `--fibo` |
 | `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo`, and not for Notation3 |
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |

@@ -54,7 +54,7 @@ the first braces holds, then so does what is in the second.
 ## What stays, and what changes
 
 graphfmt keeps the **order that you wrote**, because the order of rules is part of how
-people read them. For [Turtle and RDF/XML](canonical-layout.md), it chooses the order.
+people read them. For [the other formats](canonical-layout.md), it chooses the order.
 
 These stay too:
 
@@ -128,7 +128,7 @@ We format every valid document of the [W3C tests for N3](https://github.com/w3c/
 
 ## What does not work
 
-- **Converting.** Turtle and RDF/XML cannot say what a rule says, so `--output` and `--to`
+- **Converting.** The other formats cannot say what a rule says, so `--output` and `--to`
   only work from N3 to N3.
 - **`graphfmt namespaces`** does not read `.n3` files.
 - **Lists, formulas and paths in a triple in brackets**, such as `<< :a :b ( 1 2 ) >>`, are

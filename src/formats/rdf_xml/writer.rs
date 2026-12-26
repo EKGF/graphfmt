@@ -3,9 +3,11 @@
 use {
     crate::{
         FormatError,
+        Syntax,
         formats::{TopWriter, Writer},
+        graph_name::ToGraphName,
     },
-    rdf_canonical_form::{Comment, SubjectTree},
+    rdf_canonical_form::{Comment, GraphBlock, SubjectTree},
     rdf_turtle_codec::PrefixComments,
     rdf_xml_codec::{Form1StartComments, Form1Writer},
 };
@@ -13,6 +15,16 @@ use {
 impl Writer for Form1Writer<'_> {
     fn subject(&mut self, tree: &SubjectTree) -> Result<(), FormatError> {
         Ok(Self::subject(self, tree)?)
+    }
+
+    /// The document was refused before: RDF/XML has no named graphs.
+    fn begin_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError> {
+        let graph = Box::new(graph.name().to_graph_name());
+        Err(FormatError::NamedGraph { graph, syntax: Syntax::RdfXml })
+    }
+
+    fn end_graph(&mut self, _graph: &GraphBlock) -> Result<(), FormatError> {
+        Ok(())
     }
 
     fn comment_at_end(&mut self, comment: &Comment) -> Result<(), FormatError> {

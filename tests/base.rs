@@ -20,6 +20,8 @@ const TURTLE: Document = Document {
     place: "1:1",
 };
 
+const TRIG: Document = Document { name: "in.trig", ..TURTLE };
+
 const RDF_XML: Document = Document {
     name:  "in.rdf",
     parts: (
@@ -38,7 +40,7 @@ impl Document {
     fn with(&self, base: Option<&str>) -> String {
         let (before, after) = self.parts;
         let base = match base {
-            Some(base) if self.name == TURTLE.name => {
+            Some(base) if self.name != RDF_XML.name => {
                 format!("@base <{base}> . ")
             },
             Some(base) => format!("xml:base=\"{base}\" "),
@@ -55,7 +57,7 @@ type Case = (
     [&'static str; 2],
 );
 
-const CASES: [Case; 5] = [
+const CASES: [Case; 8] = [
     (None, Some("http://given.example/c/file"), [
         "http://given.example/c/a",
         "http://given.example/c/file#c",
@@ -81,6 +83,21 @@ const CASES: [Case; 5] = [
         "http://given.example/c/a",
         "http://given.example/c/file#c",
     ]),
+    // RFC 3986, section 5.2: the last segment of the base goes away, also if
+    // it is `..`, and a reference without a path takes the path of the base as
+    // it is.
+    (None, Some("http://given.example/c/d/.."), [
+        "http://given.example/c/d/a",
+        "http://given.example/c/d/..#c",
+    ]),
+    (Some("http://own.example/c/d/.."), None, [
+        "http://own.example/c/d/a",
+        "http://own.example/c/d/..#c",
+    ]),
+    (Some("http://own.example/c/d/."), None, [
+        "http://own.example/c/d/a",
+        "http://own.example/c/d/.#c",
+    ]),
 ];
 
 /// The result has full IRIs and no base, so it stays the same without the
@@ -88,7 +105,7 @@ const CASES: [Case; 5] = [
 #[tokio::test]
 async fn relative_iris_become_full_ones() {
     let folder = Folder::new().await;
-    for document in [TURTLE, RDF_XML] {
+    for document in [TURTLE, TRIG, RDF_XML] {
         let name = document.name;
         for (own, given, [subject, object]) in CASES {
             folder.write(name, &document.with(own)).await;
@@ -119,6 +136,33 @@ async fn relative_iris_become_full_ones() {
     }
 }
 
+/// The dots of a full IRI are not ours to remove, with or without a base.
+#[tokio::test]
+async fn full_iris_stay_as_they_are() {
+    let folder = Folder::new().await;
+    let turtle = "<http://e.x/a> <http://e.x/p> <http://e.x/c/../d/..> .\n";
+    let rdf_xml = r#"<rdf:RDF xmlns:e="http://e.x/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="http://e.x/a">
+<e:p rdf:resource="http://e.x/c/../d/.."/></rdf:Description></rdf:RDF>
+"#;
+    for (name, text) in
+        [("in.ttl", turtle), ("in.trig", turtle), ("in.rdf", rdf_xml)]
+    {
+        folder.write(name, text).await;
+        for base in [&[][..], &["--base", "http://given.example/c/file"]] {
+            let to_turtle = [name, "--to", "turtle", "--output", "-"];
+            let ran = folder.run(&[&to_turtle, base].concat(), "").await;
+            assert_eq!(ran.code, 0, "{name}: {}", ran.errors);
+            assert!(
+                ran.output.contains("<http://e.x/c/../d/..>"),
+                "{name}: {}",
+                ran.output
+            );
+        }
+    }
+}
+
 /// A small document in Turtle with every prefix written out.
 fn full(turtle: &str) -> String {
     let mut graph = turtle.to_owned();
@@ -144,7 +188,7 @@ fn full(turtle: &str) -> String {
 #[tokio::test]
 async fn without_an_address_the_message_says_how_to_give_it() {
     let folder = Folder::new().await;
-    for document in [TURTLE, RDF_XML] {
+    for document in [TURTLE, TRIG, RDF_XML] {
         let Document { name, place, .. } = document;
         for own in [None, Some("sub/")] {
             let text = document.with(own);

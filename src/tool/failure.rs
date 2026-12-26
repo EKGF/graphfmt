@@ -31,13 +31,13 @@ pub(super) enum Failure {
     #[error(transparent)]
     Project(#[from] ProjectError),
     #[error(
-        "the file name does not tell the syntax; pass --syntax turtle or \
-         --syntax rdf-xml"
+        "the file name does not tell the syntax; pass --syntax, such as \
+         --syntax turtle"
     )]
     UnknownSyntax,
     #[error(
-        "the name of the output does not tell the syntax; pass --to turtle or \
-         --to rdf-xml"
+        "the name of the output does not tell the syntax; pass --to, such as \
+         --to turtle"
     )]
     UnknownOutput,
     #[error(

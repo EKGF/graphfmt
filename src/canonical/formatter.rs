@@ -22,7 +22,6 @@ use {
         prefixes::{ChosenPrefixes, PrefixCollector},
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
-    rdf_structural_model::DatasetItem,
     rdf_turtle_codec::RdfVersion,
     sort_governor::SorterHandle,
     std::path::{Path, PathBuf},
@@ -141,12 +140,7 @@ impl CanonicalFormatter {
             ),
             syntax:   to,
             top:      LooseComments::new(self.sorter.clone()),
-            stage:    OrderingStage::open(
-                self.sorter.clone(),
-                DocumentOrder::Form1,
-                self.budget.ordering(),
-            )
-            .await?,
+            stage:    self.stage(to).await?,
             prefixes: PrefixCollector::open(
                 &self.sorter,
                 self.budget.name_bytes(),
@@ -158,6 +152,20 @@ impl CanonicalFormatter {
         })
     }
 
+    /// The sorts of one graph, or of a whole dataset if `syntax` has them.
+    async fn stage(
+        &self,
+        syntax: Syntax,
+    ) -> Result<OrderingStage, FormatError> {
+        let (sorter, limits) = (self.sorter.clone(), self.budget.ordering());
+        Ok(if syntax.format().has_named_graphs {
+            OrderingStage::open_dataset(sorter, limits).await?
+        } else {
+            let order = DocumentOrder::Form1;
+            OrderingStage::open(sorter, order, limits).await?
+        })
+    }
+
     /// Read the whole document. Returns the version of RDF that it needs.
     async fn read(
         source: &mut impl Reader,
@@ -165,13 +173,12 @@ impl CanonicalFormatter {
     ) -> Result<RdfVersion, FormatError> {
         let mut version = RdfVersion::V11;
         while let Some(item) = source.next().await? {
-            let Some(triple) = intake.triple(item)? else {
-                continue;
-            };
-            if RdfVersion::of_triple(&triple) == RdfVersion::V12 {
+            if let Some(triple) = item.triple() &&
+                RdfVersion::of_triple(triple) == RdfVersion::V12
+            {
                 version = RdfVersion::V12;
             }
-            intake.statement(triple).await?;
+            intake.item(item).await?;
             for comment in source.take_comments() {
                 intake.comment(comment).await?;
             }
@@ -191,7 +198,7 @@ impl CanonicalFormatter {
 
     /// Read the document called `name` and add the namespaces that it uses to
     /// `survey`. The files of `project` count for it. A namespace counts as
-    /// used if the document in Turtle would write a name in it.
+    /// used if the document in Turtle or TriG would write a name in it.
     ///
     /// # Errors
     ///
@@ -217,8 +224,9 @@ impl CanonicalFormatter {
             PrefixCollector::open(&self.sorter, limit, Syntax::Turtle).await?;
         while let Some(item) = source.next().await? {
             // The namespaces of all graphs count.
-            if let DatasetItem::Quad(quad) = item {
-                prefixes.observe(quad.triple()).await?;
+            prefixes.observe_graph(item.graph()).await?;
+            if let Some(triple) = item.triple() {
+                prefixes.observe(triple).await?;
             }
         }
         let declared = source.prefixes();

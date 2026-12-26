@@ -12,7 +12,7 @@ use {
         prefixes::PrefixCollector,
     },
     rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
-    rdf_structural_model::{DatasetItem, GraphName, Triple},
+    rdf_structural_model::{DatasetItem, GraphName, Quad},
 };
 
 /// Sends the statements and comments of a document to where they wait.
@@ -30,45 +30,30 @@ pub(super) struct Intake {
 }
 
 impl Intake {
-    /// The statement in `item`, if it has one.
-    pub(super) fn triple(
-        &self,
-        item: DatasetItem,
-    ) -> Result<Option<Triple>, FormatError> {
-        Self::triple_in(self.syntax, item)
-    }
-
-    fn triple_in(
-        syntax: Syntax,
-        item: DatasetItem,
-    ) -> Result<Option<Triple>, FormatError> {
-        let (triple, graph) = match item {
-            DatasetItem::Quad(quad) => {
-                let (triple, graph) = quad.into_parts();
-                (Some(triple), graph)
-            },
-            DatasetItem::Graph(graph) => (None, graph),
-        };
-        if graph != GraphName::Default && !syntax.format().has_named_graphs {
-            let graph = Box::new(graph);
-            return Err(FormatError::NamedGraph { graph, syntax });
-        }
-        Ok(triple)
-    }
-
-    pub(super) async fn statement(
+    /// Take in a statement or a graph.
+    pub(super) async fn item(
         &mut self,
-        triple: Triple,
+        item: DatasetItem,
     ) -> Result<(), FormatError> {
-        if let Some(notes) = &mut self.notes {
-            notes.see(&triple).await?;
+        self.syntax.refuse_graph(item.graph())?;
+        match item {
+            DatasetItem::Quad(quad) => {
+                if let Some(notes) = &mut self.notes {
+                    notes.see(&quad).await?;
+                }
+                self.insert(quad).await
+            },
+            DatasetItem::Graph(graph) => {
+                self.prefixes.observe_graph(&graph).await?;
+                Ok(self.stage.declare_graph(graph).await?)
+            },
         }
-        self.insert(triple).await
     }
 
-    async fn insert(&mut self, triple: Triple) -> Result<(), FormatError> {
-        self.prefixes.observe(&triple).await?;
-        Ok(self.stage.insert(triple).await?)
+    async fn insert(&mut self, quad: Quad) -> Result<(), FormatError> {
+        self.prefixes.observe(quad.triple()).await?;
+        self.prefixes.observe_graph(quad.graph()).await?;
+        Ok(self.stage.insert_quad(quad).await?)
     }
 
     pub(super) async fn comment(
@@ -111,7 +96,7 @@ impl Intake {
             return Ok(false);
         };
         let taken = notes.finish().await?;
-        let has_ontology = notes.ontology().is_some();
+        let has_ontology = notes.has_ontology();
         self.settle(taken).await?;
         if let Some(mut top) = self.top.take().sorted().await? {
             while let Some(comment) = top.next().await? {
@@ -137,31 +122,39 @@ impl Intake {
     }
 }
 
+impl Syntax {
+    /// No graph is dropped, not even an empty one: refuse it in a format that
+    /// has only the default graph.
+    fn refuse_graph(self, graph: &GraphName) -> Result<(), FormatError> {
+        if *graph == GraphName::Default || self.format().has_named_graphs {
+            return Ok(());
+        }
+        let graph = Box::new(graph.clone());
+        Err(FormatError::NamedGraph { graph, syntax: self })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use {
-        super::Intake,
         crate::{ExitCode, Syntax},
         clap::ValueEnum,
         iri_rfc3987::Iri,
-        rdf_structural_model::{DatasetItem, GraphName},
+        rdf_structural_model::GraphName,
     };
 
     /// No graph is dropped, not even an empty one.
     #[test]
     fn a_named_graph_is_refused_by_a_format_without_them() {
         for syntax in Syntax::value_variants() {
+            assert!(syntax.refuse_graph(&GraphName::Default).is_ok());
+            let name = Iri::parse_owned("urn:g".to_owned()).unwrap();
+            let refused = syntax.refuse_graph(&GraphName::Iri(name));
             if syntax.format().has_named_graphs {
+                assert!(refused.is_ok());
                 continue;
             }
-            let item = DatasetItem::Graph(GraphName::Default);
-            assert!(matches!(
-                Intake::triple_in(*syntax, item),
-                Ok(None)
-            ));
-            let name = Iri::parse_owned("urn:g".to_owned()).unwrap();
-            let item = DatasetItem::Graph(GraphName::Iri(name));
-            let error = Intake::triple_in(*syntax, item).unwrap_err();
+            let error = refused.unwrap_err();
             assert_eq!(error.exit_code(), ExitCode::Form);
             let expected = format!(
                 "the document has the graph <urn:g>, and {syntax} has no \

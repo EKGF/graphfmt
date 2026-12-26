@@ -1,0 +1,53 @@
+# Orders of the shop
+
+VERSION "1.2"
+PREFIX ex: <http://example.org/>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+ex:shop
+    ex:customer _:cf052da0ca95862f0 ;
+    skos:editorialNote "Pat comes often." ;
+.
+
+ex:week-52
+    ex:has _:c2fff09230c739f14 ;
+    prov:generatedAtTime "2026-12-26" ;
+.
+
+_:cf052da0ca95862f0
+    ex:name "Pat" ;
+.
+
+GRAPH <http://archive.example/2025> {
+}
+
+# All that is in this week.
+GRAPH ex:week-52 { # not checked
+    ex:order-1 a ex:Order ;
+        ex:by _:cf052da0ca95862f0 ;
+        ex:total 25 ;
+        skos:editorialNote "Paid in cash." ;
+    .
+
+    ex:order-2 a ex:Order ;
+        ex:by _:cf052da0ca95862f0 ;
+        ex:says <<( ex:a ex:b ex:c )>> ;
+        ex:total 40 ;
+    .
+
+    # more follows
+}
+
+GRAPH _:c2fff09230c739f14 {
+    ex:order-3 a ex:Order ;
+        ex:lines (
+            [
+                ex:count 2 ;
+                ex:item ex:cup
+            ]
+        ) ;
+    .
+}
+
+# the end

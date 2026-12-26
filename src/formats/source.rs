@@ -13,13 +13,14 @@ use {
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::DatasetItem,
-    rdf_turtle_codec::TurtleReader,
+    rdf_turtle_codec::{Syntax as TurtleSyntax, TurtleReader},
     rdf_xml_codec::RdfXmlReader,
     tokio::io::AsyncRead,
 };
 
 /// The reader of any format.
 pub(crate) enum Source<R> {
+    /// Turtle or TriG.
     Turtle(Box<TurtleReader<R>>),
     RdfXml(Box<RdfXmlReader<R>>),
     Rdfa(Box<RdfaReader<R>>),
@@ -44,7 +45,12 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
     ) -> Result<Self, FormatError> {
         Ok(match syntax {
             Syntax::Turtle => {
-                Self::Turtle(Box::new(turtle::open(source, settings)?))
+                let syntax = TurtleSyntax::Turtle;
+                Self::Turtle(Box::new(turtle::open(source, syntax, settings)?))
+            },
+            Syntax::TriG => {
+                let syntax = TurtleSyntax::TriG;
+                Self::Turtle(Box::new(turtle::open(source, syntax, settings)?))
             },
             Syntax::RdfXml => {
                 Self::RdfXml(Box::new(rdf_xml::open(source, settings)))

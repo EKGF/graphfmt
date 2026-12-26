@@ -88,7 +88,7 @@ node --test npm/tests/launcher.test.cjs
 Five slow tests are left out by default. The first formats all of FIBO, also with its
 statements in random orders. The second does that with five ontologies of the
 [OBO Foundry](https://obofoundry.org/). The third formats the files of the W3C tests for
-Turtle and RDF/XML, and the fourth those for Notation3. The fifth measures memory.
+Turtle, TriG and RDF/XML, and the fourth those for Notation3. The fifth measures memory.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo

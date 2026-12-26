@@ -20,6 +20,7 @@ use {
     rdf_structural_model::{
         BlankNodeId,
         DatasetItem,
+        GraphName,
         LiteralFacets,
         Subject,
         Term,
@@ -151,11 +152,56 @@ impl Graph {
         match language {
             Language::Turtle => Self::read(text).await,
             Language::RdfXml => Self::new(statements(text).await),
+            Language::TriG => Self::of_dataset(text).await,
             other => panic!("the tests cannot read {other}"),
         }
     }
 
     pub async fn read(text: &str) -> Self {
+        let items = Self::items(text, Syntax::Turtle).await;
+        Self::new(items.into_iter().filter_map(|item| {
+            match item {
+                DatasetItem::Quad(quad) => Some(quad.into_parts().0),
+                DatasetItem::Graph(_) => None,
+            }
+        }))
+    }
+
+    /// A dataset as one graph: each graph is a subject, and each statement in
+    /// it is a triple term about that subject. So nothing that a dataset says
+    /// is lost, and graphs can be compared as statements are.
+    pub async fn of_dataset(text: &str) -> Self {
+        let iri = |text: &str| Iri::parse_owned(text.to_owned()).unwrap();
+        let name = |graph: &GraphName| {
+            match graph.clone() {
+                GraphName::Default => None,
+                GraphName::Iri(iri) => Some(Subject::Iri(iri)),
+                GraphName::BlankNode(node) => Some(Subject::BlankNode(node)),
+                GraphName::Extension(never) => match never {},
+            }
+        };
+        let is_graph = |graph| {
+            let kind = Term::Iri(iri("urn:test:graph"));
+            Triple::new(graph, iri("urn:test:is"), kind)
+        };
+        let mut triples = Vec::new();
+        for item in Self::items(text, Syntax::TriG).await {
+            triples.extend(name(item.graph()).map(is_graph));
+            if let DatasetItem::Quad(quad) = item {
+                let (triple, graph) = quad.into_parts();
+                triples.push(match name(&graph) {
+                    None => triple,
+                    Some(graph) => {
+                        let term = Term::Triple(Box::new(triple));
+                        Triple::new(graph, iri("urn:test:has"), term)
+                    },
+                });
+            }
+        }
+        Self::new(triples)
+    }
+
+    async fn items(text: &str, syntax: Syntax) -> Vec<DatasetItem> {
         let iri = |text: &str| Iri::parse_owned(text.to_owned()).unwrap();
         let limits = ReadLimits {
             token_bytes: NonZeroUsize::new(1 << 24).unwrap(),
@@ -163,20 +209,17 @@ impl Graph {
         };
         let mut reader = TurtleReader::new(
             text.as_bytes(),
-            Syntax::Turtle,
+            syntax,
             RdfVersion::V12,
             iri("urn:test"),
             limits,
         )
         .with_nesting_limit(4096);
-        let mut triples = Vec::new();
+        let mut items = Vec::new();
         loop {
             match reader.next_item().await {
-                Ok(Some(DatasetItem::Quad(quad))) => {
-                    triples.push(quad.into_parts().0);
-                },
-                Ok(Some(_)) => {},
-                Ok(None) => return Self::new(triples),
+                Ok(Some(item)) => items.push(item),
+                Ok(None) => return items,
                 Err(error) => {
                     panic!("{error} at {:?}", reader.error_position())
                 },
@@ -195,9 +238,17 @@ impl Graph {
             let text = note.text().replace('\\', "\\\\");
             let text = text.replace('"', "\\\"").replace('\n', "\\n");
             let (subject, property) = (note.subject(), EditorialNote::PROPERTY);
-            writeln!(lines, "<{subject}> <{property}> \"{text}\" .").unwrap();
+            let line = format!("<{subject}> <{property}> \"{text}\" .");
+            match note.graph() {
+                None => writeln!(lines, "{line}"),
+                Some(name) if name.starts_with("_:") => {
+                    writeln!(lines, "GRAPH {name} {{ {line} }}")
+                },
+                Some(name) => writeln!(lines, "GRAPH <{name}> {{ {line} }}"),
+            }
+            .unwrap();
         }
-        let notes = Self::read(&lines).await;
+        let notes = Self::of_dataset(&lines).await;
         Self::new(self.0.into_iter().chain(notes.0))
     }
 

@@ -12,10 +12,11 @@ use {
         LeftOutComments,
         Syntax,
         formats::{CommentMarks, PrefixUse},
+        graph_name::ToGraphName,
     },
     iri_rfc3987::Iri,
     rdf_canonical_form::{CommentPlace, DocumentPlace},
-    rdf_structural_model::{Literal, Subject, Term, Triple},
+    rdf_structural_model::{GraphName, Literal, Quad, Subject, Term, Triple},
     sort_governor::SorterHandle,
 };
 
@@ -24,12 +25,13 @@ pub(crate) enum Taken {
     /// They stay, at these places.
     Kept(Vec<Placed>),
     /// They are this statement now.
-    Note(Box<Triple>),
+    Note(Box<Quad>),
 }
 
 /// What a comment is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct About {
+    graph:   GraphName,
     subject: Iri<String>,
     /// Whether it is on the type, and not above the subject. Such a comment
     /// is a remark of its own.
@@ -72,11 +74,9 @@ impl NoteTaker {
     }
 
     /// See a statement of the source.
-    pub(crate) async fn see(
-        &mut self,
-        triple: &Triple,
-    ) -> Result<(), FormatError> {
-        self.ontologies.see(triple);
+    pub(crate) async fn see(&mut self, quad: &Quad) -> Result<(), FormatError> {
+        self.ontologies.see(quad);
+        let triple = quad.triple();
         if triple.predicate().as_str() != EditorialNote::PROPERTY {
             return Ok(());
         }
@@ -87,14 +87,14 @@ impl NoteTaker {
         };
         if *note == Literal::string(note.lexical()) {
             let (subject, text) = (subject.as_str(), note.lexical());
-            self.ledger.add(subject, text, None).await?;
+            self.ledger.add(quad.graph(), subject, text, None).await?;
         }
         Ok(())
     }
 
-    /// The only ontology of the document, if it has a name.
-    pub(crate) fn ontology(&self) -> Option<&Iri<String>> {
-        self.ontologies.only()
+    /// Whether the document has one ontology, with a name.
+    pub(crate) fn has_ontology(&self) -> bool {
+        self.ontologies.only().is_some()
     }
 
     /// See a comment. Those at the top of the document come after everything
@@ -106,8 +106,8 @@ impl NoteTaker {
     ) -> Result<Vec<Taken>, FormatError> {
         // At the top nothing tells which subject comes first.
         let below = match &comment.0 {
-            DocumentPlace::Graph(place) => self.subject_below(place),
-            _ => None,
+            DocumentPlace::Start => None,
+            place => self.about(place),
         };
         let subject = below.as_ref().map(|it| &it.subject);
         let sifted = self.generated.sift(comment, subject);
@@ -136,10 +136,16 @@ impl NoteTaker {
     /// What a comment at `place` is about, if that is one named subject.
     fn about(&self, place: &DocumentPlace) -> Option<About> {
         match place {
-            DocumentPlace::Graph(place) => self.subject_below(place),
+            DocumentPlace::Graph(place) => {
+                self.subject_below(GraphName::Default, place)
+            },
+            DocumentPlace::InGraph(graph, place) => {
+                self.subject_below(graph.to_graph_name(), place)
+            },
             DocumentPlace::Start => {
-                let subject = self.ontologies.only()?.clone();
-                Some(About { subject, is_type: false })
+                let (graph, subject) = self.ontologies.only()?;
+                let (graph, subject) = (graph.clone(), subject.clone());
+                Some(About { graph, subject, is_type: false })
             },
             _ => None,
         }
@@ -167,10 +173,14 @@ impl NoteTaker {
         Ok(taken)
     }
 
-    /// The named subject below a comment at `place`. In RDF/XML a comment on
-    /// the type is written above the element that has the name of the type, so
-    /// it counts as one on the subject.
-    fn subject_below(&self, place: &CommentPlace) -> Option<About> {
+    /// The named subject below a comment at `place` in `graph`. In RDF/XML a
+    /// comment on the type is written above the element that has the name of
+    /// the type, so it counts as one on the subject.
+    fn subject_below(
+        &self,
+        graph: GraphName,
+        place: &CommentPlace,
+    ) -> Option<About> {
         let is_type = |property: &Iri<String>| {
             self.syntax.1.format().prefixes == Some(PrefixUse::Elements) &&
                 property.as_str() == Self::TYPE
@@ -196,7 +206,8 @@ impl NoteTaker {
         };
         match place.subject() {
             Subject::Iri(subject) => {
-                Some(About { subject: subject.clone(), is_type })
+                let subject = subject.clone();
+                Some(About { graph, subject, is_type })
             },
             _ => None,
         }
@@ -217,7 +228,8 @@ impl NoteTaker {
     async fn decide(&mut self) -> Result<Vec<Taken>, FormatError> {
         // bounded: two at most.
         let mut taken = Vec::new();
-        let Some(About { subject, is_type }) = self.subject.take() else {
+        let Some(About { graph, subject, is_type }) = self.subject.take()
+        else {
             return Ok(taken);
         };
         let mut group = std::mem::take(&mut self.group);
@@ -244,14 +256,14 @@ impl NoteTaker {
         };
         let place = (first.line().get(), first.byte_offset());
         self.ledger
-            .add(subject.as_str(), &text, Some(place))
+            .add(&graph, subject.as_str(), &text, Some(place))
             .await?;
         self.converted += group.take().len() as u64;
         let property = Iri::parse_owned(EditorialNote::PROPERTY.to_owned())
             .expect("this is an IRI");
         let note = Term::Literal(Literal::string(text));
         let note = Triple::new(Subject::Iri(subject), property, note);
-        taken.push(Taken::Note(Box::new(note)));
+        taken.push(Taken::Note(Box::new(Quad::new(note, graph))));
         Ok(taken)
     }
 

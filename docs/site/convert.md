@@ -1,6 +1,6 @@
 ---
 title: "Convert a file"
-description: "Turn Turtle into RDF/XML, or RDF/XML into Turtle, with the comments. Get the RDFa of a web page as Turtle."
+description: "Turn a Turtle, TriG or RDF/XML file into another of these formats, with the comments. Get the RDFa of a web page as Turtle."
 permalink: /convert/
 nav_order: 9
 grapharch:
@@ -61,7 +61,7 @@ graphfmt shop.html --base https://shop.example/lamps --output shop.ttl
 The page can also have the address itself, in `<base href="https://shop.example/lamps">`.
 That one wins over `--base`. Relative links that are not in a statement do not matter.
 
-`--base` is for one page at a time. It works for Turtle and RDF/XML too: see
+`--base` is for one page at a time. It works for the other formats too: see
 [Relative IRIs](usage.md#relative-iris).
 
 ### What is not converted
@@ -94,7 +94,16 @@ out of date.
 ## What can go wrong
 
 The graph is the same in both files, apart from [remarks that become
-notes](comments.md). Some things do not fit in RDF/XML:
+notes](comments.md). Some things do not fit in every format.
+
+**Turtle and RDF/XML have no named graphs.** If a TriG file has one, even an empty one,
+graphfmt stops with an error and writes no file:
+
+```text
+orders.trig: error: the document has the graph <http://example.com/shop#week-52>, and Turtle has no named graphs
+```
+
+RDF/XML has more limits:
 
 - **A property without a usable name.** RDF/XML writes a property as the name of an XML
   element. If its IRI ends in something like `/123`, that is not possible. graphfmt stops
@@ -109,7 +118,7 @@ shop.ttl:8: warning: this comment is left out, because XML allows no `--` and no
 Comments on prefixes go to the end of an RDF/XML file, because XML has no place for them.
 A comment on the type of a subject goes above the subject, where a remark becomes a note.
 
-RDF/XML can have processing instructions, such as `<?xml-stylesheet …?>`. Turtle has
+RDF/XML can have processing instructions, such as `<?xml-stylesheet …?>`. Turtle and TriG have
 nothing like them, so graphfmt refuses the file, unless you pass `--remove-comments`.
 
 ## Which prefixes

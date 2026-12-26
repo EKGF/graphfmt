@@ -17,6 +17,7 @@ five ontologies from biology and medicine.
 | Files | How many |
 | --- | --- |
 | The valid Turtle files of the [W3C's RDF tests](https://github.com/w3c/rdf-tests) | 292 |
+| The valid TriG files of the same tests | 292 |
 | The valid RDF/XML files of the same tests | 155 |
 | The RDF/XML files of [FIBO](https://github.com/edmcouncil/fibo) | 296 |
 | Ontologies of the [OBO Foundry](https://obofoundry.org/): BFO, IAO, OBI, RO and SO | 5 |

@@ -1,6 +1,6 @@
 ---
 title: "The canonical layout"
-description: "The layout that graphfmt writes for Turtle and RDF/XML files: one order, one rule for long lines, and what happens to blank nodes and comments."
+description: "The layout that graphfmt writes for Turtle, TriG and RDF/XML files: one order, one rule for long lines, and what happens to blank nodes and comments."
 permalink: /canonical-layout/
 nav_order: 6
 grapharch:
@@ -60,6 +60,37 @@ file and the labels of blank nodes make no difference.
 
 The [full description](https://legra-ai.github.io/rdf-turtle-codec/docs/deterministic-serialization/#form-1-turtle-layout)
 has every detail.
+
+## TriG
+
+TriG is Turtle with named graphs. `graphfmt orders.trig` writes this:
+
+```trig
+PREFIX ex: <http://example.com/shop#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+ex:week-52
+    prov:generatedAtTime "2026-12-26" ;
+.
+
+GRAPH ex:week-52 {
+    ex:order-1 a ex:Order ;
+        ex:total 25 ;
+    .
+
+    ex:order-2 a ex:Order ;
+        ex:total 40 ;
+    .
+}
+```
+
+- **The default graph comes first**, without braces. So a file without named graphs looks
+  the same in TriG and in Turtle.
+- **Each named graph has one block.** The graphs are in the order of their names, and those
+  with a blank node as name come last. An empty graph stays, as `GRAPH ex:empty {` and `}`.
+- **A blank node that is used in two graphs** has one label in both.
+- **A comment above a graph** stays above it, and does not become a note. A remark above a
+  subject becomes a note in the graph of that subject.
 
 ## RDF/XML
 

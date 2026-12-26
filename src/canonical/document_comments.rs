@@ -2,7 +2,7 @@
 
 use {
     super::{carrier::CommentCarrier, loose_comments::LooseComments},
-    crate::{FormatError, Syntax},
+    crate::{FormatError, Syntax, graph_name::ToGraphName},
     rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
     rdf_turtle_codec::PrefixComments,
     sort_governor::SorterHandle,
@@ -75,6 +75,13 @@ impl DocumentComments {
         match place {
             DocumentPlace::Graph(place) => {
                 stage.comment(*place, comment).await?;
+            },
+            DocumentPlace::InGraph(name, place) => {
+                let graph = name.to_graph_name();
+                stage.comment_in(graph, *place, comment).await?;
+            },
+            DocumentPlace::OfGraph(name, place) => {
+                stage.graph_comment(*name, place, comment).await?;
             },
             DocumentPlace::Start => self.start.add(&comment).await?,
             DocumentPlace::End => self.end.add(&comment).await?,

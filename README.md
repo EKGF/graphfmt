@@ -5,9 +5,9 @@ SHACL shapes and ontologies. It writes one document for one graph, whatever the 
 of the statements in the file, so that a small change is a small diff, whichever tool
 saved it.
 
-It formats Turtle and RDF/XML in its own canonical form, and RDF/XML also in the
-layout that FIBO uses. It converts Turtle to RDF/XML and back, and web pages with RDFa
-to either of them. [Notation3](https://ekgf.org/graphfmt/notation3/) files, with rules,
+It formats Turtle, TriG and RDF/XML in its own canonical form, and RDF/XML also in
+the layout that FIBO uses. It converts each of them to the others, and web pages with
+RDFa to any of them. [Notation3](https://ekgf.org/graphfmt/notation3/) files, with rules,
 get one layout too, but keep the order of their author.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
@@ -22,10 +22,10 @@ graphfmt shop.html --output shop.ttl         # the RDFa of a web page to Turtle
 graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 ```
 
-The file name tells the syntax: `.ttl` is Turtle, `.n3` is Notation3, and `.rdf`,
-`.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt
-reads but never writes. `--syntax` overrules the name, and is needed for standard
-input.
+The file name tells the syntax: `.ttl` is Turtle, `.trig` is TriG, `.n3` is Notation3,
+and `.rdf`, `.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages
+with RDFa, which graphfmt reads but never writes. `--syntax` overrules the name, and is
+needed for standard input.
 
 ## Install
 
