@@ -47,7 +47,8 @@ pub struct Arguments {
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub to:                Option<Syntax>,
     /// Keep every comment as a comment. Without this option a remark above a
-    /// named subject becomes a `skos:editorialNote` of that subject
+    /// named subject becomes a `skos:editorialNote` of that subject,
+    /// and what the OWL API generated is left out
     #[arg(long, conflicts_with_all = ["fibo", "remove_comments"])]
     pub keep_comments:     bool,
     /// Leave out the comments, and also the processing instructions of XML.

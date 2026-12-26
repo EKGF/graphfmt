@@ -1,0 +1,47 @@
+PREFIX : <http://example.com/shop#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+<http://example.com/shop> a owl:Ontology ;
+.
+
+###  http://example.com/shop#Cup
+
+:Mug a owl:Class ;
+.
+
+:Pot a owl:Class ;
+    ###  http://example.com/shop#Pot
+    rdfs:label "pot" ;
+    skos:editorialNote "We stopped selling these in 2025." ;
+.
+
+# Urn: http://example.com/shop#Urn
+:Urn a owl:Class ;
+.
+
+#################################################################
+#    Classes we sell
+#################################################################
+
+:Vase a owl:Class ;
+.
+
+################################################################
+#    Classes
+################################################################
+
+:Wok a owl:Class ;
+.
+
+:code a owl:AnnotationProperty ;
+.
+
+#################################################################
+[] a owl:Axiom ;
+    rdfs:label "nobody" ;
+.
+
+#################################################################
+#    Rules

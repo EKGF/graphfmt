@@ -4,6 +4,7 @@ mod group;
 mod kind;
 mod ledger;
 mod ontologies;
+mod owl_api;
 mod taker;
 
 pub use ledger::{EditorialNote, EditorialNotes};

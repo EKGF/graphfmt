@@ -5,10 +5,11 @@ use {
         group::Group,
         ledger::{EditorialNote, EditorialNotes, NoteLedger},
         ontologies::Ontologies,
+        owl_api::{Gap, OwlApiComments, Placed},
     },
-    crate::{FormatError, Syntax},
+    crate::{FormatError, LeftOutComments, Syntax},
     iri_rfc3987::Iri,
-    rdf_canonical_form::{Comment, CommentPlace, DocumentPlace},
+    rdf_canonical_form::{CommentPlace, DocumentPlace},
     rdf_structural_model::{Literal, Subject, Term, Triple},
     sort_governor::SorterHandle,
 };
@@ -16,7 +17,7 @@ use {
 /// What becomes of comments that stand together.
 pub(crate) enum Taken {
     /// They stay, at these places.
-    Kept(Vec<(DocumentPlace, Comment)>),
+    Kept(Vec<Placed>),
     /// They are this statement now.
     Note(Box<Triple>),
 }
@@ -31,10 +32,12 @@ struct About {
 }
 
 /// Turns the comments above named subjects into notes, and those at the top
-/// of the document into notes about its ontology. It looks at the comments
+/// of the document into notes about its ontology. Those that the OWL API
+/// generated are left out. It looks at the comments
 /// that stand together, and gives them back in the order of the source.
 pub(crate) struct NoteTaker {
     syntax:     (Syntax, Syntax),
+    generated:  OwlApiComments,
     ledger:     NoteLedger,
     ontologies: Ontologies,
     /// What the comments in `group` are about.
@@ -54,6 +57,7 @@ impl NoteTaker {
     ) -> Self {
         Self {
             syntax:     (from, to),
+            generated:  OwlApiComments::new(from),
             ledger:     NoteLedger::new(sorter),
             ontologies: Ontologies::default(),
             subject:    None,
@@ -88,41 +92,63 @@ impl NoteTaker {
         self.ontologies.only()
     }
 
-    /// See a comment on a statement, a prefix or the end of the document.
-    /// Returns what became of comments, of this one too if that is known.
+    /// See a comment. Those at the top of the document come after everything
+    /// else, when its ontology is known. Returns what became of comments, of
+    /// this one too if that is known.
     pub(crate) async fn take(
         &mut self,
-        (place, comment): (DocumentPlace, Comment),
+        comment: Placed,
     ) -> Result<Vec<Taken>, FormatError> {
-        let subject = match &place {
+        // At the top nothing tells which subject comes first.
+        let below = match &comment.0 {
             DocumentPlace::Graph(place) => self.subject_below(place),
             _ => None,
         };
-        self.take_about(subject, place, comment).await
+        let subject = below.as_ref().map(|it| &it.subject);
+        let sifted = self.generated.sift(comment, subject);
+        // bounded: by the lines of a banner.
+        let mut taken = Vec::new();
+        for comment in sifted.others {
+            taken.extend(self.take_other(comment).await?);
+        }
+        if let Some(gap) = sifted.gap {
+            self.close_gap(&gap);
+        }
+        Ok(taken)
     }
 
-    /// See a comment at the top of the document, after everything else.
-    pub(crate) async fn take_top(
-        &mut self,
-        comment: Comment,
-    ) -> Result<Vec<Taken>, FormatError> {
-        let ontology = self.ontology().cloned();
-        let ontology =
-            ontology.map(|subject| About { subject, is_type: false });
-        self.take_about(ontology, DocumentPlace::Start, comment)
-            .await
+    /// Comments between those in the group and their subject are left out.
+    fn close_gap(&mut self, gap: &Gap) {
+        let (place, first) = &gap.first;
+        if self.subject.is_some() &&
+            self.subject == self.about(place) &&
+            self.group.goes_on_with(first)
+        {
+            self.group.close_gap(gap.line, gap.is_detached);
+        }
     }
 
-    async fn take_about(
+    /// What a comment at `place` is about, if that is one named subject.
+    fn about(&self, place: &DocumentPlace) -> Option<About> {
+        match place {
+            DocumentPlace::Graph(place) => self.subject_below(place),
+            DocumentPlace::Start => {
+                let subject = self.ontologies.only()?.clone();
+                Some(About { subject, is_type: false })
+            },
+            _ => None,
+        }
+    }
+
+    async fn take_other(
         &mut self,
-        subject: Option<About>,
-        place: DocumentPlace,
-        comment: Comment,
+        (place, comment): Placed,
     ) -> Result<Vec<Taken>, FormatError> {
+        let subject = self.about(&place);
         // bounded: three at most.
         let mut taken = Vec::new();
         if self.subject != subject || !self.group.goes_on_with(&comment) {
-            taken.extend(self.finish().await?);
+            taken.extend(self.decide().await?);
         }
         if subject.is_none() {
             taken.push(Taken::Kept(vec![(place, comment)]));
@@ -170,8 +196,19 @@ impl NoteTaker {
         }
     }
 
-    /// Decide about the comments that wait.
+    /// Nothing follows the comments that wait.
     pub(crate) async fn finish(&mut self) -> Result<Vec<Taken>, FormatError> {
+        // bounded: by the lines of a banner.
+        let mut taken = Vec::new();
+        for comment in self.generated.finish() {
+            taken.extend(self.take_other(comment).await?);
+        }
+        taken.extend(self.decide().await?);
+        Ok(taken)
+    }
+
+    /// Decide about the comments in the group.
+    async fn decide(&mut self) -> Result<Vec<Taken>, FormatError> {
         // bounded: two at most.
         let mut taken = Vec::new();
         let Some(About { subject, is_type }) = self.subject.take() else {
@@ -219,10 +256,11 @@ impl NoteTaker {
         }
     }
 
-    /// How many comments became notes, and which.
+    /// How many comments became notes, which, and what the OWL API generated.
     pub(crate) async fn close(
         self,
-    ) -> Result<(u64, EditorialNotes), FormatError> {
-        Ok((self.converted, self.ledger.close().await?))
+    ) -> Result<(u64, EditorialNotes, LeftOutComments), FormatError> {
+        let notes = self.ledger.close().await?;
+        Ok((self.converted, notes, self.generated.left_out()))
     }
 }

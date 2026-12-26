@@ -64,9 +64,11 @@ impl Ontology {
         );
         self.run(&["--check", Self::FILE], 0).await;
 
-        // Turtle has no comments of several lines, and the shuffled documents
-        // have no comments at all.
-        let bare = self.format(&["--remove-comments"], &self.source).await;
+        // All comments of these files are from the OWL API.
+        assert!(
+            self.source.contains("<!--") && !output.contains("<!--"),
+            "{name}: comments"
+        );
         self.run(&[Self::FILE, "-o", "converted.ttl"], 0).await;
         let turtle = self.folder.read("converted.ttl").await;
         let turtle = Graph::read(&turtle).await.iter().cloned().collect();
@@ -76,11 +78,11 @@ impl Ontology {
         );
         self.run(&["converted.ttl", "-o", "back.owl"], 0).await;
         assert!(
-            self.folder.read("back.owl").await == bare,
+            self.folder.read("back.owl").await == output,
             "{name}: there and back"
         );
 
-        let shuffler = Shuffler::new(&bare).await;
+        let shuffler = Shuffler::new(&output).await;
         for seed in 0..SEEDS {
             let document = shuffler.document(&mut Random::new(seed));
             assert!(
@@ -88,7 +90,7 @@ impl Ontology {
                 "{name}: seed {seed}: graph"
             );
             let from_shuffled = self.format(&[], &document).await;
-            assert!(from_shuffled == bare, "{name}: seed {seed}");
+            assert!(from_shuffled == output, "{name}: seed {seed}");
         }
         println!("{name}: {} bytes", output.len());
     }

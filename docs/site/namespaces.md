@@ -77,7 +77,14 @@ order.ttl: warning: no prefix is declared for <http://other.example/stock#>; it 
 ```
 
 graphfmt makes a prefix only for a namespace of terms: subjects, properties, datatypes
-and classes. A link to a web page stays a whole IRI.
+and classes. A link to a web page stays a whole IRI. So does the IRI of an ontology, and
+of what it imports, unless the first three sources have a prefix for it:
+
+```turtle
+<http://example.com/ontologies/shop> a owl:Ontology ;
+    owl:imports <http://example.com/ontologies/core> ;
+.
+```
 
 ### Use the same prefixes everywhere
 

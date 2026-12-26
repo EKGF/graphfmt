@@ -16,7 +16,7 @@ mod writer;
 
 pub(crate) use carrier::InSyntax;
 pub use {
-    carrier::LostComments,
+    carrier::LeftOutComments,
     comments::Comments,
     formatter::CanonicalFormatter,
     omissions::Omissions,

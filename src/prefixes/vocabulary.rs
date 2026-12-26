@@ -4,12 +4,15 @@ use {iri_rfc3987::Iri, rdf_turtle_codec::NameRole};
 
 /// Decides which IRIs of a statement deserve a generated prefix: the terms of
 /// a vocabulary, and not the links to other documents. This is the only place
-/// that knows. It looks at one statement at a time, so the order of the
+/// that knows, apart from
+/// [`SubjectNamespaces`](super::subjects::SubjectNamespaces), which knows the
+/// ontologies. It looks at one statement at a time, so the order of the
 /// statements makes no difference.
 ///
 /// A term is
 ///
-/// - every subject, every property and every datatype that is written;
+/// - every subject that is not an ontology, every property and every datatype
+///   that is written;
 /// - the value of a property that OWL, RDFS or RDF define to take a class, a
 ///   datatype or a property, such as `rdf:type` or `owl:onProperty`;
 /// - a member of an RDF list, for the lists of `owl:unionOf` and

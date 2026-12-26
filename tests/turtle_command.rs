@@ -148,6 +148,45 @@ async fn a_generated_prefix_is_reported_once() {
     assert_eq!(second, ran(0, "", ""));
 }
 
+/// The IRI of an ontology is that of a document, also if its type is the last
+/// thing that is said about it.
+#[tokio::test]
+async fn an_ontology_asks_for_no_prefix() {
+    let owl = "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n";
+    let text = "<http://example.com/v/shop> \
+                owl:imports <http://example.com/i/core> ; \
+                owl:priorVersion <http://example.com/p/1> ; \
+                owl:versionIRI <http://example.com/r/2> .\n\
+                <http://example.com/v/shop> a owl:Ontology .\n";
+    let source = [owl, text].concat();
+    let expected = "PREFIX owl: <http://www.w3.org/2002/07/owl#>\n\n\
+                    <http://example.com/v/shop> a owl:Ontology ;\n    \
+                    owl:imports <http://example.com/i/core> ;\n    \
+                    owl:priorVersion <http://example.com/p/1> ;\n    \
+                    owl:versionIRI <http://example.com/r/2> ;\n.\n";
+    let arguments = ["--syntax", "turtle", "-"];
+    let folder = repository(&[]).await;
+    let result = folder.run(&arguments, &source).await;
+    assert_eq!(result, ran(0, expected, ""));
+
+    // A prefix that is declared is used.
+    let declared = ["@prefix v: <http://example.com/v/> .\n", &source];
+    let result = folder.run(&arguments, &declared.concat()).await;
+    assert!(
+        result.output.contains("\nv:shop a owl:Ontology"),
+        "{result:?}"
+    );
+
+    // Any other term in the namespace needs one, and then all have it.
+    let term = "<http://example.com/v/Cup> a owl:Class .\n";
+    for source in [[&source, term].concat(), [owl, term, text].concat()] {
+        let result = folder.run(&arguments, &source).await;
+        assert!(result.output.contains("\nv:Cup a owl:Class"));
+        assert!(result.output.contains("\nv:shop a owl:Ontology"));
+        assert_eq!(result.errors.lines().count(), 1, "{result:?}");
+    }
+}
+
 #[tokio::test]
 async fn almost_equal_namespaces_fail_the_check() {
     const DOCUMENT: &str =

@@ -2,7 +2,7 @@
 
 use {
     super::{
-        LostComments,
+        LeftOutComments,
         body::Body,
         document_comments::DocumentComments,
         loose_comments::LooseComments,
@@ -35,7 +35,8 @@ pub struct PreparedDocument {
     pub(super) comments:     DocumentComments,
     /// How many comments stay.
     pub(super) kept:         u64,
-    pub(super) lost:         LostComments,
+    pub(super) lost:         LeftOutComments,
+    pub(super) generated:    LeftOutComments,
     pub(super) notes:        EditorialNotes,
     /// Whether a remark at the top becomes a note about an ontology.
     pub(super) has_ontology: bool,
@@ -63,9 +64,14 @@ impl PreparedDocument {
         std::mem::replace(&mut self.notes, EditorialNotes::NONE)
     }
 
-    /// The comments that the syntax of the new document cannot have.
+    /// The comments that the OWL API generated, if they are left out.
     #[must_use]
-    pub const fn lost_comments(&self) -> LostComments { self.lost }
+    pub const fn generated_comments(&self) -> LeftOutComments { self.generated }
+
+    /// The comments that the syntax of the new document cannot have. XML has
+    /// none with `--` in them, and none with some control characters.
+    #[must_use]
+    pub const fn lost_comments(&self) -> LeftOutComments { self.lost }
 
     /// How many comments stay comments.
     #[must_use]

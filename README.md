@@ -88,13 +88,14 @@ has every rule. In short:
 - **Blank nodes** are written where they are used. One that is used twice, or
   that refers to itself, gets a label made from its content, not a number, so
   that a change elsewhere in the file does not rename it.
+- **An empty list** is `()`, not `rdf:nil`.
 - **Literals** are never changed.
 
 RDF/XML has the same order, blank node labels and prefixes, and needs a few rules
 of its own:
 
-- The element of a subject is its first type; other types are `rdf:type`
-  elements. Blank nodes are nested, and labels are `rdf:nodeID`.
+- An individual is an `owl:NamedIndividual` element, and the element of any other
+  subject is its first type. Other types are `rdf:type` elements. Blank nodes are nested, and labels are `rdf:nodeID`.
 - There are no entities, and every IRI is written in full.
 - The name of an element always has a prefix. A property whose IRI has no part
   that can be such a name is an error, and so is a character that XML 1.0 does
@@ -117,7 +118,8 @@ comes from the first of these that has one for the namespace:
 4. the namespace itself: graphfmt makes a readable prefix from it, and says so.
 
 graphfmt makes a prefix only for a namespace of terms: those of subjects,
-properties, datatypes and classes. Links to other pages stay whole.
+properties, datatypes and classes. Links to other pages stay whole, and so does
+the IRI of an ontology.
 
 A `.namespaces` file has one prefix and its namespace on each line:
 
@@ -155,6 +157,10 @@ of its only `owl:Ontology`. **This is the only case in which the canonical form
 changes the graph.** Each new note is reported, and `--check` fails if there is
 one to make. Notes are published with your graph: remove internal remarks first,
 or pass `--keep-comments`.
+
+The comments that the OWL API writes into every file are left out: the banners
+of sections, its own name and version, and the IRI of a subject above that
+subject. graphfmt reports how many, and `--keep-comments` keeps them.
 
 Every other comment stays, with what it belongs to: code, headings, licences,
 labels of one or two words, and all comments on a property, value or prefix.

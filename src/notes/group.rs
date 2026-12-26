@@ -62,11 +62,19 @@ impl Group {
             .partition(|(_, comment)| comment.fits_xml());
         self.comments = fit;
         if is_detached && let Some((place, last)) = self.comments.pop() {
-            let (text, position) = (last.text().to_owned(), last.position());
-            self.comments
-                .push((place, Comment::new(text, position, true)));
+            self.comments.push((place, last.detached()));
         }
         unfit
+    }
+
+    /// The comments behind the last one are left out, up to `line`. What
+    /// follows them then stands directly below the last one, and an empty line
+    /// below them is below the last one.
+    pub(super) fn close_gap(&mut self, line: u64, is_detached: bool) {
+        self.end = Some((line, is_detached));
+        if is_detached && let Some((place, last)) = self.comments.pop() {
+            self.comments.push((place, last.detached()));
+        }
     }
 
     /// Where the first comment starts.

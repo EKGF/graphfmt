@@ -19,7 +19,7 @@ pub use {
         CanonicalFormatter,
         CanonicalOptions,
         Comments,
-        LostComments,
+        LeftOutComments,
         Omissions,
         PreparedDocument,
     },

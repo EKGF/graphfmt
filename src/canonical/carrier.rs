@@ -6,15 +6,16 @@ use {
     rdf_structural_model::DocumentPosition,
 };
 
-/// Comments that the syntax of the new document cannot have. XML has none
-/// with `--` in them, and none with some control characters.
+/// Comments of the source that the new document does not have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct LostComments {
+pub struct LeftOutComments {
     count: u64,
     first: Option<DocumentPosition>,
 }
 
-impl LostComments {
+impl LeftOutComments {
+    pub(crate) const NONE: Self = Self { count: 0, first: None };
+
     /// How many there are.
     #[must_use]
     pub const fn count(&self) -> u64 { self.count }
@@ -23,7 +24,7 @@ impl LostComments {
     #[must_use]
     pub const fn first(&self) -> Option<DocumentPosition> { self.first }
 
-    fn add(&mut self, comment: &Comment) {
+    pub(crate) fn add(&mut self, comment: &Comment) {
         self.count += 1;
         let position = comment.position();
         let is_first = self
@@ -40,18 +41,17 @@ impl LostComments {
 pub(super) struct CommentCarrier {
     from: Syntax,
     to:   Syntax,
-    lost: LostComments,
+    lost: LeftOutComments,
 }
 
 impl CommentCarrier {
     pub(super) const fn new((from, to): (Syntax, Syntax)) -> Self {
-        let lost = LostComments { count: 0, first: None };
-        Self { from, to, lost }
+        Self { from, to, lost: LeftOutComments::NONE }
     }
 
     pub(super) const fn to(&self) -> Syntax { self.to }
 
-    pub(super) const fn lost(&self) -> LostComments { self.lost }
+    pub(super) const fn lost(&self) -> LeftOutComments { self.lost }
 
     /// The comment as the new syntax has it, or nothing if it cannot.
     pub(super) fn carry(&mut self, comment: Comment) -> Option<Comment> {
@@ -96,6 +96,9 @@ pub(crate) trait InSyntax {
     /// Whether XML can have it.
     fn fits_xml(&self) -> bool;
 
+    /// The same with an empty line below it.
+    fn detached(self) -> Self;
+
     /// The text without the indentation that the lines have in common. The
     /// first line starts after the mark, and the others below it.
     fn unindented(text: &str) -> String;
@@ -114,6 +117,10 @@ impl InSyntax for Comment {
             )
         };
         !self.text().contains("--") && self.text().chars().all(is_allowed)
+    }
+
+    fn detached(self) -> Self {
+        Self::new(self.text().to_owned(), self.position(), true)
     }
 
     fn unindented(text: &str) -> String {

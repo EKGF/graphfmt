@@ -26,7 +26,7 @@ impl Namespaces {
 
     /// Add a namespace, cut from an IRI.
     pub(super) fn add(&mut self, namespace: &str) -> Result<(), FormatError> {
-        if self.known.contains(namespace) {
+        if self.has(namespace) {
             return Ok(());
         }
         let bytes = namespace.len() + Self::OVERHEAD;
@@ -36,6 +36,10 @@ impl Namespaces {
         self.left = left;
         self.known.insert(namespace.to_owned());
         Ok(())
+    }
+
+    pub(super) fn has(&self, namespace: &str) -> bool {
+        self.known.contains(namespace)
     }
 
     /// The namespaces, without the budget.

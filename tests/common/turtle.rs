@@ -9,7 +9,7 @@ use {
         EditorialNote,
         FormatBudget,
         FormatError,
-        LostComments,
+        LeftOutComments,
         PrefixPrecedence,
         ProjectPrefixes,
         Syntax as Language,
@@ -81,7 +81,8 @@ impl Canonical {
         &self,
         text: &str,
         syntaxes: (Language, Language),
-    ) -> Result<(String, Vec<EditorialNote>, LostComments), FormatError> {
+    ) -> Result<(String, Vec<EditorialNote>, LeftOutComments), FormatError>
+    {
         let project = ProjectPrefixes::default();
         let text = text.as_bytes();
         let options = Self::options(Comments::ToNotes);
