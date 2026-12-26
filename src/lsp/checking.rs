@@ -67,7 +67,7 @@ impl LanguageServer {
                 // Errors of a text that is not known any more are no help.
                 let line = format!("{uri}: warning: {failure}");
                 self.client.log(MessageType::WARNING, line);
-                self.client.diagnose(uri, Some(version), Vec::new());
+                self.diagnose(uri, Some(version), Vec::new());
                 return Next::Continue(());
             },
         };
@@ -134,7 +134,7 @@ impl LanguageServer {
             .is_some_and(|it| it.version == version);
         if is_current {
             let diagnostics = diagnostic.into_iter().collect();
-            self.client.diagnose(uri, Some(version), diagnostics);
+            self.diagnose(uri, Some(version), diagnostics);
         }
         Next::Continue(())
     }

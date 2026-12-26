@@ -244,6 +244,11 @@ impl Editor {
             self.ask("shutdown", Value::Null).await,
             Ok(Value::Null)
         );
+        self.leave().await;
+    }
+
+    /// Exit after `shutdown`, whose answer was the last message.
+    pub async fn leave(mut self) {
         self.tell("exit", Value::Null).await;
         assert_eq!(self.ended().await, (0, String::new()));
         let mut rest = Vec::new();
