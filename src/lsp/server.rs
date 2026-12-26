@@ -18,6 +18,7 @@ use {
         MainLoop,
         concurrency::ConcurrencyBuilder,
         lsp_types::{
+            Diagnostic,
             InitializeParams,
             InitializeResult,
             MessageType,
@@ -231,8 +232,21 @@ impl LanguageServer {
         if let Some(document) = self.documents.close(&uri) &&
             document.syntax.is_some()
         {
-            self.client.diagnose(uri, None, Vec::new());
+            self.diagnose(uri, None, Vec::new());
         }
         Next::Continue(())
+    }
+
+    /// Tell the editor the errors in a document. After `shutdown` it wants to
+    /// know nothing more: only answers and `exit` may follow.
+    pub(super) fn diagnose(
+        &self,
+        uri: Url,
+        version: Option<i32>,
+        diagnostics: Vec<Diagnostic>,
+    ) {
+        if !self.is_shutdown.load(Ordering::Relaxed) {
+            self.client.diagnose(uri, version, diagnostics);
+        }
     }
 }

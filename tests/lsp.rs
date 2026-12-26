@@ -9,7 +9,7 @@ use {
         editor::{Editor, Units},
     },
     serde_json::{Value, json},
-    std::{fmt::Write as _, path::Path},
+    std::{fmt::Write as _, path::Path, time::Duration},
 };
 
 const TURTLE: &str = include_str!("fixtures/form1/in/design.ttl");
@@ -540,6 +540,25 @@ async fn a_text_that_is_too_long_is_not_kept() {
         .await;
     editor.format(UNTITLED).await.unwrap();
     editor.quit().await;
+}
+
+#[tokio::test]
+async fn no_errors_are_sent_after_shutdown() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    editor.open(UNTITLED, "turtle", TURTLE_FORMATTED).await;
+    assert_eq!(
+        editor.errors(UNTITLED, 1).await,
+        Vec::<Value>::new()
+    );
+    // The server reads a changed document after a pause.
+    let changes = json!([{ "text": "<urn:a> .\n" }]);
+    editor.change(UNTITLED, 2, changes).await;
+    editor.ask("shutdown", Value::Null).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let document = json!({ "textDocument": { "uri": UNTITLED } });
+    editor.tell("textDocument/didClose", document).await;
+    editor.leave().await;
 }
 
 #[tokio::test]
