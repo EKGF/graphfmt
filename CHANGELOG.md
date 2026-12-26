@@ -7,6 +7,10 @@
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
   it does not read, or no RDFa. See
   [Convert a file](https://ekgf.org/graphfmt/convert/#get-the-graph-of-a-web-page).
+- **Relative IRIs in files without a base.** `--base` also tells the address of a Turtle or
+  RDF/XML file. Relative IRIs become full ones with it. Without a base they stay an error,
+  and the error now says what to do. See
+  [Usage](https://ekgf.org/graphfmt/usage/#relative-iris).
 - **Turtle files that start with a byte order mark**, as some editors on Windows write
   them, are formatted, and lose the mark. graphfmt refused them, and only read the mark
   in RDF/XML.

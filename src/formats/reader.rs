@@ -46,8 +46,7 @@ pub(crate) struct ReadSettings<'a> {
     pub(crate) length:   Option<u64>,
     pub(crate) budget:   &'a FormatBudget,
     pub(crate) comments: Comments,
-    /// The address of the document, if known. Only for a format that
-    /// [takes](super::Format::takes_base) it.
+    /// The address of the document, if known.
     pub(crate) base:     Option<&'a DocumentBase>,
 }
 

@@ -10,32 +10,41 @@ use {
     iri_namespace::{PrefixBinding, PrefixLabel},
     iri_rfc3987::IriRef,
     rdf_canonical_form::{Comment, DocumentPlace},
-    rdf_structural_model::DatasetItem,
-    rdf_turtle_codec::{Syntax, TurtleReader},
+    rdf_structural_model::{DatasetItem, DocumentPosition},
+    rdf_turtle_codec::{ReadError, Syntax, TurtleReader},
     tokio::io::AsyncRead,
 };
 
 pub(in crate::formats) fn open<R: AsyncRead + Unpin>(
     source: R,
     settings: ReadSettings<'_>,
-) -> TurtleReader<R> {
-    let ReadSettings { length, budget, .. } = settings;
-    let reader = budget.turtle_reader(source, Syntax::Turtle, length);
-    if settings.keeps_comments() {
+) -> Result<TurtleReader<R>, FormatError> {
+    let ReadSettings { length, budget, base, .. } = settings;
+    let mut reader = budget.turtle_reader(source, Syntax::Turtle, length);
+    if let Some(base) = base {
+        reader = reader
+            .with_base(base.as_iri().clone())
+            .map_err(|error| refused(error, None))?;
+    }
+    Ok(if settings.keeps_comments() {
         reader.with_comments(budget.comment_bytes())
     } else {
         reader
-    }
+    })
+}
+
+const fn refused(
+    error: ReadError,
+    position: Option<DocumentPosition>,
+) -> FormatError {
+    FormatError::Read { error: SourceError::Turtle(error), position }
 }
 
 impl<R: AsyncRead + Unpin + Send> Reader for TurtleReader<R> {
     async fn next(&mut self) -> Result<Option<DatasetItem>, FormatError> {
-        self.next_item().await.map_err(|error| {
-            FormatError::Read {
-                error:    SourceError::Turtle(error),
-                position: self.error_position(),
-            }
-        })
+        self.next_item()
+            .await
+            .map_err(|error| refused(error, self.error_position()))
     }
 
     fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {

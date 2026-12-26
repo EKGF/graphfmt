@@ -19,7 +19,7 @@ test('warnings are shown in one message, and notes are not', () => {
   assert.equal(new Remarks([first, note, second]).summary, 'first (and 1 more in the log)');
 });
 
-test('only an error that says so asks for the address of the page', () => {
+test('only an error that says so asks for the address of the document', () => {
   assert.ok(needsBase(Object.assign(new Error('x'), { data: { needsBase: true } })));
   for (const error of [undefined, 'x', new Error('x'), { data: null }, { data: {} }]) {
     assert.ok(!needsBase(error));

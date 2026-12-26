@@ -79,10 +79,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
   and the one to write: `Syntax::Turtle` or `Syntax::RdfXml`. If they differ,
   `lost_comments` tells which comments XML cannot have.
-- `Syntax::Html` and `Syntax::Xhtml` can only be read. `base` is the address of such a page:
-  `Some("https://example.com/page".parse()?)`. `remarks` then tells whether the page
+- `Syntax::Html` and `Syntax::Xhtml` can only be read. `remarks` then tells whether the page
   has no statements, or [has JSON-LD that is not
   read](convert.md#get-the-graph-of-a-web-page).
+- `base` is the address of the document, for its
+  [relative IRIs](usage.md#relative-iris): `Some("https://example.com/file".parse()?)`. A
+  base in the document wins. If an address is needed and there is none, `SourceError::unresolved`
+  has the relative IRI.
 - `PrefixPrecedence::ProjectFirst` lets the `.namespaces` files
   [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
   has the prefixes that change.

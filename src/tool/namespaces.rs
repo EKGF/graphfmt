@@ -5,7 +5,7 @@ use {
         ExitCode,
         Tool,
         arguments::NamespacesArguments,
-        failure::Failure,
+        failure::{BaseAdvice, Failure},
         replace::{Mode, Replacement},
     },
     crate::{
@@ -187,7 +187,10 @@ impl Tool {
         .await;
         match read {
             Ok(()) => Ok(()),
-            Err(error) => Err(Failure::locate(error, &mut source).await?),
+            Err(error) => {
+                let advice = BaseAdvice::InFile(syntax);
+                Err(Failure::locate(error, &mut source, advice).await?)
+            },
         }
     }
 

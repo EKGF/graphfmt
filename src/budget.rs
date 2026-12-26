@@ -72,8 +72,17 @@ impl FormatBudget {
     }
 
     /// The configuration of the reader for a document of `length` bytes.
-    pub(crate) fn reader(&self, length: Option<u64>) -> Config {
-        let config = Config::without_base(Self::scope(), NonZeroUsize::MAX)
+    pub(crate) fn reader(
+        &self,
+        length: Option<u64>,
+        base: Option<&DocumentBase>,
+    ) -> Config {
+        let (scope, bytes) = (Self::scope(), NonZeroUsize::MAX);
+        let config = match base {
+            Some(base) => Config::new(scope, base.as_iri().clone(), bytes),
+            None => Config::without_base(scope, bytes),
+        };
+        let config = config
             .with_state_limits(self.event_bytes, self.event_bytes)
             .with_max_depth(Self::nonzero(Self::MAX_ELEMENT_DEPTH))
             .with_max_id_bytes(self.name_bytes)
@@ -91,9 +100,13 @@ impl FormatBudget {
 
     /// The configuration of the reader for a document that is written in form
     /// 1. A list with literals nests as deep as it is long.
-    pub(crate) fn form_1_reader(&self, length: Option<u64>) -> Config {
+    pub(crate) fn form_1_reader(
+        &self,
+        length: Option<u64>,
+        base: Option<&DocumentBase>,
+    ) -> Config {
         let depth = Self::nonzero(Form1Writer::MAX_DEPTH);
-        self.reader(length).with_max_depth(depth)
+        self.reader(length, base).with_max_depth(depth)
     }
 
     /// A reader for a document of `length` bytes in Turtle or a syntax that

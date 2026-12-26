@@ -25,7 +25,7 @@ impl CanonicalFormatter {
             comments: Comments::Remove,
             base: None,
         };
-        let mut source = Source::open(source, syntax, settings);
+        let mut source = Source::open(source, syntax, settings)?;
         while source.next().await?.is_some() {}
         Ok(())
     }

@@ -102,11 +102,12 @@ impl LanguageServer {
             &budget,
         );
         let error = Box::pin(checked).await.err()?;
+        let advice = error.base_advice(snapshot.syntax).unwrap_or_default();
         Some(Diagnostic {
             range: Self::range(&error, text, encoding),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some(env!("CARGO_PKG_NAME").to_owned()),
-            message: error.to_string(),
+            message: format!("{error}{advice}"),
             ..Diagnostic::default()
         })
     }

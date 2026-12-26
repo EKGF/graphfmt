@@ -73,13 +73,10 @@ impl CanonicalFormatter {
         if !to.format().is_writable {
             return Err(FormatError::ReadOnly(to));
         }
-        if base.is_some() && !from.format().takes_base() {
-            return Err(FormatError::UnusedBase(from));
-        }
         let budget = &self.budget;
         let settings =
             ReadSettings { length, budget, comments, base: base.as_ref() };
-        let mut source = Source::open(source, from, settings);
+        let mut source = Source::open(source, from, settings)?;
         let intake = self.intake((from, to), comments);
         let mut intake = Box::pin(intake).await?;
         let read = Self::read(&mut source, &mut intake);
@@ -204,7 +201,7 @@ impl CanonicalFormatter {
             comments: Comments::Remove,
             base: None,
         };
-        let mut source = Source::open(source, syntax, settings);
+        let mut source = Source::open(source, syntax, settings)?;
         let limit = self.budget.name_bytes();
         let mut prefixes =
             PrefixCollector::open(&self.sorter, limit, Syntax::Turtle).await?;

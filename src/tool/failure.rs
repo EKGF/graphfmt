@@ -2,10 +2,21 @@
 
 use {
     super::{ExitCode, column::Place},
-    crate::{FormatError, ProjectError, Syntax},
+    crate::{FormatError, ProjectError, SourceError, Syntax},
     async_fs_io::{AsyncFile, FsError},
     std::{io, path::Path},
 };
+
+/// What to do about a document that needs its address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum BaseAdvice {
+    /// Use the option `--base`.
+    Option,
+    /// Add a base to the document, which is in this syntax.
+    InFile(Syntax),
+    /// Nothing: the layout of `--fibo` has its own rules.
+    None,
+}
 
 /// Why one input was not formatted.
 #[derive(Debug, thiserror::Error)]
@@ -13,8 +24,9 @@ pub(super) enum Failure {
     #[error("{error}")]
     Format {
         #[source]
-        error: FormatError,
-        place: Option<Place>,
+        error:  FormatError,
+        place:  Option<Place>,
+        advice: BaseAdvice,
     },
     #[error(transparent)]
     Project(#[from] ProjectError),
@@ -33,11 +45,6 @@ pub(super) enum Failure {
          format with --output, or the format with --to"
     )]
     ReadOnly(Syntax),
-    #[error(
-        "--base is the address of a web page; relative IRIs in {0} stay as \
-         they are"
-    )]
-    UnusedBase(Syntax),
     #[error("another program made this file in the meantime")]
     MadeMeanwhile,
     #[error(transparent)]
@@ -57,22 +64,22 @@ impl Failure {
     pub(super) async fn locate(
         error: FormatError,
         source: &mut AsyncFile,
+        advice: BaseAdvice,
     ) -> Result<Self, FsError> {
         let place = match error.position() {
             Some(position) => Some(Place::locate(source, position).await?),
             None => None,
         };
-        Ok(Self::Format { error, place })
+        Ok(Self::Format { error, place, advice })
     }
 
     pub(super) const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Format { error, .. } => error.exit_code(),
             Self::Project(error) => error.exit_code(),
-            Self::UnknownSyntax |
-            Self::UnknownOutput |
-            Self::ReadOnly(_) |
-            Self::UnusedBase(_) => ExitCode::Usage,
+            Self::UnknownSyntax | Self::UnknownOutput | Self::ReadOnly(_) => {
+                ExitCode::Usage
+            },
             Self::File(_) |
             Self::Stream(_) |
             Self::NotAFile |
@@ -82,19 +89,36 @@ impl Failure {
         }
     }
 
-    /// Why the address of a page is needed for `iri`, which is empty for the
-    /// page itself.
-    fn needs_address(iri: &str) -> String {
-        if iri.is_empty() {
-            "the page says something about itself here (a `vocab` does so \
-             too), and its address on the web is not known"
-                .to_owned()
-        } else {
-            format!(
-                "\"{iri}\" is only a part of an address, and the address of \
-                 the page on the web is not known"
-            )
-        }
+    /// Why the address is needed for `iri`, and how to give it.
+    fn needs_address(error: &SourceError, iri: &str) -> String {
+        let (reason, kind) = match error {
+            SourceError::Rdfa(_) if iri.is_empty() => {
+                (
+                    "the page says something about itself here (a `vocab` \
+                     does so too), and its address on the web is not known; \
+                     if you know it"
+                        .to_owned(),
+                    "page",
+                )
+            },
+            SourceError::Rdfa(_) => {
+                (
+                    format!(
+                        "\"{iri}\" is only a part of an address, and the \
+                         address of the page on the web is not known; if you \
+                         know it"
+                    ),
+                    "page",
+                )
+            },
+            _ => {
+                (
+                    format!("{error}; if you know the address of the file"),
+                    "file",
+                )
+            },
+        };
+        format!("{reason}, add --base, as in --base https://example.com/{kind}")
     }
 
     /// The line for standard error: file, line and column, message.
@@ -104,6 +128,7 @@ impl Failure {
             Self::Format {
                 place: Some(place),
                 error: FormatError::Omissions { .. },
+                ..
             } => {
                 format!(
                     "{name}:{place}: error: {self}; --remove-comments formats \
@@ -113,12 +138,18 @@ impl Failure {
             Self::Format {
                 place: Some(place),
                 error: FormatError::Read { error, .. },
+                advice: BaseAdvice::Option,
             } if let Some(iri) = error.unresolved() => {
-                format!(
-                    "{name}:{place}: error: {}; if you know it, add --base, \
-                     as in --base https://example.com/page\n",
-                    Self::needs_address(iri)
-                )
+                let advice = Self::needs_address(error, iri);
+                format!("{name}:{place}: error: {advice}\n")
+            },
+            Self::Format {
+                place: Some(place),
+                error,
+                advice: BaseAdvice::InFile(syntax),
+            } => {
+                let advice = error.base_advice(*syntax).unwrap_or_default();
+                format!("{name}:{place}: error: {self}{advice}\n")
             },
             Self::Format { place: Some(place), .. } => {
                 format!("{name}:{place}: error: {self}\n")

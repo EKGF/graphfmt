@@ -55,8 +55,9 @@ impl SourceError {
     #[must_use]
     pub fn unresolved(&self) -> Option<&str> {
         match self {
+            Self::Turtle(error) => turtle::unresolved(error),
+            Self::RdfXml(error) => rdf_xml::unresolved(error),
             Self::Rdfa(error) => rdfa::unresolved(error),
-            Self::Turtle(_) | Self::RdfXml(_) => None,
         }
     }
 }
@@ -88,9 +89,6 @@ pub enum FormatError {
     /// The format to write can only be read.
     #[error("graphfmt can read {0}, but not write it")]
     ReadOnly(Syntax),
-    /// A base was given for a format that has no use for one.
-    #[error("relative IRIs in {0} stay as they are, so a base has no use")]
-    UnusedBase(Syntax),
     /// The document has a named graph, and the new format has none.
     #[error(
         "the document has the graph {}, and {} has no named graphs",
@@ -169,12 +167,25 @@ impl FormatError {
         }
     }
 
+    /// What to do in a document in `syntax` that needs its address, if that is
+    /// the failure. For where there is no `--base`.
+    pub(crate) fn base_advice(&self, syntax: Syntax) -> Option<String> {
+        let Self::Read { error, .. } = self else {
+            return None;
+        };
+        error.unresolved()?;
+        let example = syntax.format().base_example;
+        Some(format!(
+            "; add the address of the file as a base, such as {example}"
+        ))
+    }
+
     /// The exit code for this failure.
     #[must_use]
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
-            Self::ReadOnly(_) | Self::UnusedBase(_) => ExitCode::Usage,
+            Self::ReadOnly(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
                 SorterError::Io(_) |

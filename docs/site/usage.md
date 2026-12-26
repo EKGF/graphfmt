@@ -83,6 +83,28 @@ graphfmt --fibo < in.rdf > out.rdf
 Do not send the output to the file that you read from: your shell empties it
 before graphfmt starts. Use `graphfmt shop.ttl` for that.
 
+## Relative IRIs
+
+`<lamp>` in Turtle, or `rdf:about="lamp"` in RDF/XML, is only the last part of an IRI. The
+rest comes from the address of the file. graphfmt writes full IRIs, so that the graph stays
+the same when the file moves. It takes the address from the file, if it has `@base`,
+`BASE` or `xml:base`. If it has none, tell the address with `--base`:
+
+```sh
+graphfmt shop.ttl --base https://shop.example/products/catalog
+```
+
+`<lamp>` becomes `<https://shop.example/products/lamp>`, and `<#top>` becomes
+`<https://shop.example/products/catalog#top>`, written with a prefix where possible. The new
+file has no base, because it does not need one.
+
+- Without any address, a relative IRI is an error, and the file stays as it is.
+- A base in the file wins over `--base`. If it is relative itself, it is resolved against
+  `--base`.
+- `--base` is for one file at a time. `--fibo` does not take it: put `xml:base` in the file.
+- In [an editor](editors.md), add the base to the file.
+- [Web pages](convert.md#tell-the-address-of-the-page) need their address more often.
+
 ## What it prints
 
 | Where | What |
@@ -126,7 +148,7 @@ subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nes
 | `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
 | `--to <SYNTAX>` | The syntax of the output, `turtle` or `rdf-xml`, if its name does not tell |
 | `--syntax <SYNTAX>` | Read `turtle` or `rdf-xml`, whatever the name of the file. Not with `--fibo` |
-| `--base <IRI>` | The [address of the web page](convert.md#tell-the-address-of-the-page) that is read. For one file, and only for HTML and XHTML |
+| `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo` |
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |
 | `--override-prefixes` | Use [the prefixes of the `.namespaces` files](namespaces.md#use-the-same-prefixes-everywhere) also where a file declares others. Not with `--fibo` |

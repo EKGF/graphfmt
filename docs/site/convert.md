@@ -58,8 +58,8 @@ graphfmt shop.html --base https://shop.example/lamps --output shop.ttl
 The page can also have the address itself, in `<base href="https://shop.example/lamps">`.
 That one wins over `--base`. Relative links that are not in a statement do not matter.
 
-`--base` is for one page at a time. Relative IRIs in Turtle and RDF/XML stay as they are, so
-those files do not take it.
+`--base` is for one page at a time. It works for Turtle and RDF/XML too: see
+[Relative IRIs](usage.md#relative-iris).
 
 ### What is not converted
 

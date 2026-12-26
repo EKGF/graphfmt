@@ -6,7 +6,7 @@
 //! 1. Add a variant to [`Syntax`](crate::Syntax), with its names for the
 //!    command line, and a folder here with its [`Format`], which has the facts:
 //!    extensions, languages in editors, marks of comments, where it has
-//!    prefixes, and what it cannot hold.
+//!    prefixes, how it tells its base, and what it cannot hold.
 //! 2. In that folder, implement [`Reader`]. Add it to [`Source`].
 //! 3. Implement [`Writer`] and [`TopWriter`] there, and add them to [`Output`]
 //!    and [`Top`]. A format that is only read has `is_writable: false`. It has
@@ -36,7 +36,7 @@ mod writer;
 
 pub use remark::SourceRemark;
 pub(crate) use {
-    format::{CommentMarks, Conversions, Format, PrefixUse, RelativeIris},
+    format::{CommentMarks, Conversions, Format, PrefixUse},
     output::Output,
     reader::{ReadSettings, Reader},
     source::Source,

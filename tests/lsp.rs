@@ -15,6 +15,10 @@ use {
 const TURTLE: &str = include_str!("fixtures/form1/in/design.ttl");
 const TURTLE_FORMATTED: &str = include_str!("fixtures/form1/out/design.ttl");
 const TURTLE_IN_XML: &str = include_str!("fixtures/convert/shop.rdf");
+const RELATIVE_XML: &str = r#"<rdf:RDF xmlns:e="http://e.x/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="a" e:p="1"/></rdf:RDF>
+"#;
 const UNTITLED: &str = "untitled:Untitled-1";
 
 fn uri(folder: &Folder, name: &str) -> String {
@@ -271,6 +275,40 @@ async fn errors_are_shown_and_cleared() {
     editor.change(&name, 2, fixed).await;
     assert_eq!(editor.errors(&name, 2).await, Vec::<Value>::new());
     editor.format(&name).await.unwrap();
+    editor.quit().await;
+}
+
+/// An editor has no `--base`, so the message tells what to do in the file.
+#[tokio::test]
+async fn a_relative_iri_needs_a_base_in_the_file() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    for (name, language, text, example) in [
+        (
+            "a.ttl",
+            "turtle",
+            "<a> <urn:b> 1 .",
+            "BASE <https://example.com/file>",
+        ),
+        (
+            "a.rdf",
+            "xml",
+            RELATIVE_XML,
+            "xml:base=\"https://example.com/file\" in the first element",
+        ),
+    ] {
+        let name = uri(&folder, name);
+        editor.open(&name, language, text).await;
+        let message = format!(
+            "relative IRI <a> without a base; add the address of the file as \
+             a base, such as {example}"
+        );
+        let errors = editor.errors(&name, 1).await;
+        assert_eq!(errors[0]["message"], message);
+        let error = editor.format(&name).await.unwrap_err();
+        let whole = error["message"].as_str().unwrap();
+        assert!(whole.ends_with(&message), "{whole}");
+    }
     editor.quit().await;
 }
 
@@ -690,6 +728,14 @@ async fn a_conversion_that_fails_says_why() {
         ("a.ttl", "", "html", -32602, "'html'"),
         ("a.ttl", "", "yaml", -32602, "'yaml'"),
         ("a.html", vocabulary, "turtle", -32803, "address"),
+        (
+            "b.ttl",
+            "<a> <urn:b> 1 .",
+            "rdf-xml",
+            -32803,
+            "address",
+        ),
+        ("b.rdf", RELATIVE_XML, "turtle", -32803, "address"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let error = editor.ask("graphfmt/convert", params).await.unwrap_err();
@@ -697,7 +743,12 @@ async fn a_conversion_that_fails_says_why() {
         let message = error["message"].as_str().unwrap();
         assert!(message.contains(part), "{message}");
         let needs_base = error["data"]["needsBase"] == true;
-        assert_eq!(needs_base, name == "a.html", "{error}");
+        assert_eq!(needs_base, part == "address", "{error}");
+        if needs_base {
+            let mut params = conversion(&uri(&folder, name), text, syntax);
+            params["base"] = json!("https://shop.example/lamps");
+            editor.ask("graphfmt/convert", params).await.unwrap();
+        }
     }
     let mut params = conversion("file:///a.html", vocabulary, "turtle");
     params["base"] = json!("shop.html");

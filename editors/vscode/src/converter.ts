@@ -91,7 +91,7 @@ export class DocumentConverter {
     return picked?.target;
   }
 
-  /** Asks for the address of a web page only if graphfmt cannot do without it. */
+  /** Asks for the address of the document only if graphfmt cannot do without it. */
   async #ask(
     client: LanguageClient,
     document: TextDocument,
@@ -107,8 +107,8 @@ export class DocumentConverter {
     }
     const base = await window.showInputBox({
       title: `The address of ${workspace.asRelativePath(document.uri)} on the web`,
-      prompt: 'The page has links or statements that are only complete with its address.',
-      placeHolder: 'https://example.com/page',
+      prompt: 'It has relative links or IRIs, which are only complete with its address.',
+      placeHolder: 'https://example.com/file',
       ignoreFocusOut: true,
     });
     return base ? this.#send(client, target, { ...request, base: base.trim() }) : undefined;
