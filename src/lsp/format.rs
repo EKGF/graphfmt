@@ -37,7 +37,9 @@ pub(super) struct Order {
 
 /// The edits that format a document, and what the command would print.
 pub(super) struct Formatted {
-    pub(super) edits: Vec<TextEdit>,
+    /// None at all if a `.namespaces` file excludes the document: then it is
+    /// not known whether it is formatted.
+    pub(super) edits: Option<Vec<TextEdit>>,
     pub(super) lines: Vec<(MessageType, String)>,
 }
 
@@ -53,7 +55,7 @@ impl Press {
         let Order { snapshot: Snapshot { name, text, .. }, .. } = order;
         if let Some(line) = project.exclusion(&name) {
             let lines = vec![(MessageType::INFO, line)];
-            return Ok(Formatted { edits: Vec::new(), lines });
+            return Ok(Formatted { edits: None, lines });
         }
         let workshop = Self::ready(&mut workshop).await?;
         let source = (Input::new(Arc::clone(&text)), text.len() as u64);
@@ -70,7 +72,7 @@ impl Press {
             .await
             .map_err(|error| Failure::format(error, &text))?;
         let edits = Edits::between(&text, &output.into_text(), order.encoding);
-        Ok(Formatted { edits, lines: remarks.into_lines() })
+        Ok(Formatted { edits: Some(edits), lines: remarks.into_lines() })
     }
 
     /// The workshop, a new one if there is none or its folder is gone.

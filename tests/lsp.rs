@@ -192,6 +192,23 @@ async fn edits_are_small() {
 }
 
 #[tokio::test]
+async fn a_formatted_document_has_no_edits_but_one_with_other_line_ends_has() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    editor.open(UNTITLED, "turtle", TURTLE_FORMATTED).await;
+    // Not `null`, which says that the document is left alone.
+    assert_eq!(editor.edits(UNTITLED).await, Ok(Some(vec![])));
+    let text = TURTLE_FORMATTED.replace('\n', "\r\n");
+    editor.change(UNTITLED, 2, json!([{ "text": text }])).await;
+    let edits = editor.format(UNTITLED).await.unwrap();
+    assert_eq!(
+        Units::Utf16.apply(&text, &edits),
+        TURTLE_FORMATTED
+    );
+    editor.quit().await;
+}
+
+#[tokio::test]
 async fn changes_are_followed_in_order() {
     let folder = Folder::new().await;
     let mut editor = Editor::plain(&folder).await;
@@ -343,7 +360,7 @@ async fn the_project_files_count_as_they_are_now() {
 
     folder.write(".namespaces", "!a.*\n").await;
     editor.sent.clear();
-    assert_eq!(editor.format(&name).await, Ok(vec![]));
+    assert_eq!(editor.edits(&name).await, Ok(None));
     let logged = editor.texts("window/logMessage");
     assert!(logged[0].contains("excluded by"), "{logged:?}");
 
@@ -361,7 +378,7 @@ async fn other_documents_are_left_alone() {
     editor.open(&pom, "xml", "<project>").await;
     editor.open(UNTITLED, "plaintext", "x").await;
     for name in [&pom, UNTITLED] {
-        assert_eq!(editor.format(name).await, Ok(vec![]));
+        assert_eq!(editor.edits(name).await, Ok(None));
     }
     let error = editor.format("file:///not/open.ttl").await.unwrap_err();
     assert_eq!(error["code"], -32602);

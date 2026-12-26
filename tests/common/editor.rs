@@ -179,15 +179,25 @@ impl Editor {
         })
     }
 
-    /// Ask for the edits that format a document.
+    /// Ask for the edits that format a document. The server has to know it.
     pub async fn format(&mut self, uri: &str) -> Result<Vec<Value>, Value> {
+        let edits = self.edits(uri).await?;
+        Ok(edits.expect("the document is left alone"))
+    }
+
+    /// Ask for the edits that format a document, or `None` if the server
+    /// leaves it alone.
+    pub async fn edits(
+        &mut self,
+        uri: &str,
+    ) -> Result<Option<Vec<Value>>, Value> {
         let params = Self::format_params(uri);
         let answer = self.ask("textDocument/formatting", params).await;
         // Messages about it can come after the answer, but before the next.
         self.ask("graphfmt/unknown", Value::Null).await.unwrap_err();
         Ok(match answer? {
-            Value::Array(edits) => edits,
-            Value::Null => Vec::new(),
+            Value::Array(edits) => Some(edits),
+            Value::Null => None,
             other => panic!("not edits: {other}"),
         })
     }
