@@ -115,6 +115,16 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
             (Stage::Start, _) if self.level.has_statements() => {
                 self.statement(kind, role, is_apart).await?;
             },
+            (Stage::Start, _) if self.level.is_triple() => {
+                if self.level.is_flat {
+                    self.page.push(" ");
+                } else {
+                    self.page.line(self.level.indent, false);
+                }
+                self.level.stage = Stage::Subject;
+            },
+            // The name of a triple, and what is said about it.
+            (_, TokenRole::Reifier) => self.page.space(self.level.hanging()),
             // `id` and the IRI after it.
             (Stage::Start | Stage::Subject, TokenRole::Subject) => {
                 self.page.space(self.level.hanging());
@@ -174,6 +184,7 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
         let level = self.level;
         let goes_on = match level.style {
             Style::Flat => true,
+            _ if level.is_triple() => true,
             _ if !level.has_statements() => false,
             _ if level.stage == Stage::Semicolon => false,
             Style::Run => true,

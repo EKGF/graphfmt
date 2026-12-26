@@ -2,7 +2,8 @@
 
 use {
     super::{
-        declaration::Declaration,
+        declaration::{Declaration, Topic},
+        meaning::Meaning,
         piece::{Piece, PieceKind},
         renames::Renames,
     },
@@ -12,6 +13,7 @@ use {
         Keyword,
         LineGap,
         N3TokenReader,
+        Namespace,
         ReadError,
         Token,
         TokenKind,
@@ -35,7 +37,7 @@ pub(super) struct Tokens<'a, R> {
     // bounded: the comments of one declaration, by `limit`.
     ready:          VecDeque<Piece>,
     // bounded: one for each prefix that the reader has.
-    namespaces:     BTreeMap<String, Arc<str>>,
+    meanings:       BTreeMap<String, Meaning>,
     /// The line breaks before comments that were left out.
     gap:            Option<LineGap>,
 }
@@ -53,7 +55,7 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
             keeps_comments,
             limit: budget.comment_bytes().get(),
             ready: VecDeque::new(),
-            namespaces: BTreeMap::new(),
+            meanings: BTreeMap::new(),
             gap: None,
         }
     }
@@ -69,7 +71,9 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
             Keyword::Prefix |
             Keyword::SparqlPrefix |
             Keyword::Base |
-            Keyword::SparqlBase,
+            Keyword::SparqlBase |
+            Keyword::Version |
+            Keyword::SparqlVersion,
         ) = piece.kind
         {
             piece = self.declaration(piece).await?;
@@ -82,14 +86,16 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
         &mut self,
         first: Piece,
     ) -> Result<Piece, FormatError> {
-        let (is_base, ends_with_iri) = match first.kind {
-            PieceKind::Keyword(Keyword::Base) => (true, false),
-            PieceKind::Keyword(Keyword::SparqlBase) => (true, true),
-            PieceKind::Keyword(Keyword::SparqlPrefix) => (false, true),
-            _ => (false, false),
+        let PieceKind::Keyword(keyword) = first.kind else {
+            return Ok(first);
         };
+        let has_period = matches!(
+            keyword,
+            Keyword::Prefix | Keyword::Base | Keyword::Version
+        );
         let mut label = String::new();
-        let mut iri = String::new();
+        let mut meaning = None;
+        let mut value = String::new();
         let mut bytes = 0;
         while let Some(piece) = self.read().await? {
             match piece.kind {
@@ -110,32 +116,34 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
                     self.ready.push_back(Piece { kind, gap, ..piece });
                 },
                 PieceKind::Dot => break,
-                _ if piece.text.starts_with('<') => {
-                    iri = piece.text;
-                    if ends_with_iri {
+                _ if piece.text.starts_with(['<', '"', '\'']) => {
+                    value = piece.text;
+                    if !has_period {
                         break;
                     }
                 },
                 _ => {
                     label = piece.text;
                     label.pop();
+                    meaning = piece.meaning;
                 },
             }
         }
-        let prefixes = self.reader.prefixes();
-        let (label, namespace) = if is_base {
-            let base = prefixes.base().map_or("", |base| base.as_str());
-            (None, Arc::from(base))
-        } else {
-            let declared = prefixes.get(&label);
-            let namespace =
-                declared.map_or("", |binding| binding.namespace().as_str());
-            let namespace = Arc::from(namespace);
-            let label = PrefixLabel::try_new(label)
-                .expect("the reader accepted this prefix");
-            (Some(label), namespace)
+        let topic = match keyword {
+            Keyword::Version | Keyword::SparqlVersion => Topic::Version,
+            Keyword::Base | Keyword::SparqlBase => {
+                let base = self.reader.prefixes().base();
+                meaning = base
+                    .map(|base| Meaning::Absolute(Arc::from(base.as_str())));
+                Topic::Base
+            },
+            _ => {
+                let label = PrefixLabel::try_new(label)
+                    .expect("the reader accepted this prefix");
+                Topic::Prefix(label)
+            },
         };
-        let mut declaration = Declaration::new(label, iri, namespace);
+        let mut declaration = Declaration::new(topic, value, meaning);
         declaration.rename(self.renames);
         Ok(Piece {
             kind: PieceKind::Declaration,
@@ -151,7 +159,7 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
         loop {
             let mut piece = match self.reader.lend_token().await {
                 Ok(Some(token)) => {
-                    Self::piece(&token, &mut self.namespaces, self.renames)
+                    Self::piece(&token, &mut self.meanings, self.renames)
                 },
                 Ok(None) => return Ok(None),
                 Err(error) => {
@@ -177,34 +185,37 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
 
     fn piece(
         token: &Token<'_>,
-        namespaces: &mut BTreeMap<String, Arc<str>>,
+        meanings: &mut BTreeMap<String, Meaning>,
         renames: &Renames,
     ) -> Piece {
-        let mut namespace = None;
-        let mut text = None;
-        match token.kind() {
-            TokenKind::PrefixedName { prefix, local, namespace: full } => {
-                let full = Self::shared(namespaces, prefix, full.as_str());
-                text = renames
-                    .get(&full)
-                    .map(|label| (format!("{label}:{local}"), label));
-                namespace = Some(full);
+        let known = match token.kind() {
+            TokenKind::PrefixedName { prefix, .. } |
+            TokenKind::PrefixLabel { prefix } => Some(prefix),
+            TokenKind::BareName => Some(""),
+            _ => None,
+        };
+        let meaning = known
+            .zip(token.namespace())
+            .map(|(prefix, it)| Self::shared(meanings, prefix, it));
+        let new_name = match (token.kind(), &meaning) {
+            (TokenKind::PrefixedName { local, .. }, Some(meaning)) => {
+                renames.get(meaning).map(|label| (label, local))
             },
-            TokenKind::BareName { namespace: full } => {
-                namespace = Some(Self::shared(namespaces, "", full.as_str()));
-            },
-            _ => {},
-        }
-        let (kind, text) = match text {
-            Some((text, label)) => {
-                (PieceKind::Name(label.as_str().len()), text)
+            _ => None,
+        };
+        let (kind, text) = match new_name {
+            Some((label, local)) => {
+                (
+                    PieceKind::Name(label.as_str().len()),
+                    format!("{label}:{local}"),
+                )
             },
             None => (PieceKind::of(token), token.text().to_owned()),
         };
         Piece {
             kind,
             text,
-            namespace,
+            meaning,
             declaration: None,
             role: token.role(),
             depth: token.depth(),
@@ -213,19 +224,19 @@ impl<'a, R: AsyncRead + Unpin + Send> Tokens<'a, R> {
         }
     }
 
-    /// The namespace of `prefix`, which most names share with others.
+    /// What `prefix` stands for, which most names share with others.
     fn shared(
-        namespaces: &mut BTreeMap<String, Arc<str>>,
+        meanings: &mut BTreeMap<String, Meaning>,
         prefix: &str,
-        namespace: &str,
-    ) -> Arc<str> {
-        if let Some(known) = namespaces.get(prefix) &&
-            known.as_ref() == namespace
+        namespace: Namespace<'_>,
+    ) -> Meaning {
+        if let Some(known) = meanings.get(prefix) &&
+            known.is(namespace)
         {
-            return Arc::clone(known);
+            return known.clone();
         }
-        let namespace = Arc::from(namespace);
-        namespaces.insert(prefix.to_owned(), Arc::clone(&namespace));
-        namespace
+        let meaning = Meaning::of(namespace);
+        meanings.insert(prefix.to_owned(), meaning.clone());
+        meaning
     }
 }

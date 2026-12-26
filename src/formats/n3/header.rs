@@ -117,9 +117,7 @@ impl Header {
         self.declarations
             .sort_by(|one, other| one.declaration.order(&other.declaration));
         self.declarations.dedup_by(|next, kept| {
-            let is_same = next.declaration.label() ==
-                kept.declaration.label() &&
-                next.declaration.namespace() == kept.declaration.namespace();
+            let is_same = next.declaration.repeats(&kept.declaration);
             if is_same {
                 kept.above.append(&mut next.above);
                 match (&kept.beside, next.beside.take()) {

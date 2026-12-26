@@ -1,6 +1,7 @@
 //! [`Renames`] — the prefixes that change.
 
 use {
+    super::meaning::Meaning,
     iri_namespace::PrefixLabel,
     std::{collections::BTreeMap, sync::Arc},
 };
@@ -23,7 +24,10 @@ impl Renames {
 
     pub(super) fn is_empty(&self) -> bool { self.labels.is_empty() }
 
-    pub(super) fn get(&self, namespace: &str) -> Option<&PrefixLabel<String>> {
-        self.labels.get(namespace)
+    pub(super) fn get(
+        &self,
+        meaning: &Meaning,
+    ) -> Option<&PrefixLabel<String>> {
+        self.labels.get(meaning.absolute()?)
     }
 }

@@ -17,26 +17,34 @@ use {
 /// Reads the pieces of a document without those that belong at its top. These
 /// are the declarations, the comments directly above and beside them, and the
 /// comments at the start of the document.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own about the pieces so far"
+)]
 pub(super) struct Split<'a, R> {
-    tokens: Tokens<'a, R>,
+    tokens:      Tokens<'a, R>,
     /// Whether the declarations move. If not, they are pieces like others.
-    moves:  bool,
-    header: Header,
+    moves:       bool,
+    header:      Header,
     /// Learns from every piece, if there is one.
-    survey: Option<Survey>,
+    survey:      Option<Survey>,
     // bounded: `above`, and one piece.
-    ready:  VecDeque<Piece>,
+    ready:       VecDeque<Piece>,
     /// Comments that wait for what is below them.
     // bounded: by `limit` bytes.
     above: Vec<Piece>,
-    bytes:  usize,
-    limit:  usize,
+    bytes:       usize,
+    limit:       usize,
     /// Whether something other than a comment was read.
-    begun:  bool,
+    begun:       bool,
+    /// Whether something came that stays where it is.
+    has_body:    bool,
+    /// Whether a version was declared.
+    has_version: bool,
     /// Whether the last piece was a declaration.
-    beside: bool,
+    beside:      bool,
     /// The line breaks before what was taken out.
-    gap:    Option<LineGap>,
+    gap:         Option<LineGap>,
 }
 
 impl<'a, R: AsyncRead + Unpin + Send> Split<'a, R> {
@@ -58,6 +66,8 @@ impl<'a, R: AsyncRead + Unpin + Send> Split<'a, R> {
             bytes: 0,
             limit,
             begun: false,
+            has_body: false,
+            has_version: false,
             beside: false,
             gap: None,
         }
@@ -121,7 +131,7 @@ impl<'a, R: AsyncRead + Unpin + Send> Split<'a, R> {
                     self.release();
                 }
             },
-            PieceKind::Declaration => {
+            PieceKind::Declaration if self.takes(&piece) => {
                 let above = std::mem::take(&mut self.above);
                 self.bytes = 0;
                 let gap = above.first().map_or(piece.gap, |it| it.gap);
@@ -141,11 +151,23 @@ impl<'a, R: AsyncRead + Unpin + Send> Split<'a, R> {
                 if !std::mem::replace(&mut self.begun, true) {
                     self.take_top()?;
                 }
+                self.has_body = true;
                 self.release();
                 self.push(piece);
             },
         }
         Ok(())
+    }
+
+    /// Whether a declaration goes to the top. A version is about what follows
+    /// it, up to the next one, so it only moves if it is the first one and no
+    /// statement comes before it.
+    fn takes(&mut self, piece: &Piece) -> bool {
+        let is_version =
+            piece.declaration.as_ref().is_some_and(|it| it.is_version());
+        !is_version ||
+            (!std::mem::replace(&mut self.has_version, true) &&
+                !self.has_body)
     }
 
     /// Without a declaration at the start, the comments up to the first empty

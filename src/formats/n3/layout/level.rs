@@ -90,6 +90,14 @@ impl Level {
         matches!(self.bracket, Some(Bracket::List))
     }
 
+    /// Whether it is one triple, such as `<< … >>`.
+    pub(super) const fn is_triple(&self) -> bool {
+        matches!(
+            self.bracket,
+            Some(Bracket::TripleTerm | Bracket::ReifiedTriple)
+        )
+    }
+
     /// Whether separators can come next.
     pub(super) fn is_open(&self) -> bool { self.stage != Stage::Start }
 

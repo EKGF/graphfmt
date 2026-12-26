@@ -1,68 +1,106 @@
-//! [`Declaration`] — a prefix or a base that a document declares.
+//! [`Declaration`] — what a document declares about itself: its version, its
+//! base or a prefix.
 
 use {
-    super::renames::Renames,
+    super::{meaning::Meaning, renames::Renames},
     iri_namespace::PrefixLabel,
     iri_rfc3987::Iri,
-    std::{cmp::Ordering, sync::Arc},
+    std::cmp::Ordering,
 };
 
-/// A prefix or a base that a document declares.
+/// What a declaration is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Topic {
+    Version,
+    Base,
+    Prefix(PrefixLabel<String>),
+}
+
+/// A version, a base or a prefix that a document declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Declaration {
-    /// The prefix, or `None` for a base.
-    label:     Option<PrefixLabel<String>>,
-    /// The IRI as it is written, with its angle brackets.
-    iri:       String,
-    /// What it stands for.
-    namespace: Arc<str>,
+    topic:   Topic,
+    /// The IRI with its angle brackets, or the version with its quotes, as it
+    /// is written.
+    value:   String,
+    /// What a prefix or a base stands for. Of a base this is only known if it
+    /// is absolute.
+    meaning: Option<Meaning>,
 }
 
 impl Declaration {
     pub(super) const fn new(
-        label: Option<PrefixLabel<String>>,
-        iri: String,
-        namespace: Arc<str>,
+        topic: Topic,
+        value: String,
+        meaning: Option<Meaning>,
     ) -> Self {
-        Self { label, iri, namespace }
+        Self { topic, value, meaning }
     }
 
-    pub(super) const fn label(&self) -> Option<&PrefixLabel<String>> {
-        self.label.as_ref()
+    pub(super) const fn topic(&self) -> &Topic { &self.topic }
+
+    pub(super) const fn meaning(&self) -> Option<&Meaning> {
+        self.meaning.as_ref()
     }
 
-    pub(super) const fn namespace(&self) -> &Arc<str> { &self.namespace }
+    pub(super) const fn is_version(&self) -> bool {
+        matches!(self.topic, Topic::Version)
+    }
 
     /// Take the new prefix, if there is one.
     pub(super) fn rename(&mut self, renames: &Renames) {
-        if self.label.is_some() &&
-            let Some(label) = renames.get(&self.namespace)
+        if let (Topic::Prefix(own), Some(meaning)) =
+            (&mut self.topic, &self.meaning) &&
+            let Some(label) = renames.get(meaning)
         {
-            self.label = Some(label.clone());
+            *own = label.clone();
         }
     }
 
     /// Whether what it stands for depends on the base.
     pub(super) fn is_relative(&self) -> bool {
-        let iri = self.iri.trim_start_matches('<').trim_end_matches('>');
+        let iri = self.value.trim_start_matches('<').trim_end_matches('>');
         // With an escape in it this can be wrong. Then a declaration stays
         // where it is without need.
-        Iri::parse(iri).is_err()
+        !self.is_version() && Iri::parse(iri).is_err()
     }
 
-    /// The order at the top of a document: the base, and then the prefixes.
+    /// Whether both declare the same prefix for the same namespace.
+    pub(super) fn repeats(&self, other: &Self) -> bool {
+        matches!(self.topic, Topic::Prefix(_)) &&
+            self.topic == other.topic &&
+            self.meaning == other.meaning
+    }
+
+    /// The order at the top of a document: the version, which says how to read
+    /// the rest, the base, and then the prefixes.
     pub(super) fn order(&self, other: &Self) -> Ordering {
-        match (&self.label, &other.label) {
-            (Some(one), Some(other)) => one.block_order(other),
-            (one, other) => one.is_some().cmp(&other.is_some()),
+        match (&self.topic, &other.topic) {
+            (Topic::Prefix(one), Topic::Prefix(other)) => {
+                one.block_order(other)
+            },
+            (one, other) => one.rank().cmp(&other.rank()),
         }
     }
 
     /// The form that every N3 reader knows. Some do not know `PREFIX`.
     pub(super) fn text(&self) -> String {
-        match &self.label {
-            Some(label) => format!("@prefix {label}: {} .", self.iri),
-            None => format!("@base {} .", self.iri),
+        match &self.topic {
+            Topic::Version => format!("@version {} .", self.value),
+            Topic::Base => format!("@base {} .", self.value),
+            Topic::Prefix(label) => {
+                format!("@prefix {label}: {} .", self.value)
+            },
+        }
+    }
+}
+
+impl Topic {
+    const fn rank(&self) -> u8 {
+        match self {
+            Self::Version => 0,
+            Self::Base => 1,
+            Self::Prefix(_) => 2,
         }
     }
 }

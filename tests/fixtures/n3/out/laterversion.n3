@@ -1,0 +1,6 @@
+@prefix ex: <http://example.org/> .
+
+ex:s ex:p ex:o .
+# From here on with names.
+@version "1.2" .
+ex:s ex:p ex:o ~ ex:r .

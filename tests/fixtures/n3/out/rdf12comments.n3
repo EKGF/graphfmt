@@ -1,0 +1,14 @@
+@prefix ex: <http://example.org/> .
+
+ex:s ex:p ex:o # the value
+    ~ ex:name # its name
+    {| # what we know
+        ex:since 2020 ; # the year
+        # and
+        ex:until 2021
+            # the end
+    |} .
+<< # the triple
+    ex:s ex:p # the property
+        ex:o ~ # unnamed
+>> ex:q 1 .
