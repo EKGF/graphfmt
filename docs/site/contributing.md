@@ -102,9 +102,11 @@ the messages. Commits have to be signed.
 
 ## Releases
 
-Nothing has been released yet, and merging a pull request does not release anything.
+Every pull request that changes more than documentation becomes a new release when it is
+merged, on all channels. If users will notice the change, describe it under
+`## Unreleased` in `CHANGELOG.md`.
 [packaging/README.md](https://github.com/EKGF/graphfmt/blob/main/packaging/README.md)
-says how the packages are built, and what has to happen before the first release.
+says how the packages are built and published.
 
 ## This website
 

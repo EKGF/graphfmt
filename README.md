@@ -5,8 +5,8 @@ and ontologies. It writes one document for one graph, whatever the order of the
 statements in the file, so that a small change is a small diff, whichever tool
 saved it.
 
-graphfmt is at an early stage: it has not been released. It formats Turtle and
-RDF/XML in its own canonical form, and RDF/XML also in the layout that FIBO uses.
+It formats Turtle and RDF/XML in its own canonical form, and RDF/XML also in the
+layout that FIBO uses.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
 
@@ -23,39 +23,41 @@ are RDF/XML. `--syntax` overrules it, and is needed for standard input.
 
 ## Install
 
-graphfmt has not been released yet. Until it is, build it from source with a
-[Rust toolchain](https://rustup.rs):
-
-```sh
-cargo install --locked --git https://github.com/EKGF/graphfmt
-```
-
-From the first release on, install the native executable with uv:
-
 ```sh
 uv tool install graphfmt
 ```
 
-or in an activated Python virtual environment with `python -m pip install
-graphfmt`. pipx, Homebrew, Cargo, npm and standalone downloads will work too, on
-Linux, macOS (Apple silicon) and Windows.
-[packaging/README.md](packaging/README.md) has the state of each channel.
+Or run it once with `uvx graphfmt --help`. The other ways to install the native
+executable, on Linux, macOS (Apple silicon) and Windows:
+
+```sh
+python -m pip install graphfmt
+npm install --save-dev @ekgf/graphfmt
+brew install ekgf/tap/graphfmt
+cargo binstall graphfmt
+```
+
+`cargo install graphfmt --locked` compiles it. See
+[Install](https://ekgf.org/graphfmt/install/) for standalone downloads, supported
+platforms and pinning a version.
 
 ### As a pre-commit hook
 
 With [pre-commit](https://pre-commit.com), add this to
-`.pre-commit-config.yaml`, with a commit of this repository as `rev`:
+`.pre-commit-config.yaml`:
 
 ```yaml
 repos:
   - repo: https://github.com/EKGF/graphfmt
-    rev: <commit>
+    rev: v0.0.1
     hooks:
       - id: graphfmt-fibo
 ```
 
-It formats the `.rdf` and `.owl` files of each commit. pre-commit builds
-graphfmt the first time, which needs a Rust toolchain and takes minutes.
+It writes the `.rdf` and `.owl` files of each commit in the layout of FIBO.
+pre-commit builds graphfmt the first time, which needs a Rust toolchain and takes
+minutes. [CI and pre-commit](https://ekgf.org/graphfmt/automation/) shows how to
+use an installed graphfmt instead, also for the canonical form.
 
 ## The canonical form
 

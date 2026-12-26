@@ -1,14 +1,13 @@
 # Distribution
 
-**Nothing has been released yet, and nothing can be until the owner opens the
-release gate.** This file says what a release does, what keeps it from
-happening, and what has to be done once before the first one.
+**Every merge that runs CI is released, on all channels.** This file says what a
+release does, how to stop releases, and what was set up once.
 
 ## The release gate
 
 The gate is the `publish` key in `Cargo.toml`. Only `publish = ["crates-io"]`
-opens it. With `publish = false`, any other value or no such line it is closed,
-and then:
+opens it, and it is open now. **To stop all releases, merge `publish = false`.**
+With that, any other value or no such line the gate is closed, and then:
 
 - `.github/workflows/release.yml` skips its `release` job, so a merge creates
   no version commit, no tag and no release;
@@ -55,9 +54,8 @@ node --test npm/tests/launcher.test.cjs
 
 ## What a release does
 
-Once the gate is open, every push to `main` that passes CI becomes the next
-patch release. A push that changes only documentation does not run CI, and so
-is not released. The [shared EKGF workflow](https://github.com/EKGF/.github/blob/main/.github/workflows/release.yml)
+Every push to `main` that passes CI becomes the next patch release. A push that
+changes only documentation does not run CI, and so is not released. The [shared EKGF workflow](https://github.com/EKGF/.github/blob/main/.github/workflows/release.yml)
 raises the version in `Cargo.toml` and `Cargo.lock`, dates the "Unreleased"
 section of `CHANGELOG.md`, tags the commit and starts `ci.yml` on the tag.
 That run publishes:
@@ -67,113 +65,71 @@ That run publishes:
 - six packages to npm, `@ekgf/graphfmt` last;
 - the crate to crates.io.
 
-## Before the first release
+The Homebrew tap copies the formula from the latest GitHub release. Its workflow
+is scheduled for every hour, but GitHub often starts it hours later. To update
+the tap at once, run:
 
-Do these steps once, in this order. Steps 3 to 5 need an owner of EKGF's PyPI,
-npm and crates.io accounts. Steps 4 and 5 publish version 0.0.0 for everyone to
-see, because npm and crates.io accept a trusted publisher only for a package
-that exists. The first automatic release is then 0.0.1.
+```sh
+gh workflow run sync.yml --repo EKGF/homebrew-tap
+```
 
-- [ ] **1. Decide** that graphfmt can be released, and that the name is final.
-  On 24 December 2026 nobody had used `graphfmt` on PyPI or crates.io, or
-  `@ekgf/graphfmt` on npm. No name is reserved.
+A release is made only if its commit is still the latest one on `main` when CI has
+passed. Otherwise it is skipped, and the next push that runs CI releases all
+changes together. **So do not merge anything while a release is on its way**, not
+even documentation: that does not run CI, and then nothing is released until the
+next change to the code.
 
-- [ ] **2. GitHub environments.** In the repository settings, create the
-  environments `pypi`, `npm` and `crates-io`. For each, allow deployments only
-  from the branch `main` and from tags `v*`, as EKGF/triplify does. An
-  administrator can also run:
+### If one channel fails
 
-  ```sh
-  for name in pypi npm crates-io; do
-    printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
-      gh api -X PUT "repos/EKGF/graphfmt/environments/$name" --input - || break
-    policies="repos/EKGF/graphfmt/environments/$name/deployment-branch-policies"
-    gh api "$policies" -f name=main -f type=branch || break
-    gh api "$policies" -f name='v*' -f type=tag || break
-  done
-  ```
+Correct its settings and use *Re-run failed jobs* on the run of `ci.yml` for the
+tag. PyPI skips files that it has already. npm and crates.io refuse a version
+that they have already, so a job that published a part of it does not succeed
+again: merge the next change, which publishes the next version everywhere.
 
-  Add required reviewers to an environment if a person has to approve each
-  publication.
+GitHub cancels a job that waits too long for a macOS runner. *Re-run failed jobs*
+is the answer to that too, on `main` as well as on the tag.
 
-- [ ] **3. PyPI.** Under *Your account → Publishing*, or under the publishing
-  settings of the EKGF organization, add a pending publisher for GitHub:
+## What was set up once
 
-  | Field | Value |
-  | --- | --- |
-  | PyPI project name | `graphfmt` |
-  | Owner | `EKGF` |
-  | Repository name | `graphfmt` |
-  | Workflow name | `ci.yml` |
-  | Environment name | `pypi` |
+npm and crates.io accept a trusted publisher only for a package that exists.
+That is why both have a version 0.0.0, published by hand. The first automatic
+release is 0.0.1. Nobody has to remove 0.0.0: the newest version is the one that
+people get.
 
-  The first release creates the project. Until then the name is not reserved.
+- [x] **1. The decision** to release graphfmt under this name.
 
-- [ ] **4. npm.** Use npm 11.15 or newer and an account that may publish in the
-  `@ekgf` scope, with two-factor authentication. Publish the packages that CI
-  built and tested, `@ekgf/graphfmt` last. Take the number of the latest
-  successful CI run on `main`:
+- [x] **2. GitHub environments** `pypi`, `npm` and `crates-io`, which allow
+  deployments only from the branch `main` and from tags `v*`. Add required
+  reviewers to an environment if a person has to approve each publication.
 
-  ```sh
-  npm login
-  gh run download <run> --repo EKGF/graphfmt --pattern 'npm-*' --dir npm-first
-  for file in npm-first/npm-*-*-*/*.tgz npm-first/npm-main/*.tgz; do
-    npm publish --access public "$file" || break
-  done
-  ```
+- [x] **3. PyPI.** A pending publisher for GitHub: project `graphfmt`, owner
+  `EKGF`, repository `graphfmt`, workflow `ci.yml`, environment `pypi`. The first
+  release creates the project. Until then the name is not reserved.
 
-  Then give each of the six packages its trusted publisher:
+- [x] **4. npm.** Version 0.0.0 of the six packages, and for each of them a
+  trusted publisher: repository `EKGF/graphfmt`, workflow `ci.yml`, environment
+  `npm`, with *npm publish* as an allowed action.
 
-  ```sh
-  for name in graphfmt-linux-x64 graphfmt-linux-arm64 graphfmt-darwin-arm64 \
-    graphfmt-win32-x64 graphfmt-win32-arm64 graphfmt; do
-    npm trust github "@ekgf/$name" --repo EKGF/graphfmt --file ci.yml \
-      --env npm --allow-publish --yes || break
-    sleep 2
-  done
-  ```
+- [x] **5. crates.io.** Version 0.0.0, with a normal `cargo publish` from the
+  owner's account, as for the other crates.
 
-  On the website this is *Settings → Trusted publisher* of each package, with
-  *npm publish* as an allowed action.
+- [ ] **6. The trusted publisher on crates.io.** In the settings of the crate,
+  under *Trusted Publishing*: GitHub, owner `EKGF`, repository `graphfmt`,
+  workflow `ci.yml`, environment `crates-io`. **Confirm this before the first
+  release**: without it, crates.io is the one channel that fails.
 
-- [ ] **5. crates.io.** Create an API token with the scope `publish-new`, for
-  the crate `graphfmt` only, that expires after a day. In a fresh clone of
-  `main`, change `publish = false` to `publish = ["crates-io"]` without
-  committing, then:
+- [ ] **7. Homebrew.** The line `graphfmt` in `tools.txt` of
+  [EKGF/homebrew-tap](https://github.com/EKGF/homebrew-tap), and a row in the
+  table of its README. The tap skips a tool that has no release.
 
-  ```sh
-  cargo login
-  cargo publish --locked --allow-dirty
-  cargo logout
-  ```
+- [x] **8. The gate**, opened with `publish = ["crates-io"]` in `Cargo.toml`.
 
-  Revoke the token. In the settings of the crate, under *Trusted Publishing*,
-  add GitHub with owner `EKGF`, repository `graphfmt`, workflow `ci.yml` and
-  environment `crates-io`. Give the EKGF team ownership of the crate.
-
-- [ ] **6. Homebrew.** Add the line `graphfmt` to `tools.txt` in
-  [EKGF/homebrew-tap](https://github.com/EKGF/homebrew-tap), and a row to the
-  table in its README. The tap copies `graphfmt.rb` from the latest release
-  every hour, and skips a tool that has no release.
-
-- [ ] **7. Open the gate.** Merge a pull request that changes `publish = false`
-  to `publish = ["crates-io"]` in `Cargo.toml`. In the same pull request, change
-  the texts that say graphfmt has not been released: `README.md`, this file, and
-  `index.md`, `install.md`, `automation.md`, `library.md`, `planned.md` and
-  `contributing.md` in `docs/site/`. **That merge makes the
-  first release**, and from then on every merge that runs CI makes one.
-
-- [ ] **8. Check the release**, version 0.0.1: the run of `ci.yml` on the tag
+- [ ] **9. A check of the first release**, 0.0.1: the run of `ci.yml` on the tag
   `v0.0.1` is green, and these work on a computer without a checkout:
 
   ```sh
-  uvx graphfmt --version
-  npx --yes @ekgf/graphfmt --version
-  cargo binstall graphfmt
+  uvx graphfmt@0.0.1 --version
+  npx --yes @ekgf/graphfmt@0.0.1 --version
+  cargo binstall graphfmt --version 0.0.1
   brew install ekgf/tap/graphfmt
   ```
-
-If one channel fails, correct its settings and use *Re-run failed jobs* on that
-run. PyPI skips files that it has already. npm and crates.io refuse a version
-that they have already, so a job that published a part of it does not succeed
-again: merge the next change, which publishes the next version everywhere.

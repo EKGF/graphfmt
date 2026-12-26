@@ -56,9 +56,11 @@ file I/O on a Tokio task.
 
 ## Releases
 
-`publish = false` in `Cargo.toml` is the release gate: while it is closed, no
-merge and no tag releases or publishes anything. Only the owner opens it. A new
-job that can write to the repository or publish has to need `release-gate`.
+Every merge that runs CI is released as the next patch version, on all channels.
+Describe what users notice under "## Unreleased" in `CHANGELOG.md`. The `publish`
+key in `Cargo.toml` is the release gate: with `publish = false`, no merge and no
+tag releases or publishes anything. Only the owner opens or closes it. A new job
+that can write to the repository or publish has to need `release-gate`.
 [packaging/README.md](packaging/README.md) says how releases work.
 
 ## Verification

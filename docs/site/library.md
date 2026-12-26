@@ -12,16 +12,14 @@ grapharch:
 This page is for Rust programmers. The formatter behind the command is a library
 with the same behaviour.
 
-graphfmt is not on crates.io yet, so depend on the repository:
-
 ```toml
 [dependencies]
-graphfmt = { git = "https://github.com/EKGF/graphfmt" }
+graphfmt = "0.0.1"
 sort-governor = "0.4.23"
 tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
 ```
 
-The interface can still change. Set `rev` to stay on one commit.
+The interface can still change. Cargo stays on this version until you name another one.
 
 ## The canonical layout
 

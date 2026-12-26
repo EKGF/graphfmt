@@ -5,13 +5,17 @@ It writes one document for one graph, so that a small change is a small diff.
 
 ```sh
 npm install --save-dev @ekgf/graphfmt
-npx graphfmt data.ttl
-npx graphfmt --fibo ontology.rdf
+npx graphfmt data.ttl                  # rewrite the file in place
+npx graphfmt --check data.ttl          # exit with code 1 if it would change
+npx graphfmt --fibo ontology.rdf       # RDF/XML in the layout of FIBO
 ```
+
+Or run it once with `npx @ekgf/graphfmt data.ttl`.
 
 `--fibo` writes RDF/XML in the layout that the EDM Council's
 [rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 gives the Financial
-Industry Business Ontology (FIBO). It is the one layout that graphfmt has now.
+Industry Business Ontology (FIBO). Without `--fibo`, graphfmt writes
+Turtle and RDF/XML in its own canonical form.
 
 The package requires Node.js 20 or newer. Keep optional dependencies enabled:
 they provide the native executable for your operating system, in exactly the

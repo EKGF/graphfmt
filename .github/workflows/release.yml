@@ -1,7 +1,7 @@
 name: Release
-# Once the release gate is open, every push to main whose "CI" workflow passes
+# While the release gate is open, every push to main whose "CI" workflow passes
 # becomes the next patch release, through the shared EKGF workflow
-# (EKGF/.github, release.yml). While `publish` in Cargo.toml is `false`, the
+# (EKGF/.github, release.yml). With `publish = false` in Cargo.toml, the
 # gate is closed and the release job is skipped: see packaging/README.md.
 on:
   workflow_run:

@@ -1,6 +1,6 @@
 ---
 title: "Install"
-description: "How to install graphfmt: from source today, and with uv, pip, pipx, Homebrew, Cargo or npm from the first release on."
+description: "Install graphfmt with uv, pip, pipx, npm, Homebrew or Cargo, or download the executable."
 permalink: /install/
 nav_order: 2
 grapharch:
@@ -9,24 +9,118 @@ grapharch:
 
 # Install
 
-graphfmt is a command that you run in a terminal. **It has not been released
-yet**, so today there is one way to install it: build it from source.
+```sh
+uv tool install graphfmt
+graphfmt shop.ttl
+```
 
-## Install from source
+This installs graphfmt with [uv](https://docs.astral.sh/uv/getting-started/installation/)
+and formats a file. Any other way on this page gives you the same command.
 
-You need [Git](https://git-scm.com/downloads) and Rust.
+## Install with uv
 
-1. Install Rust with the installer on [rustup.rs](https://rustup.rs). On Windows
-   it also offers to install the Visual Studio build tools that Rust needs. If you
-   have Rust already, run `rustup update`: graphfmt needs version 1.99.1 or newer.
-2. Open a new terminal and run:
+To run graphfmt once, without installing it:
 
-   ```sh
-   cargo install --locked --git https://github.com/EKGF/graphfmt
-   ```
+```sh
+uvx graphfmt shop.ttl
+```
 
-This downloads and compiles graphfmt, which takes a few minutes. Run the same
-command again to get the latest version.
+To install it, and to upgrade it later:
+
+```sh
+uv tool install graphfmt
+uv tool upgrade graphfmt
+```
+
+If your terminal cannot find the command, run `uv tool update-shell` and open a new
+terminal.
+
+## Install with pip
+
+In an activated Python virtual environment:
+
+```sh
+python -m pip install graphfmt
+```
+
+Upgrade with `python -m pip install --upgrade graphfmt`.
+
+## Install with pipx
+
+```sh
+pipx install graphfmt
+```
+
+Upgrade with `pipx upgrade graphfmt`.
+
+## Install with npm
+
+To run graphfmt once, without installing it:
+
+```sh
+npx @ekgf/graphfmt shop.ttl
+```
+
+To add it to a Node.js project:
+
+```sh
+npm install --save-dev @ekgf/graphfmt
+npx graphfmt shop.ttl
+```
+
+For a global installation, use `npm install --global @ekgf/graphfmt`. The package needs
+Node.js 20 or newer. Keep optional dependencies enabled: one of them has the executable
+for your system.
+
+## Install with Homebrew
+
+On macOS (Apple silicon) or Linux:
+
+```sh
+brew install ekgf/tap/graphfmt
+```
+
+Upgrade with `brew upgrade graphfmt`. A new version reaches Homebrew some hours after the
+other channels.
+
+## Download the executable
+
+1. Download the ZIP for your system from
+   [GitHub Releases](https://github.com/EKGF/graphfmt/releases/latest). The
+   [table below](#supported-platforms) has the names.
+2. Compare its SHA-256 checksum with the `.sha256` file beside it.
+3. Extract it, and put `graphfmt` (`graphfmt.exe` on Windows) in a directory on your
+   `PATH`.
+
+## Install with Cargo
+
+With [cargo-binstall](https://github.com/cargo-bins/cargo-binstall), download the
+executable:
+
+```sh
+cargo binstall graphfmt
+```
+
+Or compile it, which needs [Rust](https://rustup.rs) 1.99.1 or newer and takes a few
+minutes:
+
+```sh
+cargo install graphfmt --locked
+```
+
+## Supported platforms
+
+| System | CPU | ZIP | Requirement |
+| --- | --- | --- | --- |
+| Linux | x64 | `graphfmt-x86_64-unknown-linux-gnu.zip` | glibc 2.28 or newer |
+| Linux | ARM64 | `graphfmt-aarch64-unknown-linux-gnu.zip` | glibc 2.28 or newer |
+| macOS | Apple silicon | `graphfmt-aarch64-apple-darwin.zip` | macOS 11 or newer |
+| Windows | x64 | `graphfmt-x86_64-pc-windows-msvc.zip` | |
+| Windows | ARM64 | `graphfmt-aarch64-pc-windows-msvc.zip` | |
+
+The packages for Python, npm and cargo-binstall support the same systems. The Python
+package needs Python 3.10 or newer. On another system, such as a Mac with an Intel
+processor or Alpine Linux, compile graphfmt with `cargo install`.
 
 ## Check the installation
 
@@ -34,21 +128,18 @@ command again to get the latest version.
 graphfmt --version
 ```
 
-If your terminal cannot find the command, add Cargo's directory to your `PATH`:
-`~/.cargo/bin`, or `%USERPROFILE%\.cargo\bin` on Windows. Then open a new terminal.
+## Use the same version everywhere
 
-## Planned: ready-made packages
+A new version can format a file differently. If you work together, let everyone and your
+[CI](automation.md) use the same version:
 
-From the first release on, you will be able to install graphfmt without compiling
-it, with [uv](https://docs.astral.sh/uv/), pip, pipx, Homebrew, Cargo or npm, or by
-downloading a ZIP. There will be packages for Linux and Windows, on x86-64 and
-ARM64, and for macOS on Apple silicon.
+| With | Command |
+| --- | --- |
+| uv | `uvx graphfmt@0.0.1 --check shop.ttl` |
+| pip | `python -m pip install graphfmt==0.0.1` |
+| pipx | `pipx install graphfmt==0.0.1` |
+| npm | `npm install --save-dev --save-exact @ekgf/graphfmt@0.0.1` |
+| cargo-binstall | `cargo binstall graphfmt --version 0.0.1` |
+| Cargo | `cargo install graphfmt --version 0.0.1 --locked` |
 
-None of these packages exists yet. If you find a package with this name before
-this page says that there is one, it is not ours.
-
-## Uninstall
-
-```sh
-cargo uninstall graphfmt
-```
+Next: [Usage](usage.md).

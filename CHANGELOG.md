@@ -1,22 +1,45 @@
 # Changelog
 
 ## Unreleased
+The first release. graphfmt formats graph files: RDF data, vocabularies, SHACL
+shapes and ontologies. The same statements always give the same file, so a small
+change is a small diff.
+
 ### Features
 
-- **`graphfmt --fibo`** writes RDF/XML in the layout that rdf-toolkit 2.0 gives
-  FIBO, in place or from standard input to standard output.
-- **`--check`** lists the files that would change, and writes nothing.
-- **Comments**: in the canonical form a remark above a subject becomes a
-  `skos:editorialNote`, unless you pass `--keep-comments`. The comments
-  that the OWL API generated are left out, with a note that says how many. Every
-  other comment stays with what it belongs to, and `--remove-comments` leaves
-  them out. `--fibo` says how many it leaves out.
-- **`graphfmt namespaces`** creates or updates a `.namespaces` file from the
-  documents in a folder.
-- **`--override-prefixes`** gives every file the prefixes of the `.namespaces`
-  files.
-- **`--output`** converts a file from Turtle to RDF/XML, or from RDF/XML to
-  Turtle, with its comments.
-- **Installation** with uv, pip, pipx, Homebrew, Cargo and npm, or as a ZIP
-  with a checksum, for Linux, macOS and Windows.
+- **Turtle and RDF/XML in one canonical layout.** `graphfmt shop.ttl` rewrites a
+  file in place. The order of the statements in the file and the labels of its
+  blank nodes make no difference.
+- **`--check`** writes nothing, lists the files that would change, and exits with
+  code 1 if there are any. Use it in CI.
+- **`--output`** converts a file from Turtle to RDF/XML or back.
+- **`--fibo`** writes RDF/XML in the layout that rdf-toolkit 2.0 gives the
+  Financial Industry Business Ontology (FIBO), with thanks to its authors. 290 of
+  the 291 files that FIBO's commit hook formats come out the same, byte for byte.
+- **`.namespaces` files** say which prefix belongs to which namespace, and which
+  files to leave alone. `graphfmt namespaces` creates or updates one from the
+  documents in a folder, and `--override-prefixes` uses its prefixes in every
+  file.
+- **Nothing is dropped silently.** What a layout cannot write is an error that
+  names the statement, and the file stays as it was.
+- **Files larger than memory.** The statements are sorted on disk if there are
+  many.
+- **A Rust library**, with the same behaviour as the command.
 - **A [pre-commit](https://pre-commit.com) hook**, `graphfmt-fibo`.
+
+### Before you format your first file
+
+- **A remark above a subject becomes part of the graph**, as a
+  `skos:editorialNote`, and is published with it. Remove remarks that are not
+  meant for others, or pass `--keep-comments`. Other comments stay with what they
+  belong to, except those that the OWL API generated. `--remove-comments` leaves
+  out all comments, and so does `--fibo`.
+- **`--fibo` changes some literals**, as rdf-toolkit does: white space at the ends
+  goes, carriage returns become line feeds, and `en-us` becomes `en-US`.
+- graphfmt reports each new note, and each literal that it changes.
+
+### Installation
+
+With uv, pip, pipx, npm, Homebrew or Cargo, or as a ZIP with a checksum, for Linux
+and Windows on x64 and ARM64 and for macOS on Apple silicon. See
+[Install](https://ekgf.org/graphfmt/install/).

@@ -9,10 +9,10 @@ repository = "https://github.com/EKGF/graphfmt"
 readme = "README.md"
 authors = ["Jacobus Geluk <jacobus.geluk@ekgf.org>"]
 include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/NOTICE.md", "/README.md"]
-# The release gate. While this is `false`, no merge and no tag can release or
-# publish anything, on any channel. Only `publish = ["crates-io"]` opens it:
-# read packaging/README.md first.
-publish = false
+# The release gate. It is open: every merge that runs CI is released, on all
+# channels. `publish = false` closes it, and nothing can be released or
+# published then. See packaging/README.md.
+publish = ["crates-io"]
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.{ archive-format }"
