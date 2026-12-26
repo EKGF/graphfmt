@@ -163,6 +163,29 @@ const fake: Test[] = [
     },
   ],
   [
+    'a setting that changes while the server starts is not lost',
+    async () => {
+      const settings = workspace.getConfiguration('graphfmt');
+      const own = settings.get<string>('path');
+      const document = await open('b.rdf');
+      await settings.update('path', process.env['GRAPHFMT_SLOW'], ConfigurationTarget.Global);
+      // Now the program is running, and has not answered yet.
+      await until('the slow server has been started', () =>
+        stat(`${process.env['GRAPHFMT_SLOW']}.started`).catch(() => undefined),
+      );
+      await settings.update('comments', 'keep', ConfigurationTarget.Global);
+      await until('the server knows', async () => (await told(document))['changed']);
+      assert.deepEqual(await told(document), {
+        initial: DEFAULTS,
+        changed: { graphfmt: { ...DEFAULTS, comments: 'keep' } },
+        languageId: 'xml',
+      });
+      await settings.update('comments', undefined, ConfigurationTarget.Global);
+      await settings.update('path', own, ConfigurationTarget.Global);
+      await until('the first server is back', async () => !(await told(document))['changed']);
+    },
+  ],
+  [
     'a file with CRLF gets the line ends that graphfmt writes',
     async () => {
       const document = await open('crlf.ttl');

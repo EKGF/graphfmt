@@ -70,6 +70,11 @@ class TestRun {
       await writeFile(join(this.#workspace, name), 'text\n');
     }
     await writeFile(join(this.#workspace, 'crlf.ttl'), 'one\r\ntwo\r\n');
+    const slow = join(this.#root, 'slow');
+    await this.#program(
+      'slow',
+      `#!/bin/sh\ntouch '${slow}.started'\nsleep 1\nexec '${join(HERE, 'fake-server.mjs')}' "$@"\n`,
+    );
     await this.#program(
       'too-old',
       '#!/bin/sh\n[ "$1" = --version ] && echo graphfmt 0.0.0\nexit 2\n',
@@ -158,6 +163,7 @@ class TestRun {
       env: {
         ...process.env,
         GRAPHFMT_SCENARIO: this.#scenario,
+        GRAPHFMT_SLOW: join(this.#root, 'slow'),
         GRAPHFMT_TOO_OLD: join(this.#root, 'too-old'),
       },
     });

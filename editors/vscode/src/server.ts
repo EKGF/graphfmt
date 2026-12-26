@@ -143,9 +143,12 @@ export class GraphfmtServer implements Disposable {
     await client?.dispose();
   }
 
-  async #sendSettings(): Promise<void> {
-    await this.#client?.sendNotification(DidChangeConfigurationNotification.type, {
-      settings: { [SECTION]: readSettings() },
+  /** In turn, because a program that is starting has been given the settings from before. */
+  #sendSettings(): Promise<void> {
+    return this.#inTurn(async () => {
+      await this.#client?.sendNotification(DidChangeConfigurationNotification.type, {
+        settings: { [SECTION]: readSettings() },
+      });
     });
   }
 
