@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.1 (2026-12-26)
 The first release. graphfmt formats graph files: RDF data, vocabularies, SHACL
 shapes and ontologies. The same statements always give the same file, so a small
 change is a small diff.
