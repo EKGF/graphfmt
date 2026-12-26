@@ -3,6 +3,7 @@
 use {
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
+    rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
     rdf_xml_codec::{
         Config,
@@ -29,6 +30,9 @@ impl FormatBudget {
     /// How deep elements may nest in the source. The output never nests
     /// deeper than this for blank nodes within the ordering limits.
     const MAX_ELEMENT_DEPTH: usize = 8 * OrderingLimits::MAX_DEPTH;
+    /// The longest web page. Its reader has no smaller limit for the parts of
+    /// it that can wait in memory.
+    const MAX_PAGE_BYTES: usize = 64 * 1024 * 1024;
     /// What a declared prefix is taken to need.
     const PREFIX_BYTES: usize = 256;
     /// The input buffer and the name cache of the reader.
@@ -114,6 +118,16 @@ impl FormatBudget {
             },
             None => reader,
         }
+    }
+
+    /// The configuration of the reader for the RDFa in a web page.
+    pub(crate) fn rdfa_reader(&self) -> RdfaConfig {
+        let length = ByteLimit::new(Self::nonzero(Self::MAX_PAGE_BYTES));
+        let depth = Self::nonzero(Self::MAX_ELEMENT_DEPTH);
+        RdfaConfig::without_base(length, depth)
+            .with_blank_node_scope(Self::scope())
+            .with_declared_prefixes(self.name_bytes)
+            .with_element_limit(self.event_bytes)
     }
 
     /// The scope of the blank nodes of a document. They do not leave it.

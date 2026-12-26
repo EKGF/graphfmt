@@ -70,6 +70,9 @@ impl CanonicalFormatter {
         project: &ProjectPrefixes,
         CanonicalOptions { precedence, comments }: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
+        if !to.format().is_writable {
+            return Err(FormatError::ReadOnly(to));
+        }
         let budget = &self.budget;
         let settings = ReadSettings { length, budget, comments };
         let mut source = Source::open(source, from, settings);
@@ -97,6 +100,7 @@ impl CanonicalFormatter {
             renames,
             version,
             omissions,
+            remarks: source.remarks(),
             kept: read -
                 converted -
                 generated.count() -

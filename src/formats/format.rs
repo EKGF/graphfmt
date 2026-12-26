@@ -1,7 +1,7 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{rdf_xml, turtle},
+    super::{rdf_xml, rdfa, turtle},
     crate::Syntax,
 };
 
@@ -57,6 +57,8 @@ impl Syntax {
         match self {
             Self::Turtle => &turtle::FORMAT,
             Self::RdfXml => &rdf_xml::FORMAT,
+            Self::Html => &rdfa::HTML,
+            Self::Xhtml => &rdfa::XHTML,
         }
     }
 }

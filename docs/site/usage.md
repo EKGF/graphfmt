@@ -36,7 +36,9 @@ touched, so its modification time stays the same.
 ### Which syntax
 
 The name of the file tells: `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are
-RDF/XML. If a name says something else, or nothing, use `--syntax`:
+RDF/XML. `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
+[only read](convert.md#get-the-graph-of-a-web-page). If a name says something else, or
+nothing, use `--syntax`:
 
 ```sh
 graphfmt --syntax turtle data.txt

@@ -157,6 +157,10 @@ impl Layout {
         reporter: &mut impl Reporter,
     ) -> Result<bool, FormatError> {
         reporter
+            .source(document.remarks())
+            .await
+            .map_err(FormatError::Write)?;
+        reporter
             .lost(document.lost_comments())
             .await
             .map_err(FormatError::Write)?;

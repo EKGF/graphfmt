@@ -28,7 +28,10 @@ pub(super) enum Failure {
          --to rdf-xml"
     )]
     UnknownOutput,
-    #[error("graphfmt can read {0}, but not write it; pass --to and --output")]
+    #[error(
+        "graphfmt can read {0}, but not write it; name a file of another \
+         format with --output, or the format with --to"
+    )]
     ReadOnly(Syntax),
     #[error("another program made this file in the meantime")]
     MadeMeanwhile,

@@ -35,7 +35,8 @@ pub struct Arguments {
     #[arg(long)]
     pub fibo:              bool,
     /// The syntax of the input. Without this option, the file name tells:
-    /// `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are RDF/XML
+    /// `.ttl` is Turtle, `.rdf`, `.owl` and `.xml` are RDF/XML, and `.html`,
+    /// `.htm` and `.xhtml` are web pages with RDFa
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
     /// Write the result to this file, or with `-` to standard output, and

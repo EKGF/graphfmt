@@ -1,6 +1,6 @@
 ---
 title: "Convert a file"
-description: "Turn Turtle into RDF/XML, or RDF/XML into Turtle, with the comments."
+description: "Turn Turtle into RDF/XML, or RDF/XML into Turtle, with the comments. Get the RDFa of a web page as Turtle."
 permalink: /convert/
 nav_order: 8
 grapharch:
@@ -31,6 +31,36 @@ changes nothing.
 graphfmt --syntax rdf-xml --to turtle < in.rdf > out.ttl
 graphfmt shop.rdf --to turtle --output -
 ```
+
+## Get the graph of a web page
+
+A web page can have statements in its attributes. That is called RDFa. graphfmt writes
+them to a file of their own:
+
+```sh
+graphfmt shop.html --output shop.ttl
+```
+
+`.html` and `.htm` files are read as HTML, and `.xhtml` files as XML. For standard input,
+use `--syntax html` or `--syntax xhtml`.
+
+Only the graph is converted, not the text of the page or its comments. This works in one
+direction: graphfmt never changes or writes a web page.
+
+- **JSON-LD is not read.** Many pages have their statements in
+  `<script type="application/ld+json">`. graphfmt warns you, and tells where the first of
+  these scripts is:
+
+  ```text
+  shop.html:7: warning: the JSON-LD in this script is not read; graphfmt reads only the RDFa of a page
+  ```
+
+- **A page without RDFa** gives an empty file, also with a warning.
+- **The address of the page is not known.** A statement about `#lamp` or about the page
+  itself needs that address, so graphfmt stops with an error. Add it to the page with
+  `<base href="https://shop.example/lamps">`. An RDFa `vocab` needs it too. Relative links
+  that are not in a statement do not matter.
+- **Large pages.** A page can have up to 64 MiB.
 
 ## Keep two files in step
 

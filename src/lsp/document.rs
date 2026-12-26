@@ -230,6 +230,10 @@ mod tests {
             ("file:///a/b.OWL", "turtle", Some(Syntax::RdfXml)),
             ("file:///a/b.xml", "xml", None),
             ("file:///a/pom.xml", "turtle", None),
+            ("file:///a/b.html", "html", None),
+            ("file:///a/b.htm", "turtle", None),
+            ("file:///a/b.xhtml", "html", None),
+            ("untitled:Untitled-1", "html", None),
             ("file:///a/b.txt", "turtle", Some(Syntax::Turtle)),
             ("file:///a/b.txt", "plaintext", None),
             (

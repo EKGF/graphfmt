@@ -58,6 +58,7 @@ async fn a_new_file_has_what_the_documents_use() {
           <http://www.w3.org/2000/01/rdf-schema#seeAlso> \
           <http://page.example/x/y> .\n"),
         ("pom.xml", "<project/>"),
+        ("page.html", "<p about=\"urn:a\" property=\"urn:x:p\">x</p>"),
     ])
     .await;
     let notes = format!(

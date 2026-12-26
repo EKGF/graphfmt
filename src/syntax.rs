@@ -10,11 +10,17 @@ pub enum Syntax {
     Turtle,
     /// RDF/XML.
     RdfXml,
+    /// The RDFa in a web page. graphfmt can read it, but not write it.
+    Html,
+    /// The RDFa in a web page that is XML. graphfmt can read it, but not write
+    /// it.
+    Xhtml,
 }
 
 impl Syntax {
     /// The syntax that the extension of `path` stands for, in upper or lower
-    /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML.
+    /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML,
+    /// `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -24,7 +30,7 @@ impl Syntax {
     }
 
     /// As [`Self::of_path`], but not for an extension that most files with
-    /// another content have. `.xml` is one.
+    /// another content have, such as `.xml` and `.html`.
     #[must_use]
     pub fn of_graph(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?;
@@ -67,6 +73,9 @@ mod tests {
             ("a.rdf", Some(Syntax::RdfXml), true),
             ("a.owl", Some(Syntax::RdfXml), true),
             ("a.xml", Some(Syntax::RdfXml), false),
+            ("a.html", Some(Syntax::Html), false),
+            ("a.HTM", Some(Syntax::Html), false),
+            ("a.xhtml", Some(Syntax::Xhtml), false),
             ("ttl", None, false),
             ("a.txt", None, false),
         ] {

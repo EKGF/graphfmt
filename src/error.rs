@@ -5,10 +5,11 @@ use {
         ExitCode,
         Omissions,
         Syntax,
-        formats::{rdf_xml, turtle},
+        formats::{rdf_xml, rdfa, turtle},
     },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
+    rdf_rdfa_codec::Error as RdfaReadError,
     rdf_structural_model::{DocumentPosition, GraphName},
     rdf_turtle_codec::{
         DocumentError as TurtleDocumentError,
@@ -33,6 +34,9 @@ pub enum SourceError {
     /// It is not RDF/XML, or reading failed.
     #[error(transparent)]
     RdfXml(#[from] RdfXmlReadError),
+    /// The page or its RDFa is not valid, or reading failed.
+    #[error(transparent)]
+    Rdfa(#[from] RdfaReadError),
 }
 
 impl SourceError {
@@ -42,6 +46,7 @@ impl SourceError {
         match self {
             Self::Turtle(error) => turtle::exit_code(error),
             Self::RdfXml(error) => rdf_xml::exit_code(error),
+            Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
 }
@@ -70,6 +75,9 @@ pub enum FormatError {
     /// RDF/XML cannot say what the graph says.
     #[error(transparent)]
     RdfXml(#[from] Form1Error),
+    /// The format to write can only be read.
+    #[error("graphfmt can read {0}, but not write it")]
+    ReadOnly(Syntax),
     /// The document has a named graph, and the new format has none.
     #[error(
         "the document has the graph {}, and {} has no named graphs",
@@ -153,6 +161,7 @@ impl FormatError {
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
+            Self::ReadOnly(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
                 SorterError::Io(_) |

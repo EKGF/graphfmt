@@ -27,6 +27,7 @@ pub use {
         PreparedDocument,
     },
     error::{FormatError, SourceError},
+    formats::SourceRemark,
     formatter::FiboFormatter,
     iri_namespace::{NamespacesTable, PrefixPrecedence},
     literal::{ChangeObserver, LiteralChange, LiteralChanges},

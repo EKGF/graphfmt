@@ -13,6 +13,7 @@ use {
         EditorialNotes,
         FormatError,
         PrefixRename,
+        SourceRemark,
         Syntax,
         formats::{Output, Top, TopWriter, Writer},
         notes::CommentKind,
@@ -31,6 +32,8 @@ pub struct PreparedDocument {
     pub(super) renames:      Vec<PrefixRename>,
     pub(super) version:      RdfVersion,
     pub(super) omissions:    Omissions,
+    // bounded: one of each kind.
+    pub(super) remarks:      Vec<SourceRemark>,
     pub(super) comments:     DocumentComments,
     /// How many comments stay.
     pub(super) kept:         u64,
@@ -57,6 +60,10 @@ impl PreparedDocument {
     /// What the source has and the new document does not.
     #[must_use]
     pub const fn omissions(&self) -> Omissions { self.omissions }
+
+    /// What a person should know about the source.
+    #[must_use]
+    pub fn remarks(&self) -> &[SourceRemark] { &self.remarks }
 
     /// Take the comments that became notes. This is empty the second time.
     pub const fn take_notes(&mut self) -> EditorialNotes {
@@ -141,7 +148,8 @@ impl PreparedDocument {
         if read != written {
             return Err(FormatError::LostComments { read, written });
         }
-        let mut top = Top::new(self.syntax);
+        let mut top =
+            Top::new(self.syntax).ok_or(FormatError::ReadOnly(self.syntax))?;
         Self::send(sink, top.begin()).await?;
         if let Some(mut start) = comments.start.sorted().await? {
             while let Some(comment) = start.next().await? {

@@ -1,7 +1,14 @@
 //! [`Source`] — the reader of any format.
 
 use {
-    super::{ReadSettings, Reader, rdf_xml, turtle},
+    super::{
+        ReadSettings,
+        Reader,
+        SourceRemark,
+        rdf_xml,
+        rdfa::{Host, RdfaReader},
+        turtle,
+    },
     crate::{FormatError, Omissions, Syntax},
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
@@ -15,6 +22,7 @@ use {
 pub(crate) enum Source<R> {
     Turtle(Box<TurtleReader<R>>),
     RdfXml(Box<RdfXmlReader<R>>),
+    Rdfa(Box<RdfaReader<R>>),
 }
 
 /// The same for the reader of each format.
@@ -23,6 +31,7 @@ macro_rules! each {
         match $source {
             Source::Turtle($reader) => $do,
             Source::RdfXml($reader) => $do,
+            Source::Rdfa($reader) => $do,
         }
     };
 }
@@ -40,7 +49,13 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
             Syntax::RdfXml => {
                 Self::RdfXml(Box::new(rdf_xml::open(source, settings)))
             },
+            Syntax::Html => Self::rdfa(source, Host::Html, settings),
+            Syntax::Xhtml => Self::rdfa(source, Host::Xhtml, settings),
         }
+    }
+
+    fn rdfa(source: R, host: Host, settings: ReadSettings<'_>) -> Self {
+        Self::Rdfa(Box::new(RdfaReader::open(source, host, settings)))
     }
 }
 
@@ -59,6 +74,10 @@ impl<R: AsyncRead + Unpin + Send> Reader for Source<R> {
 
     fn lost(&self) -> Omissions {
         each!(self, reader => Reader::lost(&**reader))
+    }
+
+    fn remarks(&self) -> Vec<SourceRemark> {
+        each!(self, reader => Reader::remarks(&**reader))
     }
 
     fn prefixes(&self) -> Vec<PrefixBinding> {
