@@ -1,7 +1,7 @@
 {
   "name": "graphfmt",
   "displayName": "graphfmt: formatter and converter for graph files",
-  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle, RDF/XML and Notation3 (N3), and web pages with RDFa. The same graph always gives the same file, so changes are easy to review.",
+  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review. Also formats Notation3 (N3) rules, in the order that you wrote.",
   "version": "0.0.0",
   "publisher": "EKGF",
   "license": "MIT",

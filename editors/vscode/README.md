@@ -21,7 +21,8 @@ ex:teapot a schema:Product ;
 ```
 
 The same graph always gives the same file. So a small change in a graph is a small change in the
-file, and is easy to review.
+file, and is easy to review. Only [Notation3](https://ekgf.org/graphfmt/notation3/) files keep the
+order that you wrote.
 
 graphfmt is a formatter and converter for graph files: data, vocabularies, SHACL shapes and
 ontologies. It reads and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), formats
@@ -38,7 +39,7 @@ Open a file and run **Format Document** from the Command Palette, or press `Shif
 > `skos:editorialNote` of that subject, and is published with your graph. To keep comments as they
 > are, set `graphfmt.comments` to `keep`. [More about comments](https://ekgf.org/graphfmt/comments/)
 
-In Notation3 files, all comments stay comments, and everything stays in the order that you wrote.
+In Notation3 files, all comments stay comments.
 [More about Notation3](https://ekgf.org/graphfmt/notation3/)
 
 ## Convert to another format

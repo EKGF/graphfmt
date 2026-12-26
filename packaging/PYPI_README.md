@@ -3,7 +3,8 @@
 A formatter and converter for graph files. It works on any RDF: data, vocabularies,
 SHACL shapes and ontologies. It writes one document for one graph, whatever the order
 of the statements in the file, so that a small change is a small diff, whichever tool
-saved it. The package installs the `graphfmt` command.
+saved it. Notation3 files, with their rules, get one layout too, but keep your order.
+The package installs the `graphfmt` command.
 
 ```sh
 uv tool install graphfmt

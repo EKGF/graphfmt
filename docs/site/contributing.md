@@ -33,10 +33,11 @@ cargo build --release --locked
 ## Principle
 
 One graph, one document. The output depends on the statements of the input and on the
-prefixes that it declares, never on their order or on blank node labels. What the
+prefixes that it declares, never on their order or on blank node labels.
+[Notation3](notation3.md) is the exception: it keeps the order of the author. What the
 layout cannot say is an error that names the statement. The
 [three changes of literals](fibo-layout.md#three-changes-to-literals) under `--fibo`
-are the only exception, and each one is reported.
+are the only changes of a statement, and each one is reported.
 
 ## Architecture
 
