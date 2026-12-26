@@ -36,6 +36,7 @@ generated prefix is decided in `src/prefixes/vocabulary.rs` alone.
   report the same remarks. `server.rs` takes messages in order; formatting
   (`format.rs`) and reading for errors (`checking.rs`) are tasks that a new
   version of the document stops. `edits.rs` makes the small edits.
+  `converting.rs` has the requests to convert, which are not in the protocol.
 - `src/tool/replace.rs` compares the output with the file while it is made. It
   writes a new file beside it from the first difference on, and renames it at
   the end.

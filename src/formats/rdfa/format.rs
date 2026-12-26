@@ -1,6 +1,6 @@
 //! The facts about web pages with RDFa.
 
-use crate::formats::{Format, PrefixUse, RelativeIris};
+use crate::formats::{Conversions, Format, PrefixUse, RelativeIris};
 
 /// In the syntax of HTML.
 pub(in crate::formats) const HTML: Format = Format {
@@ -16,6 +16,7 @@ pub(in crate::formats) const HTML: Format = Format {
     relative_iris:       RelativeIris::Resolved,
     has_named_graphs:    false,
     is_writable:         false,
+    conversions:         Conversions::Offered,
 };
 
 /// In the syntax of XML.

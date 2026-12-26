@@ -13,6 +13,7 @@ import {
   languages,
   type TextDocument,
   type TextEdit,
+  Uri,
   window,
   workspace,
 } from 'vscode';
@@ -103,6 +104,23 @@ async function formattedByCommand(name: string, ...options: readonly string[]): 
   return readFile(copy);
 }
 
+/** Converts a file in the menu of the explorer, and returns the new document. */
+async function convert(name: string, format?: string): Promise<TextDocument> {
+  const file = Uri.file(inWorkspace(name));
+  const running = commands.executeCommand('graphfmt.convertTo', file, format);
+  if (format === undefined) {
+    // A person accepts the first format in the list.
+    await until('a format is picked', async () => {
+      await commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+      return window.activeTextEditor?.document.isUntitled;
+    });
+  }
+  await running;
+  const document = window.activeTextEditor?.document;
+  assert.ok(document?.isUntitled, `${name} is converted`);
+  return document;
+}
+
 const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
 
 const fake: Test[] = [
@@ -126,6 +144,27 @@ const fake: Test[] = [
       }
       const unsaved = await workspace.openTextDocument({ language: 'turtle', content: 'x' });
       assert.equal((await told(unsaved))['languageId'], 'turtle');
+    },
+  ],
+  [
+    'the formats to convert to are those of the server, and the result is a new document',
+    async () => {
+      const { languageId, eol, ...document } = await convert('other.xml').then((it) => ({
+        languageId: it.languageId,
+        eol: it.eol,
+        text: it.getText(),
+      }));
+      assert.equal(languageId, 'xml');
+      assert.equal(eol, EndOfLine.LF);
+      assert.deepEqual(JSON.parse(document.text), {
+        languageId: 'xml',
+        text: 'text\n',
+        syntax: 'new',
+      });
+      assert.equal((await convert('a.ttl', 'other')).languageId, 'plaintext');
+      assert.equal(await readFile(inWorkspace('a.ttl'), 'utf8'), 'text\n');
+      await commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+      await commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
     },
   ],
   [
@@ -277,6 +316,40 @@ const real: Test[] = [
         assert.equal(document.eol, EndOfLine.CRLF, name);
         assert.equal(document.isDirty, false, name);
         assert.deepEqual(await readFile(document.uri.fsPath), before, name);
+      }
+    },
+  ],
+  [
+    'a file is converted as the command does it',
+    async () => {
+      for (const [name, format, extension, languageId] of [
+        ['order.ttl', 'rdf-xml', 'rdf', 'xml'],
+        ['crlf.rdf', 'turtle', 'ttl', 'turtle'],
+        ['page.html', 'turtle', 'ttl', 'turtle'],
+      ] as const) {
+        const before = await readFile(inWorkspace(name));
+        const document = await convert(name, format);
+        assert.equal(document.languageId, languageId, name);
+        const output = inWorkspace(`converted-${name}.${extension}`);
+        await command(inWorkspace(name), '--output', output);
+        assert.equal(document.getText(), await readFile(output, 'utf8'), name);
+        assert.deepEqual(await readFile(inWorkspace(name)), before, name);
+        await commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+      }
+    },
+  ],
+  [
+    'what cannot be converted makes no document',
+    async () => {
+      const count = () => workspace.textDocuments.filter((it) => it.isUntitled).length;
+      const before = count();
+      for (const [name, format] of [
+        ['no-name.ttl', 'rdf-xml'],
+        ['broken.ttl', 'rdf-xml'],
+        ['order.ttl', 'html'],
+      ] as const) {
+        await commands.executeCommand('graphfmt.convertTo', Uri.file(inWorkspace(name)), format);
+        assert.equal(count(), before, name);
       }
     },
   ],

@@ -5,6 +5,7 @@ use {
     crate::{
         CanonicalOptions,
         Comments,
+        DocumentBase,
         PrefixPrecedence,
         Syntax,
         tool::Layout,
@@ -111,8 +112,23 @@ impl Settings {
                 _ => Err(Failure::OnlyRdfXml(syntax)),
             };
         }
-        let options = CanonicalOptions {
-            comments:   match self.comments {
+        let options = self.options(None);
+        Ok(Layout::Canonical { syntaxes: (syntax, syntax), options })
+    }
+
+    /// What to write for a document in another syntax. That is always the
+    /// canonical layout, as for `--output`.
+    pub(super) const fn conversion(
+        self,
+        syntaxes: (Syntax, Syntax),
+        base: Option<DocumentBase>,
+    ) -> Layout {
+        Layout::Canonical { syntaxes, options: self.options(base) }
+    }
+
+    const fn options(self, base: Option<DocumentBase>) -> CanonicalOptions {
+        CanonicalOptions {
+            comments: match self.comments {
                 CommentsSetting::Notes => Comments::ToNotes,
                 CommentsSetting::Keep => Comments::Keep,
                 CommentsSetting::Remove => Comments::Remove,
@@ -122,9 +138,8 @@ impl Settings {
             } else {
                 PrefixPrecedence::DocumentFirst
             },
-            base:       None,
-        };
-        Ok(Layout::Canonical { syntaxes: (syntax, syntax), options })
+            base,
+        }
     }
 }
 

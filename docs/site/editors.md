@@ -37,7 +37,8 @@ extension for [VS Code](#vs-code) is on its way.
 ## VS Code
 
 The extension is not released yet. It will come with the next version of graphfmt, which
-is planned for when graphfmt knows [more formats](planned.md).
+is planned for when graphfmt knows [more formats](planned.md). It will also
+[convert files](convert.md), with the command *graphfmt: Convert to…*.
 
 ## Neovim
 
@@ -143,6 +144,24 @@ We have not run these yet either.
 
 Any editor with support for the Language Server Protocol will do. The command is
 `graphfmt lsp`, without other arguments. It speaks on standard input and output.
+
+## Convert in an editor
+
+This is for people who write extensions for editors. The protocol has no request to convert
+a document, so `graphfmt lsp` has two of its own. It has them if its capabilities have
+`graphfmtConvert: true` under `experimental`.
+
+| Request | Parameters | Answer |
+| --- | --- | --- |
+| `graphfmt/targets` | `uri`, `languageId` | A list of formats. Each has a `syntax`, a `name` to show, and `languages`: the identifiers that editors use, the best one first |
+| `graphfmt/convert` | `uri`, `languageId`, `text`, the `syntax` to write, and `base` if it is needed | The new `text`, and `remarks` with a `type` and a `message`, as in `window/logMessage` |
+
+- The document does not have to be open. graphfmt writes no file: show the new text to the
+  user.
+- The new text is in the canonical layout, also if the setting `layout` is `"fibo"`.
+- If the document cannot be converted, the answer is an error that says why. The server does
+  not show it. If the error has `needsBase: true` in its `data`, ask for the address of the
+  web page, and send it as `base`.
 
 ## Settings
 

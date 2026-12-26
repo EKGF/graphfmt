@@ -4,6 +4,7 @@ use {
     super::{
         checking::{Checked, Due},
         client::Client,
+        converting::{Convert, Extras, Targets},
         documents::Documents,
         failure::Failure,
         format::Press,
@@ -56,18 +57,23 @@ pub(super) type Next = ControlFlow<async_lsp::Result<()>>;
 /// Answers an editor. Changes of documents are taken in the order in which
 /// they come; formatting and reading for errors are tasks beside that.
 pub(crate) struct LanguageServer {
-    pub(super) client:    Client,
-    pub(super) documents: Documents,
-    pub(super) settings:  Result<Settings, SettingsError>,
-    pub(super) press:     Press,
+    pub(super) client:      Client,
+    pub(super) documents:   Documents,
+    pub(super) settings:    Result<Settings, SettingsError>,
+    pub(super) press:       Press,
     /// The requests that may wait or run.
-    pub(super) queue:     Arc<Semaphore>,
+    pub(super) queue:       Arc<Semaphore>,
     /// The documents that are read for errors at the same time.
-    pub(super) checks:    Arc<Semaphore>,
-    is_shutdown:          Arc<AtomicBool>,
+    pub(super) checks:      Arc<Semaphore>,
+    /// The conversions that may wait or run. Each has a text of its own.
+    pub(super) conversions: Arc<Semaphore>,
+    is_shutdown:            Arc<AtomicBool>,
 }
 
 impl LanguageServer {
+    /// The conversions that may wait for each other. A person asks for them
+    /// one by one.
+    const CONVERSIONS: usize = 4;
     /// How long nobody may type before a changed document is read for errors.
     const PAUSE: Duration = Duration::from_millis(300);
     /// The formatting requests that may wait for each other.
@@ -129,6 +135,7 @@ impl LanguageServer {
             press,
             queue: Arc::new(Semaphore::new(Self::QUEUE)),
             checks: Arc::new(Semaphore::new(1)),
+            conversions: Arc::new(Semaphore::new(Self::CONVERSIONS)),
             is_shutdown,
         }
     }
@@ -144,6 +151,10 @@ impl LanguageServer {
                 std::future::ready(Ok(()))
             })
             .request::<request::Formatting, _>(Self::format)
+            .request::<Targets, _>(|_, params| {
+                std::future::ready(Self::targets(&params))
+            })
+            .request::<Convert, _>(Self::convert)
             .notification::<notification::DidOpenTextDocument>(
                 |server, params| {
                     let uri = params.text_document.uri.clone();
@@ -201,6 +212,7 @@ impl LanguageServer {
                     sync,
                 )),
                 document_formatting_provider: Some(OneOf::Left(true)),
+                experimental: serde_json::to_value(Extras::ALL).ok(),
                 ..ServerCapabilities::default()
             },
             server_info:  Some(ServerInfo {
