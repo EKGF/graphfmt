@@ -12,7 +12,7 @@ import {
   extensions,
   languages,
   type TextDocument,
-  type TextEdit,
+  TextEdit,
   Uri,
   window,
   workspace,
@@ -119,6 +119,29 @@ async function convert(name: string, format?: string): Promise<TextDocument> {
   const document = window.activeTextEditor?.document;
   assert.ok(document?.isUntitled, `${name} is converted`);
   return document;
+}
+
+/**
+ * Waits until VS Code formats at all. In a new window it registers what chooses a formatter only
+ * after the window is restored; until then, Format Document does nothing and asks no extension. So
+ * this uses a formatter of its own, and the tests never have to try graphfmt twice.
+ */
+async function formattingWorks(): Promise<void> {
+  const document = await workspace.openTextDocument({ language: 'plaintext', content: 'before' });
+  const provider = languages.registerDocumentFormattingEditProvider(
+    { scheme: 'untitled', language: 'plaintext' },
+    { provideDocumentFormattingEdits: () => [TextEdit.insert(document.positionAt(0), 'not ')] },
+  );
+  try {
+    await window.showTextDocument(document);
+    await until('VS Code formats', async () => {
+      await commands.executeCommand('editor.action.formatDocument');
+      return document.getText() !== 'before';
+    });
+    await commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  } finally {
+    provider.dispose();
+  }
 }
 
 const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
@@ -375,6 +398,7 @@ const real: Test[] = [
 
 export async function run(): Promise<void> {
   const tests = process.env['GRAPHFMT_SCENARIO'] === 'real' ? real : fake;
+  await formattingWorks();
   for (const [name, body] of tests) {
     await body().catch((error: unknown) => {
       // VS Code prints only the outer error.
