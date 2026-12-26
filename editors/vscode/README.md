@@ -23,8 +23,8 @@ ex:teapot a schema:Product ;
 The same graph always gives the same file. So a small change in a graph is a small change in the
 file, and is easy to review.
 
-graphfmt formats Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`) with any RDF in them: data,
-vocabularies, SHACL shapes and ontologies. It also marks errors in the syntax while you type.
+graphfmt is a formatter for graph files: data, vocabularies, SHACL shapes and ontologies. It reads
+and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), and marks errors in the syntax while you type.
 There is nothing else to install.
 
 ## Use it
