@@ -115,7 +115,9 @@ class TestRun {
       `--user-data-dir=${join(this.#root, 'user')}`,
       `--extensions-dir=${join(this.#root, 'extensions')}`,
     ];
-    const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(code);
+    const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(code, {
+      reuseMachineInstall: true,
+    });
     this.#run(cli ?? code, [...cliArgs, ...folders, '--install-extension', vsix]);
     // Not `runTests`, because that switches workspace trust off.
     this.#run(code, [

@@ -52,19 +52,37 @@ async function edits(document: TextDocument): Promise<TextEdit[] | undefined> {
 async function formatAndSave(name: string): Promise<Buffer> {
   const document = await open(name);
   await window.showTextDocument(document);
-  await until(`${name} has a formatter`, async () => (await edits(document))?.length);
+  // This command of VS Code cannot return a change of the line ends.
+  if (document.eol === EndOfLine.LF) {
+    await until(`${name} has a formatter`, async () => (await edits(document))?.length);
+  }
   await commands.executeCommand('editor.action.formatDocument');
   assert.ok(await document.save(), `${name} is saved`);
   return readFile(document.uri.fsPath);
 }
 
+/** The text after these edits. VS Code splits an edit into the parts that really change. */
+function apply(document: TextDocument, changes: readonly TextEdit[]): string {
+  return changes
+    .map(({ range, newText }) => ({
+      start: document.offsetAt(range.start),
+      end: document.offsetAt(range.end),
+      newText,
+    }))
+    .sort((one, other) => other.start - one.start)
+    .reduce(
+      (text, { start, end, newText }) => text.slice(0, start) + newText + text.slice(end),
+      document.getText(),
+    );
+}
+
 /** What the fake server says that it was told. */
 async function told(document: TextDocument): Promise<Record<string, unknown>> {
-  const [edit] = await until('the server answers', async () => {
+  const changes = await until('the server answers', async () => {
     const found = await edits(document);
     return found?.length ? found : undefined;
   });
-  const line = edit?.newText.split('\n')[0];
+  const [line] = apply(document, changes).split('\n');
   return JSON.parse(line ?? '') as Record<string, unknown>;
 }
 
@@ -195,6 +213,8 @@ export async function run(): Promise<void> {
   const tests = process.env['GRAPHFMT_SCENARIO'] === 'real' ? real : fake;
   for (const [name, body] of tests) {
     await body().catch((error: unknown) => {
+      // VS Code prints only the outer error.
+      console.error(error);
       throw new Error(`FAILED: ${name}`, { cause: error });
     });
     console.log(`passed: ${name}`);
