@@ -204,8 +204,9 @@ function readSettings(): ServerSettings {
 }
 
 /**
- * graphfmt ends lines with a line feed on every system. VS Code would keep the CRLF of a document,
- * and `graphfmt --check` would then refuse the file.
+ * Both layouts end lines with a line feed on every system. VS Code would keep the CRLF of a
+ * document, and `graphfmt --check` would then refuse the file. No list of edits means that graphfmt
+ * leaves the document alone; an empty list does not.
  */
 function withLineFeeds(
   document: TextDocument,

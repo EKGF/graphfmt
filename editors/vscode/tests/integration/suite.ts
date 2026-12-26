@@ -1,7 +1,9 @@
 /** Runs inside VS Code, with the packaged extension installed. `run.ts` prepares the workspace. */
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { copyFile, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import {
   ConfigurationTarget,
   commands,
@@ -84,6 +86,21 @@ async function told(document: TextDocument): Promise<Record<string, unknown>> {
   });
   const [line] = apply(document, changes).split('\n');
   return JSON.parse(line ?? '') as Record<string, unknown>;
+}
+
+/** Runs the graphfmt inside the extension, as a person does in a terminal. */
+async function command(...args: readonly string[]): Promise<void> {
+  const extension = extensions.getExtension('EKGF.graphfmt');
+  assert.ok(extension);
+  await promisify(execFile)(join(extension.extensionPath, 'server', 'graphfmt'), args);
+}
+
+/** The bytes that the command makes of a file, which stays as it is. */
+async function formattedByCommand(name: string, ...options: readonly string[]): Promise<Buffer> {
+  const copy = inWorkspace(`copy-of-${name}`);
+  await copyFile(inWorkspace(name), copy);
+  await command(...options, copy);
+  return readFile(copy);
 }
 
 const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
@@ -186,6 +203,57 @@ const real: Test[] = [
           await readFile(inWorkspace(`expected/${name}`), 'utf8'),
           name,
         );
+      }
+    },
+  ],
+  [
+    'a file with CRLF is saved as the command writes it, and passes its check',
+    async () => {
+      for (const name of ['crlf.ttl', 'only-line-ends.ttl', 'long-strings.ttl', 'crlf.rdf']) {
+        assert.ok((await readFile(inWorkspace(name))).includes('\r\n'), name);
+        const expected = await formattedByCommand(name);
+        assert.deepEqual(await formatAndSave(name), expected, name);
+        await command('--check', inWorkspace(name));
+      }
+    },
+  ],
+  [
+    'format on save does the same',
+    async () => {
+      const editor = workspace.getConfiguration('editor');
+      await editor.update('formatOnSave', true, ConfigurationTarget.Global);
+      const name = 'on-save.ttl';
+      const document = await open(name);
+      const shown = await window.showTextDocument(document);
+      // VS Code saves only what changed; the command ignores this space.
+      await shown.edit((edit) => edit.insert(document.lineAt(0).range.end, ' '));
+      const expected = await formattedByCommand(name);
+      assert.ok(await document.save());
+      assert.deepEqual(await readFile(document.uri.fsPath), expected);
+      await editor.update('formatOnSave', undefined, ConfigurationTarget.Global);
+    },
+  ],
+  [
+    'the FIBO layout ends lines the same way',
+    async () => {
+      const settings = workspace.getConfiguration('graphfmt');
+      await settings.update('layout', 'fibo', ConfigurationTarget.Global);
+      const expected = await formattedByCommand('fibo.rdf', '--fibo');
+      assert.deepEqual(await formatAndSave('fibo.rdf'), expected);
+      await settings.update('layout', undefined, ConfigurationTarget.Global);
+    },
+  ],
+  [
+    'a file that graphfmt leaves alone or refuses keeps its line ends',
+    async () => {
+      for (const name of ['other.xml', 'broken-crlf.ttl', 'excluded.ttl']) {
+        const document = await open(name);
+        const before = await readFile(document.uri.fsPath);
+        await window.showTextDocument(document);
+        await commands.executeCommand('editor.action.formatDocument');
+        assert.equal(document.eol, EndOfLine.CRLF, name);
+        assert.equal(document.isDirty, false, name);
+        assert.deepEqual(await readFile(document.uri.fsPath), before, name);
       }
     },
   ],

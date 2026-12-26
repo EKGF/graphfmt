@@ -88,6 +88,7 @@ class TestRun {
       await copyFile(join(FIXTURES, 'out', fixture), join(this.#workspace, 'expected', name));
     }
     await writeFile(join(this.#workspace, 'broken.ttl'), '<http://example.com/a> .\n');
+    await this.#prepareLineEnds();
     const evil = await this.#program(
       'workspace/evil',
       `#!/bin/sh\ntouch '${join(this.#workspace, 'it-ran')}'\n`,
@@ -96,6 +97,26 @@ class TestRun {
       join(this.#workspace, '.vscode/settings.json'),
       JSON.stringify({ 'graphfmt.path': evil }),
     );
+  }
+
+  /** Files with CRLF, as an editor or Git makes them on Windows. */
+  async #prepareLineEnds(): Promise<void> {
+    const files = {
+      'crlf.ttl': 'in/order.ttl',
+      'on-save.ttl': 'in/order.ttl',
+      'long-strings.ttl': 'in/literals.ttl',
+      'only-line-ends.ttl': 'out/order.ttl',
+      'crlf.rdf': 'in/entities.rdf',
+      'fibo.rdf': 'in/entities.rdf',
+      'excluded.ttl': 'in/order.ttl',
+    };
+    for (const [name, fixture] of Object.entries(files)) {
+      const text = await readFile(join(FIXTURES, fixture), 'utf8');
+      await writeFile(join(this.#workspace, name), text.replaceAll('\n', '\r\n'));
+    }
+    await writeFile(join(this.#workspace, 'other.xml'), '<a>\r\n<b/></a>\r\n');
+    await writeFile(join(this.#workspace, 'broken-crlf.ttl'), '<http://example.com/a>\r\n.\r\n');
+    await writeFile(join(this.#workspace, '.namespaces'), '!excluded.ttl\n');
   }
 
   async #program(name: string, text: string): Promise<string> {
