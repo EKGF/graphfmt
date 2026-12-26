@@ -51,7 +51,7 @@ impl DocumentComments {
     ) -> Result<(), FormatError> {
         let is_above =
             comments.last().is_some_and(|(_, last)| !last.is_detached());
-        if is_above && self.carrier.to() == Syntax::Turtle {
+        if is_above && self.carrier.keeps_prefixes() {
             let comments = comments.into_iter();
             let comments =
                 comments.filter_map(|(_, it)| self.carrier.carry(it));
@@ -81,7 +81,7 @@ impl DocumentComments {
             // In RDF/XML a prefix is an attribute, which has no comments. At
             // the top they would seem to be about the document.
             DocumentPlace::Prefix(_) | DocumentPlace::PrefixLine(_)
-                if self.carrier.to() == Syntax::RdfXml =>
+                if !self.carrier.keeps_prefixes() =>
             {
                 self.end.add(&comment).await?;
             },

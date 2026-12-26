@@ -7,8 +7,6 @@ use {
         document_comments::DocumentComments,
         loose_comments::LooseComments,
         omissions::Omissions,
-        top::Top,
-        writer::Writer,
     },
     crate::{
         DocumentSink,
@@ -16,6 +14,7 @@ use {
         FormatError,
         PrefixRename,
         Syntax,
+        formats::{Output, Top, TopWriter, Writer},
         notes::CommentKind,
     },
     iri_namespace::{PrefixBinding, PrefixOrigin, PrefixResolution},
@@ -105,7 +104,7 @@ impl PreparedDocument {
     ) -> Result<Vec<PrefixBinding>, FormatError> {
         let Self { mut graph, mut comments, .. } = self;
         let prefixes = self.prefixes.to_prefix_map();
-        let mut writer = Writer::new(self.syntax, &prefixes, self.version)?;
+        let mut writer = Output::open(self.syntax, &prefixes, self.version)?;
         let mut body = Body::new(&self.scratch);
         while let Some(subject) = graph.next_subject().await? {
             writer.subject(&subject)?;
@@ -187,7 +186,7 @@ impl PreparedDocument {
     /// Write the `comments` at the end, and what follows them.
     async fn end(
         comments: LooseComments,
-        writer: &mut Writer<'_>,
+        writer: &mut Output<'_>,
         body: &mut Body<'_>,
     ) -> Result<(), FormatError> {
         if let Some(mut end) = comments.sorted().await? {

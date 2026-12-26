@@ -2,7 +2,7 @@
 
 use {
     super::{document::Unfollowed, settings::SettingsError},
-    crate::{FormatError, ProjectError},
+    crate::{FormatError, ProjectError, Syntax},
     async_fs_io::FsError,
     async_lsp::{ErrorCode, ResponseError},
     std::fmt,
@@ -21,9 +21,9 @@ pub(super) enum Failure {
     Stopped,
     #[error(
         "the setting 'layout' is 'fibo', which is only for RDF/XML; this is \
-         Turtle"
+         {0}"
     )]
-    FiboTurtle,
+    OnlyRdfXml(Syntax),
     #[error(transparent)]
     Settings(#[from] SettingsError),
     #[error(transparent)]

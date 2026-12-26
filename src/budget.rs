@@ -91,10 +91,12 @@ impl FormatBudget {
         self.reader(length).with_max_depth(depth)
     }
 
-    /// A reader for a Turtle document of `length` bytes.
+    /// A reader for a document of `length` bytes in Turtle or a syntax that
+    /// extends it.
     pub(crate) fn turtle_reader<R: AsyncRead + Unpin>(
         &self,
         source: R,
+        syntax: rdf_turtle_codec::Syntax,
         length: Option<u64>,
     ) -> TurtleReader<R> {
         let limits = ReadLimits {
@@ -102,14 +104,9 @@ impl FormatBudget {
             prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
         };
         let version = RdfVersion::V12;
-        let reader = TurtleReader::new(
-            source,
-            rdf_turtle_codec::Syntax::Turtle,
-            version,
-            Self::scope(),
-            limits,
-        )
-        .with_nesting_limit(Self::MAX_ELEMENT_DEPTH);
+        let reader =
+            TurtleReader::new(source, syntax, version, Self::scope(), limits)
+                .with_nesting_limit(Self::MAX_ELEMENT_DEPTH);
         match length {
             Some(length) => {
                 let length = rdf_turtle_codec::LengthHint::new(length);
@@ -120,7 +117,7 @@ impl FormatBudget {
     }
 
     /// The scope of the blank nodes of a document. They do not leave it.
-    fn scope() -> Iri<String> {
+    pub(crate) fn scope() -> Iri<String> {
         Iri::parse("urn:graphfmt:document")
             .expect("the scope is an IRI")
             .into()

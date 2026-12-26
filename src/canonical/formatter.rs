@@ -8,7 +8,6 @@ use {
         document_comments::DocumentComments,
         intake::Intake,
         loose_comments::LooseComments,
-        source::Source,
     },
     crate::{
         EditorialNotes,
@@ -18,17 +17,19 @@ use {
         NamespacesSurvey,
         ProjectPrefixes,
         Syntax,
+        formats::{ReadSettings, Reader, Source},
         notes::NoteTaker,
         prefixes::{ChosenPrefixes, PrefixCollector},
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
+    rdf_structural_model::DatasetItem,
     rdf_turtle_codec::RdfVersion,
     sort_governor::SorterHandle,
     std::path::{Path, PathBuf},
     tokio::io::AsyncRead,
 };
 
-/// Formats Turtle and RDF/XML documents in canonical form 1.
+/// Formats documents of every [`Syntax`] in canonical form 1.
 ///
 /// The text depends on the graph, on the prefixes that the document declares,
 /// on the `.namespaces` files of the project, and on the comments with what
@@ -69,8 +70,9 @@ impl CanonicalFormatter {
         project: &ProjectPrefixes,
         CanonicalOptions { precedence, comments }: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
-        let mut source =
-            Source::new(source, from, length, &self.budget, comments);
+        let budget = &self.budget;
+        let settings = ReadSettings { length, budget, comments };
+        let mut source = Source::open(source, from, settings);
         let intake = self.intake((from, to), comments);
         let mut intake = Box::pin(intake).await?;
         let read = Self::read(&mut source, &mut intake);
@@ -81,7 +83,11 @@ impl CanonicalFormatter {
             Some(notes) => notes.close().await?,
             None => (0, EditorialNotes::NONE, LeftOutComments::NONE),
         };
-        let (read, omissions) = source.omissions(comments);
+        let (read, omissions) = if settings.keeps_comments() {
+            (source.omissions().comments(), source.lost())
+        } else {
+            (0, source.omissions())
+        };
         let ChosenPrefixes { resolution, renames } = prefixes
             .resolve(source.prefixes(), project, precedence)
             .await?;
@@ -118,6 +124,7 @@ impl CanonicalFormatter {
                 self.budget.name_bytes(),
                 (from, to),
             ),
+            syntax:   to,
             top:      LooseComments::new(self.sorter.clone()),
             stage:    OrderingStage::open(
                 self.sorter.clone(),
@@ -138,11 +145,14 @@ impl CanonicalFormatter {
 
     /// Read the whole document. Returns the version of RDF that it needs.
     async fn read(
-        source: &mut Source<impl AsyncRead + Unpin + Send>,
+        source: &mut impl Reader,
         intake: &mut Intake,
     ) -> Result<RdfVersion, FormatError> {
         let mut version = RdfVersion::V11;
-        while let Some(triple) = source.next().await? {
+        while let Some(item) = source.next().await? {
+            let Some(triple) = intake.triple(item)? else {
+                continue;
+            };
             if RdfVersion::of_triple(&triple) == RdfVersion::V12 {
                 version = RdfVersion::V12;
             }
@@ -180,18 +190,20 @@ impl CanonicalFormatter {
         project: &ProjectPrefixes,
         survey: &mut NamespacesSurvey,
     ) -> Result<(), FormatError> {
-        let mut source = Source::new(
-            source,
-            syntax,
+        let settings = ReadSettings {
             length,
-            &self.budget,
-            Comments::Remove,
-        );
+            budget: &self.budget,
+            comments: Comments::Remove,
+        };
+        let mut source = Source::open(source, syntax, settings);
         let limit = self.budget.name_bytes();
         let mut prefixes =
             PrefixCollector::open(&self.sorter, limit, Syntax::Turtle).await?;
-        while let Some(triple) = source.next().await? {
-            prefixes.observe(&triple).await?;
+        while let Some(item) = source.next().await? {
+            // The namespaces of all graphs count.
+            if let DatasetItem::Quad(quad) = item {
+                prefixes.observe(quad.triple()).await?;
+            }
         }
         let declared = source.prefixes();
         let is_known = |namespace: &str| {

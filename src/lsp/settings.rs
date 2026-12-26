@@ -108,7 +108,7 @@ impl Settings {
         if self.layout == LayoutSetting::Fibo {
             return match syntax {
                 Syntax::RdfXml => Ok(Layout::Fibo),
-                Syntax::Turtle => Err(Failure::FiboTurtle),
+                _ => Err(Failure::OnlyRdfXml(syntax)),
             };
         }
         let options = CanonicalOptions {

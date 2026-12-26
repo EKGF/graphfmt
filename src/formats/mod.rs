@@ -1,0 +1,41 @@
+//! The formats: what each of them is, and how it is read and written.
+//!
+//! A document goes from any [`Reader`] through one stream of statements to any
+//! [`Writer`], so nothing here knows of pairs of formats. To add one:
+//!
+//! 1. Add a variant to [`Syntax`](crate::Syntax), with its names for the
+//!    command line, and a folder here with its [`Format`], which has the facts:
+//!    extensions, languages in editors, marks of comments, where it has
+//!    prefixes, and what it cannot hold.
+//! 2. In that folder, implement [`Reader`]. Add it to [`Source`].
+//! 3. Implement [`Writer`] and [`TopWriter`] there, and add them to [`Output`]
+//!    and [`Top`]. A format that is only read has `is_writable: false` and no
+//!    writer.
+//! 4. Add the errors of its codec to [`SourceError`](crate::SourceError) and
+//!    [`FormatError`](crate::FormatError), with their exit codes in the folder.
+//!
+//! What a statement needs and the format cannot say is an error of its writer,
+//! with exit code 4. Nothing is left out silently.
+//!
+//! A format that holds more than RDF, such as rules or axioms, is not formatted
+//! through this stream, because that would lose the rest. It needs a layout of
+//! its own beside [`Layout::Canonical`](crate::tool::Layout), as `--fibo` has,
+//! and uses this stream only to become another format.
+
+mod format;
+mod output;
+pub(crate) mod rdf_xml;
+mod reader;
+mod source;
+mod top;
+pub(crate) mod turtle;
+mod writer;
+
+pub(crate) use {
+    format::{CommentMarks, Format, PrefixUse},
+    output::Output,
+    reader::{ReadSettings, Reader},
+    source::Source,
+    top::{Top, TopWriter},
+    writer::Writer,
+};

@@ -2,7 +2,7 @@
 
 use {
     super::{ExitCode, column::Place},
-    crate::{FormatError, ProjectError},
+    crate::{FormatError, ProjectError, Syntax},
     async_fs_io::{AsyncFile, FsError},
     std::{io, path::Path},
 };
@@ -28,6 +28,8 @@ pub(super) enum Failure {
          --to rdf-xml"
     )]
     UnknownOutput,
+    #[error("graphfmt can read {0}, but not write it; pass --to and --output")]
+    ReadOnly(Syntax),
     #[error("another program made this file in the meantime")]
     MadeMeanwhile,
     #[error(transparent)]
@@ -59,7 +61,9 @@ impl Failure {
         match self {
             Self::Format { error, .. } => error.exit_code(),
             Self::Project(error) => error.exit_code(),
-            Self::UnknownSyntax | Self::UnknownOutput => ExitCode::Usage,
+            Self::UnknownSyntax | Self::UnknownOutput | Self::ReadOnly(_) => {
+                ExitCode::Usage
+            },
             Self::File(_) |
             Self::Stream(_) |
             Self::NotAFile |

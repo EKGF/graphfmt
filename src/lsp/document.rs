@@ -78,11 +78,11 @@ impl Document {
     /// it for RDF/XML. A file that is just `.xml` is most often not a graph.
     fn syntax(uri: &Url, language: &str) -> Option<Syntax> {
         let path = Path::new(uri.path());
-        match Syntax::of_path(path) {
-            Some(_) if path.extension()?.eq_ignore_ascii_case("xml") => None,
-            Some(syntax) => Some(syntax),
-            None => (language == "turtle").then_some(Syntax::Turtle),
-        }
+        let syntax = match Syntax::of_path(path) {
+            Some(_) => Syntax::of_graph(path),
+            None => Syntax::of_language(language),
+        };
+        syntax.filter(|it| it.format().is_writable)
     }
 
     fn name(uri: &Url) -> PathBuf {

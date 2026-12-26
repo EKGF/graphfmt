@@ -81,7 +81,7 @@ impl ProjectDocuments {
             match entry.kind() {
                 DirectoryEntryKind::Directory => found.push((path, None)),
                 DirectoryEntryKind::File => {
-                    if let Some(syntax) = Self::syntax(&path) {
+                    if let Some(syntax) = Syntax::of_graph(&path) {
                         found.push((path, Some(syntax)));
                     }
                 },
@@ -98,12 +98,5 @@ impl ProjectDocuments {
         });
         self.pending.extend(pending);
         Ok(())
-    }
-
-    fn syntax(path: &Path) -> Option<Syntax> {
-        let is_xml = path
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("xml"));
-        if is_xml { None } else { Syntax::of_path(path) }
     }
 }

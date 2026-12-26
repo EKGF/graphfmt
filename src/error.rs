@@ -1,10 +1,15 @@
 //! [`FormatError`] — why a document was not formatted.
 
 use {
-    crate::{ExitCode, Omissions},
+    crate::{
+        ExitCode,
+        Omissions,
+        Syntax,
+        formats::{rdf_xml, turtle},
+    },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
-    rdf_structural_model::DocumentPosition,
+    rdf_structural_model::{DocumentPosition, GraphName},
     rdf_turtle_codec::{
         DocumentError as TurtleDocumentError,
         ReadError as TurtleReadError,
@@ -20,6 +25,7 @@ use {
 
 /// Why a source could not be read.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum SourceError {
     /// It is not Turtle, or reading failed.
     #[error(transparent)]
@@ -34,34 +40,15 @@ impl SourceError {
     #[must_use]
     pub const fn exit_code(&self) -> ExitCode {
         match self {
-            Self::Turtle(TurtleReadError::Io(_)) |
-            Self::RdfXml(RdfXmlReadError::Io(_)) => ExitCode::Io,
-            Self::Turtle(
-                TurtleReadError::TokenLimit { .. } |
-                TurtleReadError::PrefixLimit { .. } |
-                TurtleReadError::NestingLimit { .. } |
-                TurtleReadError::NestedTextLimit { .. } |
-                TurtleReadError::CommentLimit { .. } |
-                TurtleReadError::BlankNodeExhausted,
-            ) |
-            Self::RdfXml(
-                RdfXmlReadError::InputLimit { .. } |
-                RdfXmlReadError::IdLimit { .. } |
-                RdfXmlReadError::PrefixLimit { .. } |
-                RdfXmlReadError::EventLimit { .. } |
-                RdfXmlReadError::CommentLimit { .. } |
-                RdfXmlReadError::LiteralLimit { .. } |
-                RdfXmlReadError::DepthLimit { .. } |
-                RdfXmlReadError::EntityDepthLimit { .. } |
-                RdfXmlReadError::EntityExpansionLimit { .. },
-            ) => ExitCode::Budget,
-            Self::Turtle(_) | Self::RdfXml(_) => ExitCode::Parse,
+            Self::Turtle(error) => turtle::exit_code(error),
+            Self::RdfXml(error) => rdf_xml::exit_code(error),
         }
     }
 }
 
 /// Why a document was not formatted.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum FormatError {
     /// The source is not valid, or could not be read.
     #[error("{error}")]
@@ -83,6 +70,18 @@ pub enum FormatError {
     /// RDF/XML cannot say what the graph says.
     #[error(transparent)]
     RdfXml(#[from] Form1Error),
+    /// The document has a named graph, and the new format has none.
+    #[error(
+        "the document has the graph {}, and {} has no named graphs",
+        Self::graph_name(.graph),
+        .syntax
+    )]
+    NamedGraph {
+        /// The name of the first one.
+        graph:  Box<GraphName>,
+        /// The format to write.
+        syntax: Syntax,
+    },
     /// The source has something that the canonical layout does not keep.
     #[error("the document has {omissions}, which would be lost")]
     Omissions {
@@ -130,6 +129,15 @@ impl From<SorterError> for FormatError {
 }
 
 impl FormatError {
+    fn graph_name(graph: &GraphName) -> String {
+        match graph {
+            GraphName::Default => String::from("without a name"),
+            GraphName::Iri(iri) => format!("<{iri}>"),
+            GraphName::BlankNode(node) => format!("_:{}", node.label()),
+            GraphName::Extension(never) => match *never {},
+        }
+    }
+
     /// Where in the source the failure is, if it is in one place.
     #[must_use]
     pub const fn position(&self) -> Option<DocumentPosition> {
@@ -166,6 +174,7 @@ impl FormatError {
             Self::Fibo(_) |
             Self::Turtle(_) |
             Self::RdfXml(_) |
+            Self::NamedGraph { .. } |
             Self::LostComments { .. } |
             Self::Omissions { .. } => ExitCode::Form,
         }

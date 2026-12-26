@@ -1,9 +1,10 @@
-//! [`Syntax`] — the languages in which a graph is written.
+//! [`Syntax`] — the formats in which a graph is written.
 
 use {clap::ValueEnum, std::path::Path};
 
-/// A language in which a graph is written.
+/// A format in which a graph is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ValueEnum)]
+#[non_exhaustive]
 pub enum Syntax {
     /// Turtle, up to RDF 1.2.
     Turtle,
@@ -16,40 +17,81 @@ impl Syntax {
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
+        Self::of_graph(path).or_else(|| {
+            let extension = path.extension()?.to_str()?;
+            Self::find(|it| Self::has(it.format().shared_extensions, extension))
+        })
+    }
+
+    /// As [`Self::of_path`], but not for an extension that most files with
+    /// another content have. `.xml` is one.
+    #[must_use]
+    pub fn of_graph(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?;
-        match extension.to_ascii_lowercase().as_str() {
-            "ttl" => Some(Self::Turtle),
-            "rdf" | "owl" | "xml" => Some(Self::RdfXml),
-            _ => None,
-        }
+        Self::find(|it| Self::has(it.format().extensions, extension))
+    }
+
+    /// The syntax that editors call `language`.
+    #[cfg(feature = "lsp")]
+    pub(crate) fn of_language(language: &str) -> Option<Self> {
+        Self::find(|it| it.format().languages.contains(&language))
+    }
+
+    fn find(is_it: impl Fn(Self) -> bool) -> Option<Self> {
+        let mut all = Self::value_variants().iter().copied();
+        all.find(|syntax| is_it(*syntax))
+    }
+
+    fn has(extensions: &[&str], extension: &str) -> bool {
+        extensions
+            .iter()
+            .any(|it| it.eq_ignore_ascii_case(extension))
     }
 }
 
 impl std::fmt::Display for Syntax {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Turtle => "Turtle",
-            Self::RdfXml => "RDF/XML",
-        })
+        f.write_str(self.format().name)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use {super::Syntax, std::path::Path};
+    use {super::Syntax, clap::ValueEnum, std::path::Path};
 
     #[test]
-    fn an_extension_tells_the_syntax() {
-        for (path, syntax) in [
-            ("a.ttl", Some(Syntax::Turtle)),
-            ("a.b/C.TTL", Some(Syntax::Turtle)),
-            ("a.rdf", Some(Syntax::RdfXml)),
-            ("a.owl", Some(Syntax::RdfXml)),
-            ("a.xml", Some(Syntax::RdfXml)),
-            ("a.nt", None),
-            ("ttl", None),
+    fn the_extension_tells_the_syntax() {
+        for (path, syntax, of_graph) in [
+            ("a.ttl", Some(Syntax::Turtle), true),
+            ("a.b/C.TTL", Some(Syntax::Turtle), true),
+            ("a.rdf", Some(Syntax::RdfXml), true),
+            ("a.owl", Some(Syntax::RdfXml), true),
+            ("a.xml", Some(Syntax::RdfXml), false),
+            ("ttl", None, false),
+            ("a.txt", None, false),
         ] {
-            assert_eq!(Syntax::of_path(Path::new(path)), syntax, "{path}");
+            let path = Path::new(path);
+            assert_eq!(Syntax::of_path(path), syntax, "{path:?}");
+            let syntax = syntax.filter(|_| of_graph);
+            assert_eq!(Syntax::of_graph(path), syntax, "{path:?}");
+        }
+    }
+
+    /// Each extension and language stands for one format.
+    #[test]
+    fn the_formats_do_not_overlap() {
+        let mut names = Vec::<&str>::new();
+        let mut languages = Vec::<&str>::new();
+        for format in Syntax::value_variants().iter().map(|it| it.format()) {
+            names.extend(format.extensions);
+            names.extend(format.shared_extensions);
+            languages.extend(format.languages);
+        }
+        for mut all in [names, languages] {
+            all.sort_unstable();
+            let count = all.len();
+            all.dedup();
+            assert_eq!(all.len(), count, "{all:?}");
         }
     }
 }

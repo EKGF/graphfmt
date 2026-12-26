@@ -136,6 +136,7 @@ impl Graph {
         match language {
             Language::Turtle => Self::read(text).await,
             Language::RdfXml => Self::new(statements(text).await),
+            other => panic!("the tests cannot read {other}"),
         }
     }
 

@@ -229,6 +229,9 @@ impl Arguments {
             },
             (None, None) => from,
         };
+        if !to.format().is_writable {
+            return Err(Failure::ReadOnly(to));
+        }
         Ok(Layout::Canonical { syntaxes: (from, to), options })
     }
 }
