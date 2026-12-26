@@ -225,7 +225,7 @@ jobs:
 
   release-gate:
     # Every job below that can release or publish needs this gate to be open.
-    # It is closed until Cargo.toml has `publish = ["crates-io"]`.
+    # It is open only while Cargo.toml has `publish = ["crates-io"]`.
     runs-on: ubuntu-latest
     outputs:
       open: ${{ steps.gate.outputs.open }}

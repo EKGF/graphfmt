@@ -43,18 +43,19 @@ To keep that commit out of `git blame`, add its number to a file named
 ## With pre-commit
 
 [pre-commit](https://pre-commit.com) runs checks each time you commit. Install it. For
-RDF/XML files in the FIBO layout, add this to a file named `.pre-commit-config.yaml` at the top of your repository:
+RDF/XML files in the FIBO layout, add this to a file named `.pre-commit-config.yaml` at
+the top of your repository:
 
 ```yaml
 repos:
   - repo: https://github.com/EKGF/graphfmt
-    rev: <commit>
+    rev: v0.0.1
     hooks:
       - id: graphfmt-fibo
 ```
 
-In place of `<commit>`, put the full number of the
-[latest commit of graphfmt](https://github.com/EKGF/graphfmt/commits/main/).
+`rev` is the version of graphfmt. `pre-commit autoupdate` changes it to the
+[latest one](https://github.com/EKGF/graphfmt/releases/latest).
 
 Then run this once in each clone:
 
@@ -68,9 +69,9 @@ commit. Look at the change, add the file again, and commit again.
 The hook formats files that end in `.rdf` or `.owl`. If your `.owl` files are not
 RDF/XML, add `files: \.rdf$` below the `id`.
 
-The first time, pre-commit compiles graphfmt. That needs [Rust](install.md) and takes a
-few minutes. If you have installed graphfmt already, this uses it instead, and compiles
-nothing:
+The first time, pre-commit compiles graphfmt. That needs [Rust](https://rustup.rs) and
+takes a few minutes. If you have [installed graphfmt](install.md) already, this uses it
+instead, and compiles nothing:
 
 ```yaml
 repos:
@@ -116,18 +117,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: rustup update stable
-      - run: cargo +stable install --locked --git https://github.com/EKGF/graphfmt
+      - run: pipx install graphfmt==0.0.1
       - run: git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt --check
 ```
 
 For RDF/XML in the FIBO layout, end with
 `git ls-files -z '*.rdf' | xargs -0 graphfmt --fibo --check` instead.
 
-The check fails if a file is not formatted, and its log lists those files. Until
-graphfmt is released, the workflow compiles it, which takes a few minutes. Add
-`--rev` and a commit number to the `cargo install` line to always use the same
-version.
+The check fails if a file is not formatted, and its log lists those files. With a fixed
+version, a new release of graphfmt never makes the check fail by surprise.
 
 Other CI systems work the same way: install graphfmt, and run it with `--check`. It
 ends with [exit code](exit-codes.md) 1 if a file would change.

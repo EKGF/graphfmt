@@ -1,6 +1,6 @@
 ---
 title: "Planned features"
-description: "Features planned for graphfmt: ready-made packages and editor support."
+description: "Planned for graphfmt: editor support."
 permalink: /planned/
 nav_order: 13
 grapharch:
@@ -9,10 +9,8 @@ grapharch:
 
 # Planned features
 
-These are plans, not current features. None of them has a date.
+This is a plan, not a current feature. It has no date.
 
-- **Ready-made packages.** Install graphfmt with uv, pip, pipx, Homebrew, Cargo or
-  npm, without compiling it. See [Install](install.md).
 - **Editor support.** Format a file from your editor.
 
 To ask for something else, [open an issue](https://github.com/EKGF/graphfmt/issues).

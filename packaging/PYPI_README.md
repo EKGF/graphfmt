@@ -8,14 +8,14 @@ saved it. The package installs the `graphfmt` command.
 ```sh
 uv tool install graphfmt
 graphfmt data.ttl                      # rewrite the file in place
+graphfmt --check data.ttl              # exit with code 1 if it would change
 graphfmt --fibo ontology.rdf           # RDF/XML in the layout of FIBO
-graphfmt --fibo --check ontology.rdf   # exit with code 1 if it would change
 ```
 
 Or run it once in an isolated environment:
 
 ```sh
-uvx graphfmt --fibo ontology.rdf
+uvx graphfmt data.ttl
 ```
 
 Or install in an activated Python virtual environment:
@@ -26,7 +26,8 @@ python -m pip install graphfmt
 
 `--fibo` writes RDF/XML in the layout that the EDM Council's
 [rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 gives the Financial
-Industry Business Ontology (FIBO). It is the one layout that graphfmt has now.
+Industry Business Ontology (FIBO). Without `--fibo`, graphfmt writes
+Turtle and RDF/XML in its own canonical form.
 
 The wheel contains the native executable, so it needs no Python dependencies
 and downloads nothing when it runs. Wheels are built for Linux (glibc 2.28+) and

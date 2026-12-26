@@ -89,8 +89,6 @@ The tests cover the W3C's own test files and all of FIBO, a large financial onto
 
 ## Learn more
 
-graphfmt has not been released yet: [build it from source](install.md).
-
 - [Why format graph files](why.md)
 - [The canonical layout](canonical-layout.md), for Turtle and RDF/XML
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
