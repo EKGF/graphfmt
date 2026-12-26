@@ -47,9 +47,10 @@ version of graphfmt.
 
 Pull requests build all of this. On each of the five platforms, CI installs the
 wheel, the ZIP and the npm packages, formats a file with each and compares
-every byte of the result. It also installs the Homebrew formula, compiles the
-packaged crate, runs the pre-commit hook, and formats files in VS Code with the
-extension for Linux.
+every byte of the result. On macOS and both Linux platforms, the same machine also
+installs the ZIP with Homebrew, from the formula of a release
+(`packaging/homebrew_smoke.py`). CI also compiles the packaged crate, runs the
+pre-commit hook, and formats files in VS Code with the extension for Linux.
 
 Run the quick checks locally with:
 

@@ -145,6 +145,13 @@ jobs:
           python packaging/native_packages.py --binary "$exe" --target "${{ matrix.target }}" --output native || exit $?
       - name: Verify offline ZIP and npm installation
         run: python packaging/smoke_native.py --output native --target "${{ matrix.target }}" --main npm-main
+      - name: Set up Homebrew
+        if: ${{ !contains(matrix.target, 'windows') }}
+        # This action has no versions, only a main branch.
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c
+      - name: Verify the Homebrew installation
+        if: ${{ !contains(matrix.target, 'windows') }}
+        run: python packaging/homebrew_smoke.py --output native --target "${{ matrix.target }}"
       - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.target }}
@@ -186,42 +193,6 @@ jobs:
       - run: python -m pip install pre-commit
       - name: Run the hook on a file in a new repository
         run: python packaging/smoke_hook.py
-
-  homebrew:
-    # Installs the formula of a release, with the ZIPs of this run.
-    needs: wheels
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@v8
-        with:
-          path: assets
-          pattern: binary-*
-          merge-multiple: true
-      - name: Render, check, install and test the formula
-        shell: bash
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-          # Homebrew reads the version from the URL, as it does for a release.
-          release="$RUNNER_TEMP/releases/download/v$version"
-          mkdir -p "$release" || exit $?
-          cp assets/*.zip "$release/" || exit $?
-          brew tap-new --no-git ekgf/smoke || exit $?
-          formula="$(brew --repository ekgf/smoke)/Formula/graphfmt.rb"
-          python packaging/homebrew_formula.py --assets assets \
-            --base "file://$release" --output "$formula" || exit $?
-          # Newer Homebrew refuses formulae from untrusted taps; older has no `trust`.
-          brew trust ekgf/smoke 2>/dev/null || true
-          brew style ekgf/smoke/graphfmt || exit $?
-          brew install ekgf/smoke/graphfmt || exit $?
-          brew test ekgf/smoke/graphfmt || exit $?
-          python packaging/smoke_format.py "$(brew --prefix)/bin/graphfmt" || exit $?
 
   vscode:
     # The extension for VS Code, with the executables of the ZIPs of this run.
@@ -293,7 +264,7 @@ jobs:
   github-release:
     # Release assets named as [package.metadata.binstall] expects them.
     if: startsWith(github.ref, 'refs/tags/v') && needs.release-gate.outputs.open == 'true'
-    needs: [release-gate, test, fibo, packaging, wheels, homebrew]
+    needs: [release-gate, test, fibo, packaging, wheels]
     runs-on: ubuntu-latest
     permissions:
       contents: write
