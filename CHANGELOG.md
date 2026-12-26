@@ -6,6 +6,9 @@
   them, are formatted, and lose the mark. graphfmt refused them, and only read the mark
   in RDF/XML.
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
+- **An extension for VS Code** formats Turtle and RDF/XML files and marks errors
+  while you type. graphfmt is inside. See
+  [Editors](https://ekgf.org/graphfmt/editors/).
 
 ## 0.0.2 (2026-12-26)
 - **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and

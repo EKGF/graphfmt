@@ -1,0 +1,313 @@
+/** Runs inside VS Code, with the packaged extension installed. `run.ts` prepares the workspace. */
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { copyFile, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import {
+  ConfigurationTarget,
+  commands,
+  type Diagnostic,
+  EndOfLine,
+  extensions,
+  languages,
+  type TextDocument,
+  type TextEdit,
+  window,
+  workspace,
+} from 'vscode';
+
+const TIMEOUT_MS = 20_000;
+
+type Test = readonly [name: string, body: () => Promise<void>];
+
+function inWorkspace(name: string): string {
+  const folder = workspace.workspaceFolders?.[0];
+  assert.ok(folder, 'a folder is open');
+  return join(folder.uri.fsPath, name);
+}
+
+async function open(name: string): Promise<TextDocument> {
+  return workspace.openTextDocument(inWorkspace(name));
+}
+
+async function until<T>(what: string, attempt: () => T | Promise<T>): Promise<NonNullable<T>> {
+  const end = Date.now() + TIMEOUT_MS;
+  while (Date.now() < end) {
+    const result = await attempt();
+    if (result) {
+      return result;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`Waited too long until ${what}`);
+}
+
+async function edits(document: TextDocument): Promise<TextEdit[] | undefined> {
+  return commands.executeCommand('vscode.executeFormatDocumentProvider', document.uri, {
+    tabSize: 4,
+    insertSpaces: true,
+  });
+}
+
+/** Formats as a person does, and saves. */
+async function formatAndSave(name: string): Promise<Buffer> {
+  const document = await open(name);
+  await window.showTextDocument(document);
+  // This command of VS Code cannot return a change of the line ends.
+  if (document.eol === EndOfLine.LF) {
+    await until(`${name} has a formatter`, async () => (await edits(document))?.length);
+  }
+  await commands.executeCommand('editor.action.formatDocument');
+  assert.ok(await document.save(), `${name} is saved`);
+  return readFile(document.uri.fsPath);
+}
+
+/** The text after these edits. VS Code splits an edit into the parts that really change. */
+function apply(document: TextDocument, changes: readonly TextEdit[]): string {
+  return changes
+    .map(({ range, newText }) => ({
+      start: document.offsetAt(range.start),
+      end: document.offsetAt(range.end),
+      newText,
+    }))
+    .sort((one, other) => other.start - one.start)
+    .reduce(
+      (text, { start, end, newText }) => text.slice(0, start) + newText + text.slice(end),
+      document.getText(),
+    );
+}
+
+/** What the fake server says that it was told. */
+async function told(document: TextDocument): Promise<Record<string, unknown>> {
+  const changes = await until('the server answers', async () => {
+    const found = await edits(document);
+    return found?.length ? found : undefined;
+  });
+  const [line] = apply(document, changes).split('\n');
+  return JSON.parse(line ?? '') as Record<string, unknown>;
+}
+
+/** Runs the graphfmt inside the extension, as a person does in a terminal. */
+async function command(...args: readonly string[]): Promise<void> {
+  const extension = extensions.getExtension('EKGF.graphfmt');
+  assert.ok(extension);
+  await promisify(execFile)(join(extension.extensionPath, 'server', 'graphfmt'), args);
+}
+
+/** The bytes that the command makes of a file, which stays as it is. */
+async function formattedByCommand(name: string, ...options: readonly string[]): Promise<Buffer> {
+  const copy = inWorkspace(`copy-of-${name}`);
+  await copyFile(inWorkspace(name), copy);
+  await command(...options, copy);
+  return readFile(copy);
+}
+
+const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
+
+const fake: Test[] = [
+  [
+    'nothing runs until a graph file is open',
+    async () => {
+      const document = await open('other.xml');
+      assert.equal(document.languageId, 'xml');
+      await extensions.getExtension('EKGF.graphfmt')?.activate();
+      assert.equal((await edits(document))?.length ?? 0, 0);
+    },
+  ],
+  [
+    'Turtle and RDF/XML are formatted, saved or not, with the default settings',
+    async () => {
+      const languageIds = { 'a.ttl': 'turtle', 'b.rdf': 'xml', 'c.owl': 'turtle' };
+      for (const [name, languageId] of Object.entries(languageIds)) {
+        const document = await open(name);
+        assert.equal(document.languageId, languageId, name);
+        assert.deepEqual(await told(document), { initial: DEFAULTS, languageId });
+      }
+      const unsaved = await workspace.openTextDocument({ language: 'turtle', content: 'x' });
+      assert.equal((await told(unsaved))['languageId'], 'turtle');
+    },
+  ],
+  [
+    'other XML files are left alone, also while the server runs',
+    async () => {
+      assert.equal((await edits(await open('other.xml')))?.length ?? 0, 0);
+    },
+  ],
+  [
+    'errors are shown while typing',
+    async () => {
+      const document = await open('a.ttl');
+      const editor = await window.showTextDocument(document);
+      await editor.edit((edit) => edit.insert(document.positionAt(0), 'ERROR\n'));
+      const [error] = await until<Diagnostic[] | undefined>('the error is shown', () => {
+        const found = languages.getDiagnostics(document.uri);
+        return found.length ? found : undefined;
+      });
+      assert.equal(error?.source, 'graphfmt');
+      await commands.executeCommand('undo');
+      await until('the error is gone', () => !languages.getDiagnostics(document.uri).length);
+    },
+  ],
+  [
+    'a changed setting reaches the server',
+    async () => {
+      const settings = workspace.getConfiguration('graphfmt');
+      await settings.update('layout', 'fibo', ConfigurationTarget.Global);
+      const document = await open('b.rdf');
+      await until('the server knows', async () => (await told(document))['changed']);
+      assert.deepEqual((await told(document))['changed'], {
+        graphfmt: { ...DEFAULTS, layout: 'fibo' },
+      });
+      await settings.update('layout', undefined, ConfigurationTarget.Global);
+    },
+  ],
+  [
+    'a setting that changes while the server starts is not lost',
+    async () => {
+      const settings = workspace.getConfiguration('graphfmt');
+      const own = settings.get<string>('path');
+      const document = await open('b.rdf');
+      await settings.update('path', process.env['GRAPHFMT_SLOW'], ConfigurationTarget.Global);
+      // Now the program is running, and has not answered yet.
+      await until('the slow server has been started', () =>
+        stat(`${process.env['GRAPHFMT_SLOW']}.started`).catch(() => undefined),
+      );
+      await settings.update('comments', 'keep', ConfigurationTarget.Global);
+      await until('the server knows', async () => (await told(document))['changed']);
+      assert.deepEqual(await told(document), {
+        initial: DEFAULTS,
+        changed: { graphfmt: { ...DEFAULTS, comments: 'keep' } },
+        languageId: 'xml',
+      });
+      await settings.update('comments', undefined, ConfigurationTarget.Global);
+      await settings.update('path', own, ConfigurationTarget.Global);
+      await until('the first server is back', async () => !(await told(document))['changed']);
+    },
+  ],
+  [
+    'a file with CRLF gets the line ends that graphfmt writes',
+    async () => {
+      const document = await open('crlf.ttl');
+      assert.equal(document.eol, EndOfLine.CRLF);
+      const saved = await formatAndSave('crlf.ttl');
+      assert.match(saved.toString(), /\nformatted\n$/);
+      assert.ok(!saved.includes('\r'));
+    },
+  ],
+  [
+    'a program that is too old stops nothing, and the next one is used at once',
+    async () => {
+      const settings = workspace.getConfiguration('graphfmt');
+      const own = settings.get<string>('path');
+      const document = await open('a.ttl');
+      await settings.update('path', process.env['GRAPHFMT_TOO_OLD'], ConfigurationTarget.Global);
+      await until('the server is gone', async () => !(await edits(document))?.length);
+      await settings.update('path', own, ConfigurationTarget.Global);
+      assert.equal((await told(document))['languageId'], 'turtle');
+    },
+  ],
+];
+
+const real: Test[] = [
+  [
+    'the workspace is not trusted',
+    async () => {
+      assert.equal(workspace.isTrusted, false);
+    },
+  ],
+  [
+    'the graphfmt in the extension formats each syntax as the command does',
+    async () => {
+      for (const name of ['order.ttl', 'entities.rdf', 'entities.owl']) {
+        const formatted = await formatAndSave(name);
+        assert.equal(
+          formatted.toString(),
+          await readFile(inWorkspace(`expected/${name}`), 'utf8'),
+          name,
+        );
+      }
+    },
+  ],
+  [
+    'a file with CRLF is saved as the command writes it, and passes its check',
+    async () => {
+      for (const name of ['crlf.ttl', 'only-line-ends.ttl', 'long-strings.ttl', 'crlf.rdf']) {
+        assert.ok((await readFile(inWorkspace(name))).includes('\r\n'), name);
+        const expected = await formattedByCommand(name);
+        assert.deepEqual(await formatAndSave(name), expected, name);
+        await command('--check', inWorkspace(name));
+      }
+    },
+  ],
+  [
+    'format on save does the same',
+    async () => {
+      const editor = workspace.getConfiguration('editor');
+      await editor.update('formatOnSave', true, ConfigurationTarget.Global);
+      const name = 'on-save.ttl';
+      const document = await open(name);
+      const shown = await window.showTextDocument(document);
+      // VS Code saves only what changed; the command ignores this space.
+      await shown.edit((edit) => edit.insert(document.lineAt(0).range.end, ' '));
+      const expected = await formattedByCommand(name);
+      assert.ok(await document.save());
+      assert.deepEqual(await readFile(document.uri.fsPath), expected);
+      await editor.update('formatOnSave', undefined, ConfigurationTarget.Global);
+    },
+  ],
+  [
+    'the FIBO layout ends lines the same way',
+    async () => {
+      const settings = workspace.getConfiguration('graphfmt');
+      await settings.update('layout', 'fibo', ConfigurationTarget.Global);
+      const expected = await formattedByCommand('fibo.rdf', '--fibo');
+      assert.deepEqual(await formatAndSave('fibo.rdf'), expected);
+      await settings.update('layout', undefined, ConfigurationTarget.Global);
+    },
+  ],
+  [
+    'a file that graphfmt leaves alone or refuses keeps its line ends',
+    async () => {
+      for (const name of ['excluded.ttl', 'other.xml', 'broken-crlf.ttl']) {
+        const document = await open(name);
+        const before = await readFile(document.uri.fsPath);
+        await window.showTextDocument(document);
+        await commands.executeCommand('editor.action.formatDocument');
+        assert.equal(document.eol, EndOfLine.CRLF, name);
+        assert.equal(document.isDirty, false, name);
+        assert.deepEqual(await readFile(document.uri.fsPath), before, name);
+      }
+    },
+  ],
+  [
+    'an error in a file is shown, and the file stays as it is',
+    async () => {
+      const document = await open('broken.ttl');
+      await until('the error is shown', () => languages.getDiagnostics(document.uri).length);
+      const before = document.getText();
+      await window.showTextDocument(document);
+      await commands.executeCommand('editor.action.formatDocument');
+      assert.equal(document.getText(), before);
+    },
+  ],
+  [
+    'the settings of the workspace never choose the program',
+    async () => {
+      assert.equal(workspace.getConfiguration('graphfmt').get('path'), '');
+      await assert.rejects(stat(inWorkspace('it-ran')));
+    },
+  ],
+];
+
+export async function run(): Promise<void> {
+  const tests = process.env['GRAPHFMT_SCENARIO'] === 'real' ? real : fake;
+  for (const [name, body] of tests) {
+    await body().catch((error: unknown) => {
+      // VS Code prints only the outer error.
+      console.error(error);
+      throw new Error(`FAILED: ${name}`, { cause: error });
+    });
+    console.log(`passed: ${name}`);
+  }
+}

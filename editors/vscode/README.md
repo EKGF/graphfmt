@@ -1,0 +1,85 @@
+# graphfmt for VS Code
+
+Before:
+
+```turtle
+@prefix schema: <http://schema.org/> .
+@prefix ex: <http://example.com/shop#> .
+ex:teapot schema:price 40 ; a schema:Product ; schema:name "Teapot"@en .
+```
+
+After _Format Document_:
+
+```turtle
+PREFIX ex: <http://example.com/shop#>
+PREFIX schema: <http://schema.org/>
+
+ex:teapot a schema:Product ;
+    schema:name "Teapot"@en ;
+    schema:price 40 ;
+.
+```
+
+The same graph always gives the same file. So a small change in a graph is a small change in the
+file, and is easy to review.
+
+graphfmt formats Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`) with any RDF in them: data,
+vocabularies, SHACL shapes and ontologies. It also marks errors in the syntax while you type.
+There is nothing else to install.
+
+## Use it
+
+Open a file and run **Format Document** from the Command Palette, or press `Shift+Alt+F`
+(`Shift+Option+F` on a Mac, `Ctrl+Shift+I` on Linux).
+
+> **Remarks become part of your graph.** A comment above a subject becomes a
+> `skos:editorialNote` of that subject, and is published with your graph. To keep comments as they
+> are, set `graphfmt.comments` to `keep`. [More about comments](https://ekgf.org/graphfmt/comments/)
+
+## Format when you save
+
+graphfmt does not switch this on for you. For Turtle, add these lines to your `settings.json`:
+
+```json
+"[turtle]": {
+  "editor.formatOnSave": true, "editor.defaultFormatter": "EKGF.graphfmt"
+}
+```
+
+For RDF/XML, add the same lines for `"[xml]"`, the language that VS Code gives to `.rdf` and
+`.owl` files. graphfmt never touches other XML files. If you have another formatter for those,
+leave out `editor.defaultFormatter`; VS Code then asks which one to use.
+
+## Settings
+
+| Setting                     | Values                    |                                                                                                                                                        |
+| --------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `graphfmt.layout`           | `canonical`, `fibo`       | [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/), or for RDF/XML files [the layout of FIBO](https://ekgf.org/graphfmt/fibo-layout/) |
+| `graphfmt.comments`         | `notes`, `keep`, `remove` | [What happens to comments](https://ekgf.org/graphfmt/comments/)                                                                                        |
+| `graphfmt.overridePrefixes` | `false`, `true`           | Use the prefixes of the [`.namespaces` files](https://ekgf.org/graphfmt/namespaces/) also where a file declares others                                 |
+| `graphfmt.path`             | empty                     | The full path of your own graphfmt, in place of the one in this extension                                                                              |
+
+`fibo` works only for RDF/XML, and only with the defaults of `graphfmt.comments` and
+`graphfmt.overridePrefixes`.
+
+The version of the extension is the version of the graphfmt in it. If your team also checks files
+[in CI or with pre-commit](https://ekgf.org/graphfmt/automation/), use the same version there.
+
+## Good to know
+
+- **Other extensions.** graphfmt works beside the extensions that colour Turtle or complete terms.
+  It has no colours of its own.
+- **Line ends.** graphfmt ends lines with LF on every system, so the extension changes a file with
+  CRLF. If Git brings CRLF back on Windows (`core.autocrlf`), add
+  `*.ttl text eol=lf` to your `.gitattributes`, and the same for `*.rdf` and `*.owl`.
+- **Byte order mark.** `graphfmt --check` refuses a file that starts with one. VS Code writes it back
+  at every save, and an extension cannot stop that. If the status bar says _UTF-8 with BOM_, click
+  it and choose _Save with Encoding_, then _UTF-8_. Once is enough.
+- **Restricted Mode.** Formatting works there too. A workspace can never choose the program that
+  graphfmt runs.
+- **Privacy.** The extension uses no network and collects nothing.
+- **Systems.** Windows and Linux (glibc 2.28 or newer) on x64 and ARM64, and macOS on Apple
+  silicon. There is no package for other systems.
+
+If something goes wrong, open _Output_ and choose _graphfmt_. Then
+[tell us](https://github.com/EKGF/graphfmt/issues).

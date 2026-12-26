@@ -1,0 +1,1 @@
+{ "scopeName": "source.turtle", "patterns": [{ "match": "#.*$", "name": "comment.line.turtle" }] }

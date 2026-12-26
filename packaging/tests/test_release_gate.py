@@ -49,7 +49,8 @@ class ReleaseGateTests(unittest.TestCase):
                     self.assertIn('name: github-pages', job)
                     continue
                 if not re.search(r': write|write-all|secrets\.|(?m:^    environment:)', job):
-                    self.assertNotRegex(job, r'publish_npm|cargo publish|gh release|pypi-publish')
+                    self.assertNotRegex(job, r'publish_npm|cargo publish|gh release|pypi-publish'
+                                              r'|vsce publish|ovsx publish')
                     continue
                 guarded.add(name)
                 condition = re.search(r'(?m)^    if: (.*)$', job).group(1)
@@ -59,7 +60,8 @@ class ReleaseGateTests(unittest.TestCase):
                 if workflow.name == 'ci.yml':
                     self.assertIn('needs: [release-gate, test, fibo, packaging, ', job, name)
         self.assertEqual(guarded, {'release', 'github-release', 'publish-pypi',
-                                   'publish-npm', 'publish-crates'})
+                                   'publish-npm', 'publish-crates', 'github-release-vscode',
+                                   'publish-vs-marketplace', 'publish-open-vsx'})
 
     def test_cargo_enforces_the_same_key(self):
         if release_gate.is_open():

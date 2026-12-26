@@ -1,0 +1,141 @@
+{
+  "name": "graphfmt",
+  "displayName": "graphfmt: Turtle and RDF/XML formatter",
+  "description": "Format Turtle and RDF/XML files. The same graph always gives the same file, so changes are easy to review.",
+  "version": "0.0.0",
+  "publisher": "EKGF",
+  "license": "MIT",
+  "homepage": "https://ekgf.org/graphfmt/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EKGF/graphfmt.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/EKGF/graphfmt/issues"
+  },
+  "categories": [
+    "Formatters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "rdf",
+    "turtle",
+    "rdf-xml",
+    "owl",
+    "shacl",
+    "formatter"
+  ],
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "files": [
+    "dist/",
+    "server/",
+    "language-configuration.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE.md"
+  ],
+  "activationEvents": [
+    "onLanguage:xml",
+    "onLanguage:rdfxml"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Files are formatted as usual. A workspace can never choose the program that graphfmt runs.",
+      "restrictedConfigurations": [
+        "graphfmt.path"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "graphfmt runs as a program that reads files on disk."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "turtle",
+        "aliases": [
+          "Turtle"
+        ],
+        "extensions": [
+          ".ttl"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "configuration": {
+      "title": "graphfmt",
+      "properties": {
+        "graphfmt.layout": {
+          "type": "string",
+          "enum": [
+            "canonical",
+            "fibo"
+          ],
+          "enumDescriptions": [
+            "The canonical layout, for Turtle and RDF/XML.",
+            "For RDF/XML files: the layout that rdf-toolkit 2.0 writes for FIBO."
+          ],
+          "default": "canonical",
+          "order": 1,
+          "markdownDescription": "How formatted files look. See [the layouts](https://ekgf.org/graphfmt/usage/)."
+        },
+        "graphfmt.comments": {
+          "type": "string",
+          "enum": [
+            "notes",
+            "keep",
+            "remove"
+          ],
+          "enumDescriptions": [
+            "A remark above a subject becomes a skos:editorialNote of that subject, in the graph.",
+            "Every comment stays a comment.",
+            "All comments are left out."
+          ],
+          "default": "notes",
+          "order": 2,
+          "markdownDescription": "What happens to comments. Notes are published with your graph. See [Comments](https://ekgf.org/graphfmt/comments/)."
+        },
+        "graphfmt.overridePrefixes": {
+          "type": "boolean",
+          "default": false,
+          "order": 3,
+          "markdownDescription": "Use the prefixes of the `.namespaces` files also where a file declares others. See [Namespaces](https://ekgf.org/graphfmt/namespaces/)."
+        },
+        "graphfmt.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "order": 4,
+          "markdownDescription": "The full path of your own `graphfmt` executable. Leave it empty to use the one in this extension."
+        }
+      }
+    }
+  },
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit && biome ci .",
+    "test": "node --test tests/unit/*.test.ts",
+    "test:integration": "node tests/integration/run.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "24.19.5",
+    "@types/vscode": "1.100.0",
+    "@vscode/test-electron": "4.0.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "ovsx": "1.5.0",
+    "typescript": "7.1.2",
+    "vscode-languageclient": "12.0.0"
+  }
+}

@@ -17,6 +17,8 @@ graphfmt shop.ttl
 This installs graphfmt with [uv](https://docs.astral.sh/uv/getting-started/installation/)
 and formats a file. Any other way on this page gives you the same command.
 
+For VS Code there is [an extension](editors.md#vs-code) with graphfmt inside.
+
 ## Install with uv
 
 To run graphfmt once, without installing it:
