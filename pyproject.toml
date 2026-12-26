@@ -5,13 +5,13 @@ build-backend = "maturin"
 [project]
 name = "graphfmt"
 dynamic = ["version"]
-description = "Canonical formatter for graph files (RDF data, vocabularies, ontologies): small diffs"
+description = "A formatter and converter for graph files: RDF data, vocabularies, SHACL shapes and ontologies"
 readme = "packaging/PYPI_README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md"]
 authors = [{name = "Jacobus Geluk", email = "jacobus.geluk@ekgf.org"}]
-keywords = ["rdf", "owl", "ontology", "formatter", "rdf-xml", "pre-commit"]
+keywords = ["rdf", "owl", "ontology", "formatter", "converter", "turtle", "rdf-xml", "pre-commit"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",

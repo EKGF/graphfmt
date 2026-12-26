@@ -1,6 +1,6 @@
 ---
 title: "graphfmt"
-description: "A formatter for graph files. It works on any RDF: data, vocabularies, SHACL shapes and ontologies. A small change is a small diff."
+description: "A formatter and converter for graph files. It works on any RDF: data, vocabularies, SHACL shapes and ontologies. A small change is a small diff."
 permalink: /
 nav_order: 1
 grapharch:
@@ -19,9 +19,10 @@ EKGF tool
 
 # graphfmt
 
-A formatter for graph files. A small change to a graph becomes a small diff.
+A formatter and converter for graph files. A small change to a graph becomes a small diff.
 
-It works on any RDF: data, vocabularies, SHACL shapes and ontologies.
+It works on any RDF: data, vocabularies, SHACL shapes and ontologies. It converts Turtle to
+RDF/XML and back, and web pages with RDFa to either of them.
 
 [Why](why.md) [Install](install.md) [Usage](usage.md) [Source on GitHub](https://github.com/EKGF/graphfmt)
 
@@ -69,6 +70,8 @@ Change the color of the lamp in any tool, format again, and the diff is one line
      schema:name "Desk lamp" ;
 ```
 
+To [convert a file](convert.md), name the new one: `graphfmt shop.rdf --output shop.ttl`.
+
 ## Principles
 
 ### [One graph, one document](principle-one-graph-one-document.md)
@@ -92,6 +95,7 @@ The tests cover the W3C's own test files and all of FIBO, a large financial onto
 - [Why format graph files](why.md)
 - [The canonical layout](canonical-layout.md), for Turtle and RDF/XML
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
+- [Convert a file](convert.md)
 - [CI and pre-commit](automation.md)
 - [Editors](editors.md)
 - [Planned features](planned.md)

@@ -1,12 +1,13 @@
 # graphfmt
 
-A formatter for graph files. It works on any RDF: data, vocabularies, SHACL shapes
-and ontologies. It writes one document for one graph, whatever the order of the
-statements in the file, so that a small change is a small diff, whichever tool
+A formatter and converter for graph files. It works on any RDF: data, vocabularies,
+SHACL shapes and ontologies. It writes one document for one graph, whatever the order
+of the statements in the file, so that a small change is a small diff, whichever tool
 saved it.
 
 It formats Turtle and RDF/XML in its own canonical form, and RDF/XML also in the
-layout that FIBO uses.
+layout that FIBO uses. It converts Turtle to RDF/XML and back, and web pages with RDFa
+to either of them.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
 

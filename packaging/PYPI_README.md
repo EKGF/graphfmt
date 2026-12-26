@@ -1,14 +1,16 @@
 # graphfmt
 
-A formatter for graph files. It works on any RDF: data, vocabularies, SHACL shapes
-and ontologies. It writes one document for one graph, whatever the order of the
-statements in the file, so that a small change is a small diff, whichever tool
+A formatter and converter for graph files. It works on any RDF: data, vocabularies,
+SHACL shapes and ontologies. It writes one document for one graph, whatever the order
+of the statements in the file, so that a small change is a small diff, whichever tool
 saved it. The package installs the `graphfmt` command.
 
 ```sh
 uv tool install graphfmt
 graphfmt data.ttl                      # rewrite the file in place
 graphfmt --check data.ttl              # exit with code 1 if it would change
+graphfmt shop.rdf --output shop.ttl    # RDF/XML to Turtle, or back
+graphfmt shop.html --output shop.ttl   # the RDFa of a web page to Turtle
 graphfmt --fibo ontology.rdf           # RDF/XML in the layout of FIBO
 ```
 
