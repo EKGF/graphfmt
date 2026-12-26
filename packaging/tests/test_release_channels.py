@@ -22,6 +22,15 @@ class ReleaseChannelsTests(unittest.TestCase):
         self.assertIn('python packaging/publish_npm.py', publish)
         self.assertIn('assets/*.sha256', workflow)
 
+    def test_a_release_needs_the_homebrew_test_of_each_build_machine(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        wheels = workflow.split('\n  wheels:', 1)[1].split('\n  sources:', 1)[0]
+        condition = "if: ${{ !contains(matrix.target, 'windows') }}\n"
+        self.assertIn(condition + '        run: python packaging/homebrew_smoke.py', wheels)
+        self.assertNotIn('continue-on-error', wheels)
+        release = workflow.split('\n  github-release:', 1)[1].split('\n  publish-npm:', 1)[0]
+        self.assertIn('needs: [release-gate, test, fibo, packaging, wheels]', release)
+
     def test_readme_recommends_uv_before_pip(self):
         text = (ROOT / 'README.md').read_text()
         self.assertLess(text.index('uv tool install graphfmt'), text.index('python -m pip install'))

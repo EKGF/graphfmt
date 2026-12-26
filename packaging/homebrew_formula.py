@@ -6,6 +6,8 @@ import argparse
 import hashlib
 from pathlib import Path
 
+from native_packages import PLATFORMS
+
 FORMULA = '''class Graphfmt < Formula
   desc "Formatter for graph files: RDF data, vocabularies and ontologies"
   homepage "https://ekgf.org/graphfmt/"
@@ -41,15 +43,27 @@ end
 '''
 
 
-def render(assets, base):
-    def digest(target):
-        return hashlib.sha256((assets / f'graphfmt-{target}.zip').read_bytes()).hexdigest()
+TARGETS = [item['target'] for item in PLATFORMS if item['os'] != 'win32']
 
+
+def checksum(assets, target):
+    """The checksum of an archive, which must be the one that its build recorded."""
+    archive = assets / f'graphfmt-{target}.zip'
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    recorded = Path(f'{archive}.sha256').read_text(encoding='utf-8').split()
+    if recorded != [digest, archive.name]:
+        raise ValueError(f'{archive.name} is not the archive that was built and tested: '
+                         f'expected {recorded}, got {digest}')
+    return digest
+
+
+def render(checksums, base):
+    """`checksums` has the checksum of the archive for each of TARGETS."""
     return FORMULA.format(
         base=base.rstrip('/'),
-        darwin_arm=digest('aarch64-apple-darwin'),
-        linux_arm=digest('aarch64-unknown-linux-gnu'),
-        linux_intel=digest('x86_64-unknown-linux-gnu'),
+        darwin_arm=checksums['aarch64-apple-darwin'],
+        linux_arm=checksums['aarch64-unknown-linux-gnu'],
+        linux_intel=checksums['x86_64-unknown-linux-gnu'],
     )
 
 
@@ -59,4 +73,5 @@ if __name__ == '__main__':
     parser.add_argument('--base', required=True, help='the URL of the directory with the ZIPs')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    args.output.write_text(render(args.assets, args.base), encoding='utf-8')
+    formula = render({target: checksum(args.assets, target) for target in TARGETS}, args.base)
+    args.output.write_text(formula, encoding='utf-8')
