@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Notation3 files, with their rules.** `graphfmt rules.n3` puts a rule such as
+  `{ ?p a :Bargain } => { ?p :isPopular true } .` in one layout. The order of the
+  statements and all comments stay as you wrote them. `--check` and the language server
+  know the format too. See [Notation3](https://ekgf.org/graphfmt/notation3/).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle or RDF/XML. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which

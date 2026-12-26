@@ -2,7 +2,7 @@
 title: "Use as a library"
 description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
-nav_order: 13
+nav_order: 14
 grapharch:
   subject: urn:graphfmt:website:page:library
 ---

@@ -1,0 +1,12 @@
+# About this file
+
+@prefix : <#> .
+@prefix b: <http://example.com/b#> . # sparql style
+# used below
+@prefix z: <http://example.com/z#> .
+
+<http://example.com/a> <http://example.com/p> 1 .
+
+z:a z:b z:c .
+
+b:a :b z:c .

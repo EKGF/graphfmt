@@ -238,6 +238,8 @@ mod tests {
                 Some(Syntax::Turtle),
             ),
             ("file:///a/b.rdf", "xml", Some(Syntax::RdfXml)),
+            ("file:///a/b.n3", "plaintext", Some(Syntax::N3)),
+            ("untitled:Untitled-1", "n3", Some(Syntax::N3)),
             ("file:///a/b.OWL", "turtle", Some(Syntax::RdfXml)),
             ("file:///a/b.xml", "xml", None),
             ("file:///a/pom.xml", "turtle", None),

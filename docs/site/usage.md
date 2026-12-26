@@ -1,6 +1,6 @@
 ---
 title: "Usage"
-description: "How to format Turtle and RDF/XML files with graphfmt, check them without changing them, and use standard input and output."
+description: "How to format Turtle, RDF/XML and Notation3 files with graphfmt, check them without changing them, and use standard input and output."
 permalink: /usage/
 nav_order: 4
 grapharch:
@@ -31,12 +31,13 @@ touched, so its modification time stays the same.
 | --- | --- | --- |
 | Turtle | `graphfmt shop.ttl` | [The canonical layout](canonical-layout.md) |
 | RDF/XML | `graphfmt shop.rdf` | [The canonical layout](canonical-layout.md#rdfxml) |
+| Notation3 | `graphfmt rules.n3` | [The layout for Notation3](notation3.md) |
 | RDF/XML | `graphfmt --fibo ontology.rdf` | [The FIBO layout](fibo-layout.md) |
 
 ### Which syntax
 
-The name of the file tells: `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml` are
-RDF/XML. `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
+The name of the file tells: `.ttl` is Turtle, `.n3` is Notation3, and `.rdf`,
+`.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
 [only read](convert.md#get-the-graph-of-a-web-page). If a name says something else, or
 nothing, use `--syntax`:
 
@@ -102,6 +103,8 @@ file has no base, because it does not need one.
 - A base in the file wins over `--base`. If it is relative itself, it is resolved against
   `--base`.
 - `--base` is for one file at a time. `--fibo` does not take it: put `xml:base` in the file.
+- [Notation3](notation3.md#what-stays-and-what-changes) files keep their relative IRIs, so
+  graphfmt refuses `--base` for them.
 - In [an editor](editors.md), add the base to the file.
 - [Web pages](convert.md#tell-the-address-of-the-page) need their address more often.
 
@@ -137,6 +140,9 @@ of memory, and on disk beyond that, in the directory for temporary files. One
 subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nest up to
 512 levels deep.
 
+[Notation3](notation3.md) keeps your order, so nothing is sorted, and one statement can be as
+long as you like. The text waits on disk until graphfmt has checked it.
+
 ## Options
 
 `graphfmt namespaces` has [its own page](namespaces.md#create-the-file), and so does
@@ -146,9 +152,9 @@ subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nes
 | --- | --- |
 | `--fibo` | Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO |
 | `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
-| `--to <SYNTAX>` | The syntax of the output, `turtle` or `rdf-xml`, if its name does not tell |
-| `--syntax <SYNTAX>` | Read `turtle` or `rdf-xml`, whatever the name of the file. Not with `--fibo` |
-| `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo` |
+| `--to <SYNTAX>` | The syntax of the output, `turtle`, `rdf-xml` or `n3`, if its name does not tell |
+| `--syntax <SYNTAX>` | Read `turtle`, `rdf-xml` or `n3`, whatever the name of the file. Not with `--fibo` |
+| `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo`, and not for Notation3 |
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |
 | `--override-prefixes` | Use [the prefixes of the `.namespaces` files](namespaces.md#use-the-same-prefixes-everywhere) also where a file declares others. Not with `--fibo` |

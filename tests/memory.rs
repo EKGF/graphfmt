@@ -129,3 +129,24 @@ async fn a_large_turtle_document_is_sorted_on_disk() {
     let peak = peak("large.ttl", &turtle(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
+
+/// Notation3 keeps the order of the author, so nothing is sorted. The document
+/// has one statement with many others in it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_notation3_document_is_streamed() {
+    const CEILING_KIB: u64 = 64 * 1024;
+    let mut text = String::from("@prefix : <http://e.x/> .\n:a :says {\n");
+    for id in 0..4 * SUBJECTS {
+        writeln!(
+            text,
+            "# about number {id}\n{{ ?x :parent :p{id} . ?x a :Person }} => \
+             {{ :p{id} :child ?x }}.\n:p{id} a :Person ; :age {id} ; :knows ( \
+             :p1 [ :likes {id} ] ) .",
+        )
+        .unwrap();
+    }
+    text.push_str("} .\n");
+    let peak = peak("large.n3", &text, &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}

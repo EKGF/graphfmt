@@ -1,0 +1,39 @@
+# Rules for the shop
+# Licence: CC0
+
+# the shop
+@prefix : <http://example.com/shop#>. # ours
+# someone else's
+@prefix math: <http://www.w3.org/2000/10/swap/math#>.
+
+
+##### Prices #####
+
+# cheap things
+{ # when
+  ?p :price ?price .   # in euros
+
+  # less than ten
+  ?price math:lessThan 10
+  # and that is all
+}          # so
+=>
+# then
+{ ?p a :Bargain # hooray
+}. # done
+#{ ?p :old :rule } => { ?p :is :gone }.
+:a :b :c # before the end
+.
+:a # subject
+  :b # verb
+  :c # value
+  , :d # another
+  ; # loose
+  .
+:a :b ( 1 # one
+  2 ) ; :e [ # inside
+  :f 1 # last
+ ] ;
+ # telephone: ask first
+.
+# The end.

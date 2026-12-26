@@ -10,6 +10,8 @@ pub enum Syntax {
     Turtle,
     /// RDF/XML.
     RdfXml,
+    /// Notation3, with its rules. graphfmt cannot convert it.
+    N3,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -20,7 +22,8 @@ pub enum Syntax {
 impl Syntax {
     /// The syntax that the extension of `path` stands for, in upper or lower
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML,
-    /// `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
+    /// `.n3` for Notation3, `.html` and `.htm` for HTML, and `.xhtml` for
+    /// XHTML.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -73,6 +76,7 @@ mod tests {
             ("a.rdf", Some(Syntax::RdfXml), true),
             ("a.owl", Some(Syntax::RdfXml), true),
             ("a.xml", Some(Syntax::RdfXml), false),
+            ("a.n3", Some(Syntax::N3), true),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),

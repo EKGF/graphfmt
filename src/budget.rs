@@ -4,6 +4,7 @@ use {
     crate::DocumentBase,
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
+    rdf_n3_codec::N3TokenReader,
     rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
     rdf_xml_codec::{
@@ -38,6 +39,9 @@ impl FormatBudget {
     const PREFIX_BYTES: usize = 256;
     /// The input buffer and the name cache of the reader.
     const READER_BYTES: usize = 64 * 1024;
+    /// What stands for the address of a document that has none. No name on
+    /// the web ends with `.invalid`.
+    const UNKNOWN: &str = "http://document.invalid/";
 
     /// The bounds of the ordering stage.
     #[must_use]
@@ -132,6 +136,28 @@ impl FormatBudget {
             },
             None => reader,
         }
+    }
+
+    /// A reader for the tokens of a document in Notation3. It needs a base for
+    /// relative IRIs, but they are written as they are.
+    pub(crate) fn n3_reader<R: AsyncRead + Unpin>(
+        &self,
+        source: R,
+    ) -> N3TokenReader<R> {
+        let limits = rdf_n3_codec::ReadLimits {
+            token_bytes: self.event_bytes,
+            prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
+        };
+        let base = Iri::parse(Self::UNKNOWN).expect("the base is an IRI");
+        N3TokenReader::new(source, limits)
+            .with_base(base.into())
+            .with_nesting_limit(Self::MAX_ELEMENT_DEPTH)
+    }
+
+    /// Whether `namespace` is relative in a document in Notation3 that does
+    /// not say its base.
+    pub(crate) fn is_unknown(namespace: &str) -> bool {
+        namespace.starts_with(Self::UNKNOWN)
     }
 
     /// The configuration of the reader for the RDFa in a web page.

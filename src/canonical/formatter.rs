@@ -73,6 +73,14 @@ impl CanonicalFormatter {
         if !to.format().is_writable {
             return Err(FormatError::ReadOnly(to));
         }
+        if base.is_some() && !from.format().takes_base() {
+            return Err(FormatError::UnusedBase(from));
+        }
+        for syntax in [from, to] {
+            if !syntax.format().is_convertible() {
+                return Err(FormatError::NoGraph(syntax));
+            }
+        }
         let budget = &self.budget;
         let settings =
             ReadSettings { length, budget, comments, base: base.as_ref() };

@@ -5,10 +5,11 @@ use {
         ExitCode,
         Omissions,
         Syntax,
-        formats::{rdf_xml, rdfa, turtle},
+        formats::{n3, rdf_xml, rdfa, turtle},
     },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
+    rdf_n3_codec::ReadError as N3ReadError,
     rdf_rdfa_codec::Error as RdfaReadError,
     rdf_structural_model::{DocumentPosition, GraphName},
     rdf_turtle_codec::{
@@ -34,6 +35,9 @@ pub enum SourceError {
     /// It is not RDF/XML, or reading failed.
     #[error(transparent)]
     RdfXml(#[from] RdfXmlReadError),
+    /// It is not Notation3, or reading failed.
+    #[error(transparent)]
+    N3(#[from] N3ReadError),
     /// The page or its RDFa is not valid, or reading failed.
     #[error(transparent)]
     Rdfa(#[from] RdfaReadError),
@@ -46,6 +50,7 @@ impl SourceError {
         match self {
             Self::Turtle(error) => turtle::exit_code(error),
             Self::RdfXml(error) => rdf_xml::exit_code(error),
+            Self::N3(error) => n3::exit_code(error),
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
@@ -58,6 +63,7 @@ impl SourceError {
             Self::Turtle(error) => turtle::unresolved(error),
             Self::RdfXml(error) => rdf_xml::unresolved(error),
             Self::Rdfa(error) => rdfa::unresolved(error),
+            Self::N3(_) => None,
         }
     }
 }
@@ -89,6 +95,18 @@ pub enum FormatError {
     /// The format to write can only be read.
     #[error("graphfmt can read {0}, but not write it")]
     ReadOnly(Syntax),
+    /// The format can hold rules, so a document is more than a graph.
+    #[error(
+        "a file in {0} can have rules, which other formats cannot say, so \
+         graphfmt formats it but does not convert it"
+    )]
+    NoGraph(Syntax),
+    /// A base was given for a format that has no use for one.
+    #[error(
+        "relative IRIs stay as they are in {0}, so graphfmt takes no address \
+         for it"
+    )]
+    UnusedBase(Syntax),
     /// The document has a named graph, and the new format has none.
     #[error(
         "the document has the graph {}, and {} has no named graphs",
@@ -120,6 +138,13 @@ pub enum FormatError {
         read:    u64,
         /// The comments in the new document.
         written: u64,
+    },
+    /// The new document does not say the same. This is a fault of the
+    /// formatter, and better than changing it silently.
+    #[error("the new document would not say the same; please report this")]
+    Changed {
+        /// Where the first difference is in the source.
+        position: DocumentPosition,
     },
     /// The comments on the prefixes of the document are too long.
     #[error("the comments on prefixes take more than {limit} bytes")]
@@ -162,7 +187,8 @@ impl FormatError {
     pub const fn position(&self) -> Option<DocumentPosition> {
         match self {
             Self::Read { position, .. } => *position,
-            Self::Omissions { first, .. } => Some(*first),
+            Self::Omissions { first: position, .. } |
+            Self::Changed { position } => Some(*position),
             _ => None,
         }
     }
@@ -174,7 +200,7 @@ impl FormatError {
             return None;
         };
         error.unresolved()?;
-        let example = syntax.format().base_example;
+        let example = syntax.format().base_example?;
         Some(format!(
             "; add the address of the file as a base, such as {example}"
         ))
@@ -185,7 +211,9 @@ impl FormatError {
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
-            Self::ReadOnly(_) => ExitCode::Usage,
+            Self::ReadOnly(_) | Self::NoGraph(_) | Self::UnusedBase(_) => {
+                ExitCode::Usage
+            },
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
                 SorterError::Io(_) |
@@ -209,6 +237,7 @@ impl FormatError {
             Self::RdfXml(_) |
             Self::NamedGraph { .. } |
             Self::LostComments { .. } |
+            Self::Changed { .. } |
             Self::Omissions { .. } => ExitCode::Form,
         }
     }
