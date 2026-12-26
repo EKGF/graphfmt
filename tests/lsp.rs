@@ -106,6 +106,40 @@ async fn all_agree(root: &str, settings: Value, flags: &[&str], units: Units) {
     editor.quit().await;
 }
 
+/// A dataset, lines, and errors in both.
+#[tokio::test]
+async fn datasets_and_lines_are_what_the_command_makes() {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    let mut editor = Editor::plain(&folder).await;
+    for file in [
+        (
+            "a.trig",
+            include_str!("fixtures/form1/in/graphs.trig"),
+        ),
+        (
+            "a.nq",
+            include_str!("fixtures/form1/in/orders.nq"),
+        ),
+        (
+            "a.nt",
+            "<urn:b> <urn:p> \"1\" .\n<urn:a>  <urn:p> _:b . # one\n",
+        ),
+        ("b.trig", "GRAPH <urn:g> { <urn:a> }"),
+        (
+            "b.nq",
+            "<urn:a> <urn:b> <urn:c> <urn:d> <urn:e> .\n",
+        ),
+        (
+            "b.nt",
+            "<urn:a> <urn:b> <urn:c> .\n<urn:a> <urn:b> 1 .\n",
+        ),
+    ] {
+        agrees(&mut editor, &folder, file, &[], Units::Utf16).await;
+    }
+    editor.quit().await;
+}
+
 #[tokio::test]
 async fn it_agrees_with_the_command_in_form_1() {
     let root = "tests/fixtures/form1/in";

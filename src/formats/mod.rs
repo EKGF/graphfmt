@@ -9,11 +9,15 @@
 //!    prefixes, how it tells its base, and what it cannot hold.
 //! 2. In that folder, implement [`Reader`]. Add it to [`Source`].
 //! 3. Implement [`Writer`] and [`TopWriter`] there, and add them to [`Output`]
-//!    and [`Top`]. A format that is only read has `is_writable: false`. It has
-//!    no writer, so there it gives
+//!    and [`Top`]. In a format with one statement on each line, [`LinesWriter`]
+//!    writes the lines in order, and `LineText` makes them. A format that is
+//!    only read has `is_writable: false`. It has no writer, so there it gives
 //!    [`FormatError::ReadOnly`](crate::FormatError::ReadOnly).
 //! 4. Add the errors of its codec to [`SourceError`](crate::SourceError) and
 //!    [`FormatError`](crate::FormatError), with their exit codes in the folder.
+//!
+//! A format that needs more than the text, such as a mapping to properties of
+//! its own, takes that with its [`ReadSettings`].
 //!
 //! What a statement needs and the format cannot say is an error of its writer,
 //! with exit code 4. Nothing is left out silently.
@@ -24,6 +28,7 @@
 //! [`n3`] have, and uses this stream only to become another format.
 
 mod format;
+pub(crate) mod lines;
 pub(crate) mod n3;
 mod output;
 pub(crate) mod rdf_xml;
@@ -38,7 +43,8 @@ mod writer;
 
 pub use remark::SourceRemark;
 pub(crate) use {
-    format::{CommentMarks, Conversions, Format, PrefixUse},
+    format::{CommentMarks, Conversions, Format, PrefixUse, Unit},
+    lines::{LineText, LinesWriter},
     output::Output,
     reader::{ReadSettings, Reader},
     source::Source,

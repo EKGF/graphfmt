@@ -1,6 +1,6 @@
 ---
 title: "The canonical layout"
-description: "The layout that graphfmt writes for Turtle, TriG and RDF/XML files: one order, one rule for long lines, and what happens to blank nodes and comments."
+description: "The layout that graphfmt writes for Turtle, TriG, N-Triples, N-Quads and RDF/XML files: one order, one rule for long lines, and what happens to blank nodes and comments."
 permalink: /canonical-layout/
 nav_order: 6
 grapharch:
@@ -91,6 +91,30 @@ GRAPH ex:week-52 {
 - **A blank node that is used in two graphs** has one label in both.
 - **A comment above a graph** stays above it, and does not become a note. A remark above a
   subject becomes a note in the graph of that subject.
+
+## N-Triples and N-Quads
+
+These have one statement on each line. `graphfmt orders.nq` writes this:
+
+```text
+<http://example.com/order-1> <http://example.com/buyer> _:c379f317e34c82a0c <http://example.com/week-52> .
+# No buyer yet.
+<http://example.com/order-2> <http://example.com/total> "40" <http://example.com/week-52> .
+_:c379f317e34c82a0c <http://example.com/name> "Pat" . # a regular
+```
+
+- **Every line has the canonical form** that the W3C defines for
+  [N-Triples](https://www.w3.org/TR/rdf12-n-triples/#canonical-ntriples) and
+  [N-Quads](https://www.w3.org/TR/rdf12-n-quads/#canonical-quads) in RDF 1.2: one space
+  between the parts, one way to write each character, and languages in lower case. There is
+  no `VERSION` line.
+- **The lines are in the order of their code points**, and each is there once.
+- **Every blank node has a label**, made from what the node says. The W3C's definition
+  leaves the labels open. The ones of RDF Dataset Canonicalization, `c14n0`, `c14n1` and so
+  on, would give a large diff for a small change, so graphfmt does not use them.
+- **All comments stay comments.** One above a line goes along with that line, and so does one
+  at its end. Those at the top stay there if an empty line follows them. The W3C's canonical
+  form has no comments: `--remove-comments` gives exactly that form.
 
 ## RDF/XML
 

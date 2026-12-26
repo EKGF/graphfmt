@@ -1,7 +1,7 @@
 {
   "name": "graphfmt",
   "displayName": "graphfmt: formatter and converter for graph files",
-  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle, TriG and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review. Also formats Notation3 (N3) rules, in the order that you wrote.",
+  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle, TriG, N-Triples, N-Quads and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review. Also formats Notation3 (N3) rules, in the order that you wrote.",
   "version": "0.0.0",
   "publisher": "EKGF",
   "license": "MIT",
@@ -23,6 +23,8 @@
     "rdf",
     "turtle",
     "trig",
+    "n-triples",
+    "n-quads",
     "n3",
     "notation3",
     "rdf-xml",
@@ -75,7 +77,7 @@
       "explorer/context": [
         {
           "command": "graphfmt.convertTo",
-          "when": "resourceExtname =~ /^\\.(ttl|trig|rdf|owl|html|htm|xhtml)$/i",
+          "when": "resourceExtname =~ /^\\.(ttl|trig|nt|nq|rdf|owl|html|htm|xhtml)$/i",
           "group": "graphfmt"
         }
       ]
@@ -102,6 +104,26 @@
         "configuration": "./language-configuration.json"
       },
       {
+        "id": "ntriples",
+        "aliases": [
+          "N-Triples"
+        ],
+        "extensions": [
+          ".nt"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "nquads",
+        "aliases": [
+          "N-Quads"
+        ],
+        "extensions": [
+          ".nq"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
         "id": "n3",
         "aliases": [
           "Notation3",
@@ -123,7 +145,7 @@
             "fibo"
           ],
           "enumDescriptions": [
-            "The canonical layout, for Turtle, TriG and RDF/XML. Notation3 files have a layout that keeps your order.",
+            "The canonical layout, for Turtle, TriG, N-Triples, N-Quads and RDF/XML. Notation3 files have a layout that keeps your order.",
             "For RDF/XML files: the layout that rdf-toolkit 2.0 writes for FIBO."
           ],
           "default": "canonical",

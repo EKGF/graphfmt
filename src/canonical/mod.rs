@@ -7,10 +7,13 @@ mod check;
 mod comments;
 mod document_comments;
 mod formatter;
+mod graph_names;
 mod intake;
+mod lines;
 mod loose_comments;
 mod omissions;
 mod options;
+mod parts;
 mod prepared;
 
 pub(crate) use carrier::InSyntax;

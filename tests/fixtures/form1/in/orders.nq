@@ -1,0 +1,20 @@
+# Orders of the shop
+# in one file
+
+# No customer yet
+<http://example.org/order-2> <http://example.org/total> "12.50"^^<http://www.w3.org/2001/XMLSchema#decimal> . # to check
+_:pat <http://example.org/name> "Pat\u0020O'Hara" . # the first name counts
+<http://example.org/order-1>   <http://example.org/customer>	_:pat <http://example.org/week-52>.
+# said twice
+<http://example.org/order-1> <http://example.org/customer> _:pat <http://example.org/week-52> . # again
+<http://example.org/order-1> <http://example.org/customer> _:pat <http://example.org/week-52> . # and again
+VERSION "1.2"
+<http://example.org/order-1> <http://example.org/note> "tab\tand \"quotes\"\u0007"@EN-GB <http://example.org/week-52> .
+
+<http://example.org/order-1> <http://example.org/lines> "2"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://example.org/order-1> <http://example.org/label> "one"^^<http://www.w3.org/2001/XMLSchema#string> .
+<http://example.org/week-52> <http://example.org/says> <<( _:pat <http://example.org/is> _:kind )>> _:book .
+_:other <http://example.org/name> "Same" .
+_:another <http://example.org/name> "Same" .
+_:another <http://example.org/knows> _:pat .
+# the end

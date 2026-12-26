@@ -10,7 +10,8 @@ pub enum Comments {
     /// these notes. The comments that the OWL API writes into every file are
     /// left out: the banners of its sections, its own name and version, and the
     /// IRI of a subject above that subject. All other comments stay, as with
-    /// [`Self::Keep`].
+    /// [`Self::Keep`]. N-Triples and N-Quads that stay so keep all comments:
+    /// every line of them stands alone, so none is about a subject.
     ToNotes,
     /// Each one stays with what it belongs to: what follows it if it has a
     /// line of its own, and else what stands before it on its line.

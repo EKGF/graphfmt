@@ -5,10 +5,11 @@ use {
         ExitCode,
         Omissions,
         Syntax,
-        formats::{n3, rdf_xml, rdfa, turtle},
+        formats::{lines, n3, rdf_xml, rdfa, turtle},
     },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
+    rdf_line_codec::{LineError, WriteError},
     rdf_n3_codec::ReadError as N3ReadError,
     rdf_rdfa_codec::Error as RdfaReadError,
     rdf_structural_model::{DocumentPosition, GraphName},
@@ -38,6 +39,9 @@ pub enum SourceError {
     /// It is not Notation3, or reading failed.
     #[error(transparent)]
     N3(#[from] N3ReadError),
+    /// It is not N-Triples or N-Quads, or reading failed.
+    #[error(transparent)]
+    Lines(#[from] LineError),
     /// The page or its RDFa is not valid, or reading failed.
     #[error(transparent)]
     Rdfa(#[from] RdfaReadError),
@@ -51,6 +55,7 @@ impl SourceError {
             Self::Turtle(error) => turtle::exit_code(error),
             Self::RdfXml(error) => rdf_xml::exit_code(error),
             Self::N3(error) => n3::exit_code(error),
+            Self::Lines(error) => lines::exit_code(error),
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
@@ -63,7 +68,7 @@ impl SourceError {
             Self::Turtle(error) => turtle::unresolved(error),
             Self::RdfXml(error) => rdf_xml::unresolved(error),
             Self::Rdfa(error) => rdfa::unresolved(error),
-            Self::N3(_) => None,
+            Self::Lines(_) | Self::N3(_) => None,
         }
     }
 }
@@ -92,6 +97,9 @@ pub enum FormatError {
     /// RDF/XML cannot say what the graph says.
     #[error(transparent)]
     RdfXml(#[from] Form1Error),
+    /// N-Triples and N-Quads cannot say what the graph says.
+    #[error(transparent)]
+    Lines(#[from] WriteError),
     /// The format to write can only be read.
     #[error("graphfmt can read {0}, but not write it")]
     ReadOnly(Syntax),
@@ -103,8 +111,8 @@ pub enum FormatError {
     NoGraph(Syntax),
     /// A base was given for a format that has no use for one.
     #[error(
-        "relative IRIs stay as they are in {0}, so graphfmt takes no address \
-         for it"
+        "{0} files take no address, because graphfmt leaves the IRIs in them \
+         as they are"
     )]
     UnusedBase(Syntax),
     /// The document has a named graph, and the new format has none.
@@ -116,6 +124,18 @@ pub enum FormatError {
     NamedGraph {
         /// The name of the first one.
         graph:  Box<GraphName>,
+        /// The format to write.
+        syntax: Syntax,
+    },
+    /// The document has a graph without statements, and the new format has only
+    /// graphs with statements.
+    #[error(
+        "the graph {graph} has no statements, and {syntax} cannot say that a \
+         graph is empty"
+    )]
+    EmptyGraph {
+        /// The name of the first one, as N-Quads writes it.
+        graph:  String,
         /// The format to write.
         syntax: Syntax,
     },
@@ -235,7 +255,9 @@ impl FormatError {
             Self::Fibo(_) |
             Self::Turtle(_) |
             Self::RdfXml(_) |
+            Self::Lines(_) |
             Self::NamedGraph { .. } |
+            Self::EmptyGraph { .. } |
             Self::LostComments { .. } |
             Self::Changed { .. } |
             Self::Omissions { .. } => ExitCode::Form,

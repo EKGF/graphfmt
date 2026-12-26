@@ -181,8 +181,8 @@ async fn an_address_is_refused() {
     let text = "<a> <#b> <../c> .\n";
     let folder = repository(&[("a.n3", text)]).await;
     let base = ["--base", "https://example.com/file"];
-    let message = "error: relative IRIs stay as they are in Notation3, so \
-                   graphfmt takes no address for it\n";
+    let message = "error: Notation3 files take no address, because graphfmt \
+                   leaves the IRIs in them as they are\n";
     let refused = folder.run(&[&base[..], &["a.n3"]].concat(), "").await;
     assert_eq!(refused, ran(2, "", &format!("a.n3: {message}")));
     assert_eq!(folder.read("a.n3").await, text);

@@ -1,7 +1,7 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{n3, rdf_xml, rdfa, trig, turtle},
+    super::{lines, n3, rdf_xml, rdfa, trig, turtle},
     crate::Syntax,
 };
 
@@ -26,12 +26,14 @@ pub(crate) struct Format {
     /// Where names have a prefix, if there are prefixes.
     pub(crate) prefixes:            Option<PrefixUse>,
     /// How a document tells the base of its relative IRIs, as an example for
-    /// messages. Without one, relative IRIs stay as they are, and the address
-    /// of the document has no use.
+    /// messages. Without one, it has no relative IRIs or they stay as they
+    /// are, and the address of the document has no use.
     pub(crate) base_example:        Option<&'static str>,
     /// Whether it can hold graphs beside the default graph. A document with
     /// one is refused for every other format.
     pub(crate) has_named_graphs:    bool,
+    /// What stands together in it.
+    pub(crate) unit:                Unit,
     /// Whether graphfmt can write it, and not only read it.
     pub(crate) is_writable:         bool,
     /// Whether it can become another format, and come from one if it is
@@ -45,6 +47,15 @@ pub(crate) enum Conversions {
     Offered,
     /// The format holds more than RDF, and is only formatted.
     None,
+}
+
+/// What stands together in a format, in canonical form 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unit {
+    /// A subject with all statements about it.
+    Subject,
+    /// One statement, on a line of its own. The lines are sorted.
+    Line,
 }
 
 /// How a comment is marked.
@@ -94,6 +105,11 @@ impl Syntax {
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
             Self::TriG => &trig::FORMAT,
+            Self::NTriples => &lines::N_TRIPLES,
+            Self::NQuads => &lines::N_QUADS,
         }
     }
+
+    /// Whether each statement has a line of its own.
+    pub(crate) fn has_lines(self) -> bool { self.format().unit == Unit::Line }
 }

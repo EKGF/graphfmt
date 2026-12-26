@@ -5,8 +5,10 @@ use {
         LeftOutComments,
         body::Body,
         document_comments::DocumentComments,
+        lines::{SortedLine, SortedLines},
         loose_comments::LooseComments,
         omissions::Omissions,
+        parts::Ordered,
     },
     crate::{
         DocumentSink,
@@ -15,7 +17,7 @@ use {
         PrefixRename,
         SourceRemark,
         Syntax,
-        formats::{Output, Top, TopWriter, Writer},
+        formats::{LinesWriter, Output, Top, TopWriter, Writer},
         notes::CommentKind,
     },
     iri_namespace::{PrefixBinding, PrefixOrigin, PrefixResolution},
@@ -27,7 +29,7 @@ use {
 /// A document that was read and put in order. It tells what is worth knowing
 /// before it is written.
 pub struct PreparedDocument {
-    pub(super) graph:        OrderedGraph,
+    pub(super) parts:        Ordered,
     pub(super) prefixes:     PrefixResolution,
     pub(super) renames:      Vec<PrefixRename>,
     pub(super) version:      RdfVersion,
@@ -109,7 +111,17 @@ impl PreparedDocument {
         self,
         sink: &mut impl DocumentSink,
     ) -> Result<Vec<PrefixBinding>, FormatError> {
-        let Self { mut graph, mut comments, .. } = self;
+        let Self { parts, mut comments, .. } = self;
+        let mut graph = match parts {
+            Ordered::Subjects(graph) => graph,
+            Ordered::Lines(lines) => {
+                let top = Top::new(self.syntax)
+                    .ok_or(FormatError::ReadOnly(self.syntax))?;
+                let count = self.kept;
+                Self::write_lines(*lines, comments, top, count, sink).await?;
+                return Ok(Vec::new());
+            },
+        };
         let prefixes = self.prefixes.to_prefix_map();
         let mut writer = Output::open(self.syntax, &prefixes, self.version)?;
         let mut body = Body::new(&self.scratch);
@@ -173,6 +185,57 @@ impl PreparedDocument {
             .map(|it| it.binding().clone())
             .filter(|binding| writer.uses(binding.label().as_str()))
             .collect())
+    }
+
+    /// Write a document with one statement on each line. It has no header, so
+    /// nothing has to wait.
+    async fn write_lines(
+        mut lines: SortedLines,
+        comments: DocumentComments,
+        mut top: Top,
+        read: u64,
+        sink: &mut impl DocumentSink,
+    ) -> Result<(), FormatError> {
+        let DocumentComments { start, end, .. } = comments;
+        let mut written = start.count();
+        let has_body = !lines.is_empty() || end.count() > 0;
+        if let Some(mut start) = start.sorted().await? {
+            while let Some(comment) = start.next().await? {
+                Self::send(sink, &top.add(&comment)?).await?;
+            }
+            start.close().await?;
+        }
+        Self::send(sink, top.end("", has_body)).await?;
+        let mut writer = LinesWriter::default();
+        while let Some(line) = lines.next().await? {
+            match line {
+                SortedLine::Statement(line) => writer.statement(line),
+                SortedLine::Comment(comment) => writer.comment(&comment),
+                SortedLine::CommentBeside(comment) => {
+                    writer.comment_beside(comment);
+                },
+            }
+            if writer.is_full() {
+                Self::send(sink, &writer.take()).await?;
+            }
+        }
+        lines.close().await?;
+        if let Some(mut end) = end.sorted().await? {
+            while let Some(comment) = end.next().await? {
+                writer.comment(&comment);
+                if writer.is_full() {
+                    Self::send(sink, &writer.take()).await?;
+                }
+            }
+            end.close().await?;
+        }
+        writer.end();
+        Self::send(sink, &writer.take()).await?;
+        written += writer.comments();
+        if read != written {
+            return Err(FormatError::LostComments { read, written });
+        }
+        Ok(())
     }
 
     /// Write the subjects of one graph.

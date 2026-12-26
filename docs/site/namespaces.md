@@ -27,7 +27,7 @@ In the root of your repository, run:
 graphfmt namespaces
 ```
 
-graphfmt reads the `.ttl`, `.rdf` and `.owl` files in this folder and the folders in it,
+graphfmt reads the `.ttl`, `.trig`, `.nt`, `.nq`, `.rdf` and `.owl` files in this folder and the folders in it,
 and tells you what it adds:
 
 ```text

@@ -41,6 +41,21 @@ impl Generated {
         format!("{}{}", Self::PREFIXES, self.0.concat())
     }
 
+    /// The graph in N-Triples, with its languages in lower case, as the
+    /// canonical form has them.
+    pub fn plain(&self) -> String {
+        let integer = "<http://www.w3.org/2001/XMLSchema#integer>";
+        let text = self.0.concat().replace("@EN", "@en");
+        let text = text.replace("@nl-BE", "@nl-be");
+        let words = text.split(' ').map(|word| {
+            match word.parse::<u8>() {
+                Ok(number) => format!("\"{number}\"^^{integer}"),
+                Err(_) => word.to_owned(),
+            }
+        });
+        words.collect::<Vec<_>>().join(" ")
+    }
+
     /// Another statement about one of the named subjects.
     pub fn statement(random: &mut Random) -> String {
         let (subject, property) = (Self::iri(random), Self::property(random));

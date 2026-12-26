@@ -1,0 +1,17 @@
+# Orders of the shop
+# in one file
+
+# said twice
+# and again
+<http://example.org/order-1> <http://example.org/customer> _:cdce72bc55db87cb2 <http://example.org/week-52> . # again
+<http://example.org/order-1> <http://example.org/label> "one" .
+<http://example.org/order-1> <http://example.org/lines> "2"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://example.org/order-1> <http://example.org/note> "tab\tand \"quotes\"\u0007"@en-gb <http://example.org/week-52> .
+# No customer yet
+<http://example.org/order-2> <http://example.org/total> "12.50"^^<http://www.w3.org/2001/XMLSchema#decimal> . # to check
+<http://example.org/week-52> <http://example.org/says> <<( _:cdce72bc55db87cb2 <http://example.org/is> _:caf1349b9f5f9a1a6 )>> _:c6d7f94cc7c174197 .
+_:c329363d00e944822 <http://example.org/knows> _:cdce72bc55db87cb2 .
+_:c329363d00e944822 <http://example.org/name> "Same" .
+_:cbef2721d0c48ae84 <http://example.org/name> "Same" .
+_:cdce72bc55db87cb2 <http://example.org/name> "Pat O'Hara" . # the first name counts
+# the end

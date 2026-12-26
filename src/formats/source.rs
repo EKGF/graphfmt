@@ -5,6 +5,7 @@ use {
         ReadSettings,
         Reader,
         SourceRemark,
+        lines::LinesReader,
         rdf_xml,
         rdfa::{Host, RdfaReader},
         turtle,
@@ -23,6 +24,7 @@ pub(crate) enum Source<R> {
     /// Turtle or TriG.
     Turtle(Box<TurtleReader<R>>),
     RdfXml(Box<RdfXmlReader<R>>),
+    Lines(Box<LinesReader<R>>),
     Rdfa(Box<RdfaReader<R>>),
 }
 
@@ -32,6 +34,7 @@ macro_rules! each {
         match $source {
             Source::Turtle($reader) => $do,
             Source::RdfXml($reader) => $do,
+            Source::Lines($reader) => $do,
             Source::Rdfa($reader) => $do,
         }
     };
@@ -54,6 +57,11 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
             },
             Syntax::RdfXml => {
                 Self::RdfXml(Box::new(rdf_xml::open(source, settings)))
+            },
+            Syntax::NTriples | Syntax::NQuads => {
+                let has_graphs = syntax.format().has_named_graphs;
+                let lines = LinesReader::open(source, has_graphs, settings);
+                Self::Lines(Box::new(lines))
             },
             Syntax::Html => Self::rdfa(source, Host::Html, settings),
             Syntax::Xhtml => Self::rdfa(source, Host::Xhtml, settings),

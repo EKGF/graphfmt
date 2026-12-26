@@ -7,7 +7,9 @@ use {
         PreparedDocument,
         document_comments::DocumentComments,
         intake::Intake,
+        lines::LineSorter,
         loose_comments::LooseComments,
+        parts::Parts,
     },
     crate::{
         EditorialNotes,
@@ -105,7 +107,7 @@ impl CanonicalFormatter {
             .resolve(source.prefixes(), project, precedence)
             .await?;
         Ok(PreparedDocument {
-            graph: Box::pin(stage.finish()).await?,
+            parts: stage.finish().await?,
             prefixes: resolution,
             renames,
             version,
@@ -140,30 +142,36 @@ impl CanonicalFormatter {
             ),
             syntax:   to,
             top:      LooseComments::new(self.sorter.clone()),
-            stage:    self.stage(to).await?,
+            stage:    self.stage((from, to)).await?,
             prefixes: PrefixCollector::open(
                 &self.sorter,
                 self.budget.name_bytes(),
                 to,
             )
             .await?,
-            notes:    (comments == Comments::ToNotes)
-                .then(|| NoteTaker::new(self.sorter.clone(), (from, to))),
+            notes:    (comments == Comments::ToNotes &&
+                !(from.has_lines() && to.has_lines()))
+            .then(|| NoteTaker::new(self.sorter.clone(), (from, to))),
         })
     }
 
-    /// The sorts of one graph, or of a whole dataset if `syntax` has them.
+    /// The sorts of one graph, or of a whole dataset if `to` has them.
     async fn stage(
         &self,
-        syntax: Syntax,
-    ) -> Result<OrderingStage, FormatError> {
+        (from, to): (Syntax, Syntax),
+    ) -> Result<Parts, FormatError> {
         let (sorter, limits) = (self.sorter.clone(), self.budget.ordering());
-        Ok(if syntax.format().has_named_graphs {
+        if to.has_lines() {
+            let lines = LineSorter::open(&sorter, limits, (from, to));
+            return Ok(Parts::Lines(Box::new(lines.await?)));
+        }
+        let stage = if to.format().has_named_graphs {
             OrderingStage::open_dataset(sorter, limits).await?
         } else {
             let order = DocumentOrder::Form1;
             OrderingStage::open(sorter, order, limits).await?
-        })
+        };
+        Ok(Parts::Subjects(Box::new(stage)))
     }
 
     /// Read the whole document. Returns the version of RDF that it needs.

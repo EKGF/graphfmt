@@ -1,6 +1,6 @@
 //! The facts about web pages with RDFa.
 
-use crate::formats::{Conversions, Format, PrefixUse};
+use crate::formats::{Conversions, Format, PrefixUse, Unit};
 
 /// In the syntax of HTML.
 pub(in crate::formats) const HTML: Format = Format {
@@ -15,6 +15,7 @@ pub(in crate::formats) const HTML: Format = Format {
     prefixes:            Some(PrefixUse::Terms),
     base_example:        Some(r#"<base href="https://example.com/page">"#),
     has_named_graphs:    false,
+    unit:                Unit::Subject,
     is_writable:         false,
     conversions:         Conversions::Offered,
 };
