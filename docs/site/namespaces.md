@@ -2,7 +2,7 @@
 title: "Namespaces"
 description: "Where the prefixes in a formatted file come from, and how to give a whole repository the same ones with a .namespaces file."
 permalink: /namespaces/
-nav_order: 9
+nav_order: 10
 grapharch:
   subject: urn:graphfmt:website:page:namespaces
 ---
@@ -101,7 +101,7 @@ order.ttl: note: 's:' becomes 'shop:' for <http://example.com/shop#>
 
 If a file uses one of your prefixes for something else, that namespace gets another
 prefix, and graphfmt warns you. This option does not work with `--fibo`, which keeps
-the prefixes of the file.
+the prefixes of the file. It does work for [Notation3](notation3.md).
 
 ## Leave files alone
 

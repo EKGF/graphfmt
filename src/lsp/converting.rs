@@ -219,6 +219,8 @@ mod tests {
         assert!(
             !Format { conversions: Conversions::None, ..format }.is_target()
         );
+        assert!(!Syntax::N3.format().is_target());
+        assert!(!Syntax::N3.format().is_convertible());
         assert!(!Format { is_writable: false, ..format }.is_target());
     }
 

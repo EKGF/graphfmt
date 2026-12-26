@@ -51,6 +51,7 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
             },
             Syntax::Html => Self::rdfa(source, Host::Html, settings),
             Syntax::Xhtml => Self::rdfa(source, Host::Xhtml, settings),
+            Syntax::N3 => return Err(FormatError::NoGraph(syntax)),
         })
     }
 

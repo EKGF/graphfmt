@@ -14,6 +14,7 @@ pub struct CanonicalOptions {
     pub precedence: PrefixPrecedence,
     /// The address of the document, if it is known. Relative IRIs are resolved
     /// against it. A base in the document wins, and is itself resolved
-    /// against it.
+    /// against it. A format that keeps relative IRIs, such as
+    /// [`Syntax::N3`](crate::Syntax::N3), does not take one.
     pub base:       Option<DocumentBase>,
 }

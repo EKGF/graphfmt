@@ -11,7 +11,7 @@ use {
         PrefixRename,
         SourceRemark,
     },
-    iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
+    iri_namespace::{PrefixBinding, PrefixFinding},
     rdf_structural_model::{DocumentPosition, Literal, LiteralFacets, Subject},
     std::{
         fmt::{self, Write as _},
@@ -224,11 +224,11 @@ pub(crate) trait Reporter: Send {
     /// of its namespaces are almost equal.
     fn findings(
         &mut self,
-        prefixes: &PrefixResolution,
+        findings: &[PrefixFinding],
     ) -> impl Future<Output = io::Result<bool>> + Send {
         async move {
             let mut is_doubtful = false;
-            for finding in prefixes.findings() {
+            for finding in findings {
                 is_doubtful |=
                     matches!(finding, PrefixFinding::NearDuplicate { .. });
                 self.report(Remark::warning(None, finding.to_string()))

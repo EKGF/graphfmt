@@ -119,6 +119,8 @@ These stay too, whatever they say:
 If in doubt, graphfmt keeps the comment, [with what it belongs
 to](canonical-layout.md#comments).
 
+In [Notation3](notation3.md) files, all comments stay comments.
+
 ## In your hands
 
 | Option | Remarks | From the OWL API | Other comments |

@@ -82,7 +82,9 @@ impl ProjectDocuments {
             match entry.kind() {
                 DirectoryEntryKind::Directory => found.push((path, None)),
                 DirectoryEntryKind::File => {
-                    if let Some(syntax) = Syntax::of_graph(&path) {
+                    if let Some(syntax) = Syntax::of_graph(&path) &&
+                        syntax.format().is_convertible()
+                    {
                         found.push((path, Some(syntax)));
                     }
                 },

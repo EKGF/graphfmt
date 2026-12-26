@@ -12,7 +12,9 @@ pub(in crate::formats) const FORMAT: Format = Format {
     // There a prefix is an attribute.
     has_prefix_comments: false,
     prefixes:            Some(PrefixUse::Elements),
-    base_example:        r#"xml:base="https://example.com/file" in the first element"#,
+    base_example:        Some(
+        r#"xml:base="https://example.com/file" in the first element"#,
+    ),
     has_named_graphs:    false,
     is_writable:         true,
     conversions:         Conversions::Offered,

@@ -2,7 +2,7 @@
 title: "Editors"
 description: "How to format Turtle and RDF/XML files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
 permalink: /editors/
-nav_order: 11
+nav_order: 12
 grapharch:
   subject: urn:graphfmt:website:page:editors
 ---
@@ -45,18 +45,18 @@ is planned for when graphfmt knows [more formats](planned.md). It will also
 With Neovim 0.11 or later, add this to your `init.lua`:
 
 ```lua
-vim.filetype.add({ extension = { ttl = 'turtle', rdf = 'xml', owl = 'xml' } })
+vim.filetype.add({ extension = { ttl = 'turtle', n3 = 'n3', rdf = 'xml', owl = 'xml' } })
 
 vim.lsp.config('graphfmt', {
   cmd = { 'graphfmt', 'lsp' },
-  filetypes = { 'turtle', 'xml' },
+  filetypes = { 'turtle', 'n3', 'xml' },
   root_markers = { '.git' },
 })
 vim.lsp.enable('graphfmt')
 
 -- Format when you save.
 vim.api.nvim_create_autocmd('BufWritePre', {
-  pattern = { '*.ttl', '*.rdf', '*.owl' },
+  pattern = { '*.ttl', '*.n3', '*.rdf', '*.owl' },
   callback = function()
     vim.lsp.buf.format({ name = 'graphfmt' })
   end,
@@ -196,9 +196,9 @@ config = { comments = "keep" }
   command](comments.md). Finish the remark first, or set `comments` to `"keep"`.
 - **A file that is not valid is not changed.** The editor shows why. The same goes for all
   else that the command refuses.
-- **Which files.** `.ttl` files are Turtle, `.rdf` and `.owl` files are RDF/XML. A document
+- **Which files.** `.ttl` files are Turtle, `.n3` files are Notation3, `.rdf` and `.owl` files are RDF/XML. A document
   with another name, or without one, is formatted if your editor says that its language is
-  `turtle`. An `.xml` file is left alone, because most of them have no graph. Use the
+  `turtle` or `n3`. An `.xml` file is left alone, because most of them have no graph. Use the
   command for those that do. Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.

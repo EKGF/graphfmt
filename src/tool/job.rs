@@ -17,6 +17,7 @@ use {
         PreparedDocument,
         ProjectPrefixes,
         Syntax,
+        formats::n3::{N3Formatter, N3Options},
     },
     async_fs_io::AsyncFile,
     sort_governor::SorterHandle,
@@ -35,6 +36,8 @@ pub(crate) enum Layout {
         syntaxes: (Syntax, Syntax),
         options:  CanonicalOptions,
     },
+    /// Notation3, in the order of the author.
+    N3(N3Options),
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -45,10 +48,21 @@ pub(crate) enum Findings {
     NearDuplicates,
 }
 
+impl Findings {
+    const fn of(is_doubtful: bool) -> Self {
+        if is_doubtful {
+            Self::NearDuplicates
+        } else {
+            Self::None
+        }
+    }
+}
+
 /// The formatters of all layouts.
 pub(crate) struct Formatters {
     fibo:                 FiboFormatter,
     pub(crate) canonical: CanonicalFormatter,
+    n3:                   N3Formatter,
 }
 
 impl Formatters {
@@ -59,6 +73,7 @@ impl Formatters {
     ) -> Self {
         let scratch = scratch.to_owned();
         Self {
+            n3:        N3Formatter::new(scratch.clone(), budget),
             fibo:      FiboFormatter::new(sorter.clone(), budget),
             canonical: CanonicalFormatter::new(sorter.clone(), scratch, budget),
         }
@@ -110,15 +125,39 @@ impl Layout {
         match self {
             Self::Fibo => Syntax::RdfXml,
             Self::Canonical { syntaxes: (from, _), .. } => *from,
+            Self::N3(_) => Syntax::N3,
         }
     }
 
     /// What to say if a document needs its address.
     const fn base_advice(&self) -> BaseAdvice {
         match self {
-            Self::Fibo => BaseAdvice::None,
+            Self::Fibo | Self::N3(_) => BaseAdvice::None,
             Self::Canonical { .. } => BaseAdvice::Option,
         }
+    }
+
+    /// The usual layout for a document in the first of the `syntaxes` that is
+    /// written in the second one.
+    pub(crate) fn usual(
+        syntaxes: (Syntax, Syntax),
+        options: CanonicalOptions,
+    ) -> Result<Self, FormatError> {
+        if syntaxes == (Syntax::N3, Syntax::N3) {
+            if options.base.is_some() {
+                return Err(FormatError::UnusedBase(Syntax::N3));
+            }
+            return Ok(Self::N3(N3Options {
+                keeps_comments: options.comments != Comments::Remove,
+                precedence:     options.precedence,
+            }));
+        }
+        for syntax in [syntaxes.0, syntaxes.1] {
+            if !syntax.format().is_convertible() {
+                return Err(FormatError::NoGraph(syntax));
+            }
+        }
+        Ok(Self::Canonical { syntaxes, options })
     }
 
     /// Write the document in `source`, which has `length` bytes, in this
@@ -145,6 +184,12 @@ impl Layout {
                 return Ok(Findings::None);
             },
             Self::Canonical { syntaxes, options } => (syntaxes, options),
+            Self::N3(options) => {
+                let formatter = &formatters.n3;
+                let work =
+                    formatter.format(source, project, options, reporter, sink);
+                return Ok(Findings::of(Box::pin(work).await?));
+            },
         };
         let comments = options.comments;
         let mut document = Box::pin(formatters.canonical.prepare(
@@ -164,11 +209,7 @@ impl Layout {
             .generated(&generated)
             .await
             .map_err(FormatError::Write)?;
-        Ok(if is_doubtful {
-            Findings::NearDuplicates
-        } else {
-            Findings::None
-        })
+        Ok(Findings::of(is_doubtful))
     }
 
     /// Report what is known before the document is written. Returns whether
@@ -196,7 +237,7 @@ impl Layout {
             .await
             .map_err(FormatError::Write)?;
         reporter
-            .findings(document.prefixes())
+            .findings(document.prefixes().findings())
             .await
             .map_err(FormatError::Write)
     }

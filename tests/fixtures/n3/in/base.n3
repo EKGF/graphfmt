@@ -1,0 +1,5 @@
+@prefix x: <http://example.com/x#> .
+BASE <http://example.com/dir/>
+@prefix here: <#> .
+@prefix : <other#> .
+<a> :b here:c , x:d .

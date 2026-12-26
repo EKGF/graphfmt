@@ -1,0 +1,175 @@
+//! The layout of Notation3.
+
+mod common;
+
+use {
+    common::{Folder, Ran, facts::Facts},
+    std::path::Path,
+};
+
+const N3: &[&str] = &["--syntax", "n3"];
+
+/// Format standard input.
+async fn format(text: &str) -> Ran {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    folder.run(N3, text).await
+}
+
+/// Format `text`, which gives no messages, and check that a second run changes
+/// nothing and that the document says the same.
+async fn formatted(text: &str) -> String {
+    let ran = format(text).await;
+    assert_eq!((ran.code, ran.errors.as_str()), (0, ""), "{text}");
+    let again = format(&ran.output).await;
+    assert_eq!(again, ran, "a second run changes it");
+    let (before, after) = (
+        Facts::read(text).await,
+        Facts::read(&ran.output).await,
+    );
+    assert_eq!(before, after, "{text}");
+    ran.output
+}
+
+#[tokio::test]
+async fn the_fixtures_have_their_layout() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/n3");
+    let folder = root.join("in");
+    let mut entries =
+        async_fs_io::DirectoryReader::open(&folder).await.unwrap();
+    let mut count = 0;
+    while let Some(entry) = entries.next().await.unwrap() {
+        let name = entry.name();
+        let input = common::read(&folder.join(name)).await;
+        let expected = common::read(&root.join("out").join(name)).await;
+        assert_eq!(formatted(&input).await, expected, "{name:?}");
+        count += 1;
+    }
+    assert!(count >= 9, "{count}");
+}
+
+#[tokio::test]
+async fn both_sides_of_a_rule_look_the_same() {
+    let rule = "{ ?a <urn:p> ?b . ?b <urn:p> ?c } => { ?a <urn:p> ?c } .";
+    assert_eq!(
+        formatted(rule).await,
+        "{\n    ?a <urn:p> ?b .\n    ?b <urn:p> ?c .\n} => {\n    ?a <urn:p> \
+         ?c .\n} .\n"
+    );
+}
+
+#[tokio::test]
+async fn a_comment_stays_between_the_same_two_terms() {
+    for (text, expected) in [
+        (
+            "{ <a> <b> <c> } # one\n=> { <d> <e> <f> } .",
+            "{\n    <a> <b> <c> .\n} # one\n=> {\n    <d> <e> <f> .\n} .\n",
+        ),
+        (
+            "{ <a> <b> <c>\n} \n # one\n # two\n => { <d> <e> <f> } .",
+            "{\n    <a> <b> <c> .\n}\n# one\n# two\n=> {\n    <d> <e> <f> \
+             .\n} .\n",
+        ),
+        (
+            "{ <a> <b> <c> # in\n } =>\n # one\n { <d> <e> <f> } .",
+            "{\n    <a> <b> <c> . # in\n} =>\n# one\n{\n    <d> <e> <f> .\n} \
+             .\n",
+        ),
+        // The new separator goes before the comment.
+        (
+            "<a> <b> <c> # one\n; <d> <e> # two\n .",
+            "<a>\n    <b> <c> ; # one\n    <d> <e> ; # two\n.\n",
+        ),
+        (
+            "<a> <b> <c> ; # one\n # two\n .",
+            "<a> <b> <c> ; # one\n    # two\n.\n",
+        ),
+    ] {
+        assert_eq!(formatted(text).await, expected);
+    }
+    let path = "<a> # one\n ! # two\n <c> <d> <e> .";
+    assert_eq!(
+        formatted(path).await,
+        "<a> # one\n    ! # two\n    <c> <d> <e> .\n"
+    );
+}
+
+/// 120 columns fit, with the period.
+#[tokio::test]
+async fn a_line_has_at_most_120_columns() {
+    let rule = |length: usize| {
+        format!(
+            "{{ ?x <urn:p> 1 }} => {{ ?x <urn:q> \"{:é<length$}\" }} .",
+            ""
+        )
+    };
+    let fixed = rule(0).chars().count();
+    let fits = rule(120 - fixed);
+    assert_eq!(fits.chars().count(), 120);
+    assert_eq!(formatted(&fits).await, format!("{fits}\n"));
+    let long = formatted(&rule(121 - fixed)).await;
+    assert_eq!(long.lines().count(), 5, "{long}");
+}
+
+#[tokio::test]
+async fn line_ends_of_windows_stay_in_strings_only() {
+    let text =
+        "<a> <b> \"\"\"one\r\ntwo\"\"\" . # c\r\n\r\n\r\n<d> <e> 1 .\r\n";
+    assert_eq!(
+        formatted(text).await,
+        "<a> <b> \"\"\"one\r\ntwo\"\"\" . # c\n\n<d> <e> 1 .\n"
+    );
+}
+
+#[tokio::test]
+async fn a_byte_order_mark_goes() {
+    let ran = format("\u{feff}<a> <b> <c> .\n").await;
+    assert_eq!(ran.output, "<a> <b> <c> .\n");
+}
+
+/// Declarations move only if every name still means the same.
+#[tokio::test]
+async fn declarations_stay_if_moving_them_changes_the_meaning() {
+    for text in [
+        // Declared twice.
+        "@prefix b: <urn:1:> .\n@prefix b: <urn:2:> .\nb:a b:b b:c .\n",
+        // The empty prefix means something else before its declaration.
+        ":a :b :c .\n@prefix : <urn:1:> .\n:a :b :c .\n",
+        // A base in between.
+        "@prefix b: <#> .\n@base <http://e.x/> .\n@prefix a: <#> .\nb:a a:b \
+         b:c .\n",
+        "<a> <b> <c> .\n@base <http://e.x/> .\n<a> <b> <c> .\n",
+        // In a formula.
+        "<a> <b> {\n    @prefix b: <urn:1:> .\n    b:a b:b b:c .\n} \
+         .\n@prefix a: <urn:2:> .\n",
+    ] {
+        assert_eq!(formatted(text).await, text);
+    }
+}
+
+/// Memory does not depend on how deep or how long a statement is.
+#[tokio::test]
+async fn deep_and_long_statements_are_formatted() {
+    let deep = format!(
+        "<a> <b> {}{} .",
+        "( ".repeat(500),
+        ") ".repeat(500)
+    );
+    formatted(&deep).await;
+    let long = format!(
+        "<a> <b> {{ {} }} , 1 ; <c> 2 .",
+        "<d> <e> ( 1 2 ) . ".repeat(20_000)
+    );
+    formatted(&long).await;
+    let values = format!("<a> <b> 0{} .", " , 1".repeat(50_000));
+    formatted(&values).await;
+    let comments = format!("<a> <b> 1 {}.", "# more\n".repeat(20_000));
+    formatted(&comments).await;
+}
+
+#[tokio::test]
+async fn a_document_that_nests_too_deep_is_refused() {
+    let deep = "( ".repeat(10_000);
+    let ran = format(&format!("<a> <b> {deep}")).await;
+    assert_eq!((ran.code, ran.output.as_str()), (6, ""));
+}

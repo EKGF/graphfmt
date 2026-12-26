@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Notation3 files, with their rules.** `graphfmt rules.n3` puts a rule such as
+  `{ ?p a :Bargain } => { ?p :isPopular true } .` in one layout. The order of the
+  statements and all comments stay as you wrote them. `--check` and the language server
+  know the format too. See [Notation3](https://ekgf.org/graphfmt/notation3/).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle or RDF/XML. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
@@ -15,7 +19,7 @@
   them, are formatted, and lose the mark. graphfmt refused them, and only read the mark
   in RDF/XML.
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
-- **An extension for VS Code** formats Turtle and RDF/XML files and marks errors
+- **An extension for VS Code** formats Turtle, RDF/XML and Notation3 files and marks errors
   while you type. graphfmt is inside, and it has an icon: a semicolon made of
   two connected nodes. See [Editors](https://ekgf.org/graphfmt/editors/).
 - **Convert in VS Code.** *graphfmt: Convert to…* shows a Turtle file, an RDF/XML file or

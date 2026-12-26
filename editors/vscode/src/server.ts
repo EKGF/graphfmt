@@ -29,10 +29,12 @@ import { ServerSettings } from './settings.ts';
 const SECTION = 'graphfmt';
 const INSTALL_PAGE = 'https://ekgf.org/graphfmt/install/';
 
-/** Turtle by its language, RDF/XML by the name of the file: most XML is not RDF. */
+/** Turtle and Notation3 by their language, RDF/XML by the name of the file: most XML is not RDF. */
 const DOCUMENTS: DocumentFilter[] = [
   { scheme: 'file', language: 'turtle' },
   { scheme: 'untitled', language: 'turtle' },
+  { scheme: 'file', language: 'n3' },
+  { scheme: 'untitled', language: 'n3' },
   { scheme: 'file', pattern: '**/*.{rdf,owl}' },
 ];
 

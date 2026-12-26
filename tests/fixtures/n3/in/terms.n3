@@ -1,0 +1,16 @@
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix : <http://example.com/#> .
+:a :b "one" , 'two'@en , "3"^^xsd:byte , """four"""  , 5 , 5.5 , 5e5 , true , <http://example.com/x> , _:b , ?v .
+:a!:b^:c :d ( ) , ( 1 ( 2 3 ) ) , [ ] , [ :e 1 ] , {} .
+:x is :parent of :y . :x <- :parent :z . :x has :child :w . :a = :b .
+[ :p 1 ; :q 2 ] :r 3 .
+[ :p 1 ] .
+[ id :named :p 1 ; :q 2 ] :r [ id :other :p 1 ] .
+( 1 2 )!:sum :is 3 ;;; .
+:a [ :inverse :p ] :b .
+:long :value "a single value that is far too long for one line stays on the line of its property, since nothing else is there" .
+:long :values "a value that is long, but not too long for a line", "a second value that is long, but not too long for a line" .
+:long a :AVeryLongNameOfAClassThatTakesALotOfRoom , :AnotherVeryLongNameOfAClassThatTakesALotOfRoom , :AThird ; :p 1 .
+:long :list ( :aMemberWithALongName1 :aMemberWithALongName2 :aMemberWithALongName3 :aMemberWithALongName4 :five ) .
+:lines :are """first
+second""" , 2 .

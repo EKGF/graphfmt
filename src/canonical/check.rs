@@ -6,7 +6,7 @@ use {
         FormatBudget,
         FormatError,
         Syntax,
-        formats::{ReadSettings, Reader, Source},
+        formats::{ReadSettings, Reader, Source, n3::N3Formatter},
     },
     tokio::io::AsyncRead,
 };
@@ -19,6 +19,9 @@ impl CanonicalFormatter {
         syntax: Syntax,
         budget: &FormatBudget,
     ) -> Result<(), FormatError> {
+        if syntax == Syntax::N3 {
+            return N3Formatter::check(source, budget).await;
+        }
         let settings = ReadSettings {
             length: Some(length),
             budget,

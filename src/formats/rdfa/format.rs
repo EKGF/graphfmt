@@ -13,7 +13,7 @@ pub(in crate::formats) const HTML: Format = Format {
     comments:            None,
     has_prefix_comments: false,
     prefixes:            Some(PrefixUse::Terms),
-    base_example:        r#"<base href="https://example.com/page">"#,
+    base_example:        Some(r#"<base href="https://example.com/page">"#),
     has_named_graphs:    false,
     is_writable:         false,
     conversions:         Conversions::Offered,

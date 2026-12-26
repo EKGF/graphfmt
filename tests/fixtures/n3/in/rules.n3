@@ -1,0 +1,23 @@
+@prefix math: <http://www.w3.org/2000/10/swap/math#>.
+@prefix log: <http://www.w3.org/2000/10/swap/log#>.
+@prefix : <http://example.com/shop#>.
+
+:teapot a :Product; :price 40 .
+:cup a :Product; :price 6.
+
+
+{?p a :Product} => {?p a :Thing}.
+{ ?p a :Product . ?p :price ?price . ?price math:lessThan 10 } => { ?p a :Bargain }.
+{?order :item ?p. ?p :price ?price. ?order :count ?count.
+ (?price ?count) math:product ?total}
+=>
+{?order :total ?total; :isPaid false}.
+{ ?p :sold true } <= { ?order :item ?p } .
+true => {:shop :is :open}.
+{ (?item {?order :item ?item. ?item a :Bargain} ?items) log:collectAllIn ?scope. } => { ?order :bargains ?items }.
+{ ?a :worksFor [ :partOf ?b ] . { ?b :sells ?c } => { ?b a :Shop } } => { ?a :seller true }.
+{} => {}.
+{ ?customer :hasBoughtSomethingThatCostsMoreThanAHundredEurosInOneYear true } => { ?customer :getsTheDiscount 10 } .
+{ ?x a :A } => { ?x a :B }, { ?x a :C ; :d 1 } .
+:ada :says { :shop :is :closed } .
+:ada :says { :shop :is :closed . :cup :is :broken } , { :a :b :c } ; :age 30 .

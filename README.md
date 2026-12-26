@@ -7,12 +7,14 @@ saved it.
 
 It formats Turtle and RDF/XML in its own canonical form, and RDF/XML also in the
 layout that FIBO uses. It converts Turtle to RDF/XML and back, and web pages with RDFa
-to either of them.
+to either of them. [Notation3](https://ekgf.org/graphfmt/notation3/) files, with rules,
+get one layout too, but keep the order of their author.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
 
 ```sh
 graphfmt products.ttl ontology.rdf           # rewrite the files in place
+graphfmt rules.n3                            # Notation3, in your own order
 graphfmt --check *.ttl                       # list the files that would change
 graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
 graphfmt shop.rdf --output shop.ttl          # RDF/XML to Turtle, or back
@@ -20,8 +22,8 @@ graphfmt shop.html --output shop.ttl         # the RDFa of a web page to Turtle
 graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 ```
 
-The file name tells the syntax: `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml`
-are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt
+The file name tells the syntax: `.ttl` is Turtle, `.n3` is Notation3, and `.rdf`,
+`.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt
 reads but never writes. `--syntax` overrules the name, and is needed for standard
 input.
 

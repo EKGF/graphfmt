@@ -73,6 +73,9 @@ jobs:
       - run: ./.scripts/fetch-w3c.sh "$RUNNER_TEMP/w3c"
       - name: Format the documents of the W3C tests
         run: GRAPHFMT_W3C_DIR="$RUNNER_TEMP/w3c" cargo test --locked --release --test w3c -- --ignored --nocapture
+      - run: ./.scripts/fetch-n3.sh "$RUNNER_TEMP/n3"
+      - name: Format the documents of the W3C tests for Notation3
+        run: GRAPHFMT_N3_DIR="$RUNNER_TEMP/n3" cargo test --locked --release --test w3c_n3 -- --ignored --nocapture
       - name: Measure the memory for large documents
         run: cargo test --locked --release --test memory -- --ignored --nocapture
 

@@ -21,11 +21,13 @@ ex:teapot a schema:Product ;
 ```
 
 The same graph always gives the same file. So a small change in a graph is a small change in the
-file, and is easy to review.
+file, and is easy to review. Only [Notation3](https://ekgf.org/graphfmt/notation3/) files keep the
+order that you wrote.
 
 graphfmt is a formatter and converter for graph files: data, vocabularies, SHACL shapes and
-ontologies. It reads and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), reads the RDFa of web
-pages, and marks errors in the syntax while you type.
+ontologies. It reads and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), formats
+Notation3 (`.n3`) with its rules, reads the RDFa of web pages, and marks errors in the syntax while
+you type.
 There is nothing else to install.
 
 ## Use it
@@ -36,6 +38,9 @@ Open a file and run **Format Document** from the Command Palette, or press `Shif
 > **Remarks become part of your graph.** A comment above a subject becomes a
 > `skos:editorialNote` of that subject, and is published with your graph. To keep comments as they
 > are, set `graphfmt.comments` to `keep`. [More about comments](https://ekgf.org/graphfmt/comments/)
+
+In Notation3 files, all comments stay comments.
+[More about Notation3](https://ekgf.org/graphfmt/notation3/)
 
 ## Convert to another format
 
@@ -56,7 +61,7 @@ graphfmt does not switch this on for you. For Turtle, add these lines to your `s
 }
 ```
 
-For RDF/XML, add the same lines for `"[xml]"`, the language that VS Code gives to `.rdf` and
+For Notation3, add the same lines for `"[n3]"`. For RDF/XML, add them for `"[xml]"`, the language that VS Code gives to `.rdf` and
 `.owl` files. graphfmt never touches other XML files. If you have another formatter for those,
 leave out `editor.defaultFormatter`; VS Code then asks which one to use.
 
@@ -81,7 +86,7 @@ The version of the extension is the version of the graphfmt in it. If your team 
   It has no colours of its own.
 - **Line ends.** graphfmt ends lines with LF on every system, so the extension changes a file with
   CRLF. If Git brings CRLF back on Windows (`core.autocrlf`), add
-  `*.ttl text eol=lf` to your `.gitattributes`, and the same for `*.rdf` and `*.owl`.
+  `*.ttl text eol=lf` to your `.gitattributes`, and the same for `*.n3`, `*.rdf` and `*.owl`.
 - **Byte order mark.** `graphfmt --check` refuses a file that starts with one. VS Code writes it back
   at every save, and an extension cannot stop that. If the status bar says _UTF-8 with BOM_, click
   it and choose _Save with Encoding_, then _UTF-8_. Once is enough.

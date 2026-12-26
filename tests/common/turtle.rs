@@ -6,6 +6,7 @@ use {
         CanonicalFormatter,
         CanonicalOptions,
         Comments,
+        DocumentBase,
         EditorialNote,
         FormatBudget,
         FormatError,
@@ -113,6 +114,20 @@ impl Canonical {
         let mut sink = WriterSink(Vec::new());
         Box::pin(document).await?.write(&mut sink).await?;
         Ok(String::from_utf8(sink.0).unwrap())
+    }
+
+    /// Why a document that has this address is refused.
+    pub async fn refusal(
+        &self,
+        syntaxes: (Language, Language),
+        base: Option<DocumentBase>,
+    ) -> Option<FormatError> {
+        let project = ProjectPrefixes::default();
+        let options =
+            CanonicalOptions { base, ..Self::options(Comments::Keep) };
+        let text = "".as_bytes();
+        let document = self.0.prepare(text, None, syntaxes, &project, options);
+        Box::pin(document).await.err()
     }
 }
 

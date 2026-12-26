@@ -114,6 +114,15 @@ async fn it_agrees_with_the_command_in_form_1() {
 }
 
 #[tokio::test]
+async fn it_agrees_with_the_command_for_notation3() {
+    let root = "tests/fixtures/n3/in";
+    all_agree(root, Value::Null, &[], Units::Utf16).await;
+    let all = json!({ "comments": "remove", "overridePrefixes": true });
+    let flags = ["--remove-comments", "--override-prefixes"];
+    all_agree(root, all, &flags, Units::Utf8).await;
+}
+
+#[tokio::test]
 async fn it_agrees_with_the_command_for_rdf_xml() {
     let root = "tests/fixtures/in";
     all_agree(root, Value::Null, &[], Units::Utf16).await;

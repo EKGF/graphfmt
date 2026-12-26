@@ -2,7 +2,7 @@
 title: "Convert a file"
 description: "Turn Turtle into RDF/XML, or RDF/XML into Turtle, with the comments. Get the RDFa of a web page as Turtle."
 permalink: /convert/
-nav_order: 8
+nav_order: 9
 grapharch:
   subject: urn:graphfmt:website:page:convert
 ---
@@ -22,6 +22,9 @@ graphfmt shop.ttl --output shop.rdf
 
 The new file is in [the canonical layout](canonical-layout.md), so formatting it again
 changes nothing.
+
+[Notation3](notation3.md) files are formatted but not converted, because the other formats
+cannot say what a rule says.
 
 ## Standard input and output
 

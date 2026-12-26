@@ -29,7 +29,9 @@ use {
     tokio::io::AsyncRead,
 };
 
-/// Formats documents of every [`Syntax`] in canonical form 1.
+/// Formats documents of every [`Syntax`] in canonical form 1, except
+/// [`Syntax::N3`]: for now, only the command and the language server format
+/// that.
 ///
 /// The text depends on the graph, on the prefixes that the document declares,
 /// on the `.namespaces` files of the project, and on the comments with what
@@ -72,6 +74,14 @@ impl CanonicalFormatter {
     ) -> Result<PreparedDocument, FormatError> {
         if !to.format().is_writable {
             return Err(FormatError::ReadOnly(to));
+        }
+        if base.is_some() && !from.format().takes_base() {
+            return Err(FormatError::UnusedBase(from));
+        }
+        for syntax in [from, to] {
+            if !syntax.format().is_convertible() {
+                return Err(FormatError::NoGraph(syntax));
+            }
         }
         let budget = &self.budget;
         let settings =
