@@ -1,0 +1,5 @@
+# This folder is a project of its own. No dependency may run an install script.
+packages: ["."]
+savePrefix: ""
+strictDepBuilds: false
+ignoredBuiltDependencies: ["@vscode/vsce-sign", "esbuild", "keytar"]

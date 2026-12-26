@@ -1,0 +1,31 @@
+{
+  "name": "other-turtle-extension",
+  "description": "Stands for the Turtle extensions that people have beside graphfmt. Like some of them, it takes .owl for Turtle.",
+  "version": "0.0.1",
+  "publisher": "test",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "turtle",
+        "aliases": [
+          "TURTLE"
+        ],
+        "extensions": [
+          ".ttl",
+          ".owl"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "turtle",
+        "scopeName": "source.turtle",
+        "path": "./turtle.tmLanguage.json"
+      }
+    ]
+  }
+}

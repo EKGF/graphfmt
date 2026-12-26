@@ -40,10 +40,15 @@ a ZIP with a SHA-256 checksum beside it, and in an npm package. The npm package
 `cargo binstall` downloads the same ZIPs. It fails if one is missing, and does
 not compile instead.
 
+`packaging/vscode_packages.py` puts the same executable in the extension for VS
+Code (`editors/vscode`), one `.vsix` file for each platform. The extension has the
+version of graphfmt.
+
 Pull requests build all of this. On each of the five platforms, CI installs the
 wheel, the ZIP and the npm packages, formats a file with each and compares
 every byte of the result. It also installs the Homebrew formula, compiles the
-packaged crate, and runs the pre-commit hook.
+packaged crate, runs the pre-commit hook, and formats files in VS Code with the
+extension for Linux.
 
 Run the quick checks locally with:
 
@@ -63,6 +68,8 @@ That run publishes:
 - the ZIPs, their checksums and the Homebrew formula to GitHub Releases;
 - the wheels and the source distribution to PyPI;
 - six packages to npm, `@ekgf/graphfmt` last;
+- the `.vsix` files to GitHub Releases, and to the Visual Studio Marketplace and
+  Open VSX once [they are set up](#publishing-the-vs-code-extension);
 - the crate to crates.io.
 
 The Homebrew tap copies the formula from the latest GitHub release. Its workflow
@@ -133,3 +140,84 @@ people get.
   cargo binstall graphfmt --version 0.0.1
   brew install ekgf/tap/graphfmt
   ```
+
+## Publishing the VS Code extension
+
+Until these steps are done, the two jobs that publish the extension are skipped,
+and people can install the `.vsix` files of a GitHub release by hand. No step
+needs a secret in the repository. **Every step is needed only once.** The two
+registries do not depend on each other. If a job fails later, no other channel
+is affected.
+
+First, for both, as an administrator of the repository:
+
+```sh
+printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
+  gh api -X PUT repos/EKGF/graphfmt/environments/vscode --input -
+gh api repos/EKGF/graphfmt/environments/vscode/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+### Visual Studio Marketplace
+
+1. Sign in with a Microsoft account on
+   [Manage Publishers](https://marketplace.visualstudio.com/manage) and choose
+   *Create publisher*. ID: `EKGF`, name: `Enterprise Knowledge Graph Forum`. The
+   ID can never be changed. If it is taken, choose another one, and change
+   `publisher` in `editors/vscode/package.json`.
+2. On the page of the publisher, choose *Trusted Publishing*, then *Create*:
+
+   | Field | Value |
+   | --- | --- |
+   | Policy name | `graphfmt releases` |
+   | Repository owner | `EKGF` |
+   | Repository | `graphfmt` |
+   | Workflow | `ci.yml` |
+   | Environment | `vscode` |
+
+3. Switch the job on. The next release publishes the extension:
+
+   ```sh
+   gh variable set VS_MARKETPLACE --body true --repo EKGF/graphfmt
+   ```
+
+This needs no Azure DevOps organization and no personal access token.
+[Microsoft's instructions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing).
+
+### Open VSX
+
+VSCodium, Cursor, Eclipse Theia and other editors install extensions from
+[Open VSX](https://open-vsx.org). It accepts a trusted publisher only for an
+extension that exists, so the first version is published by hand.
+
+1. Create an [Eclipse account](https://accounts.eclipse.org/user/register), and
+   fill in your GitHub user name there.
+2. Log in on [open-vsx.org](https://open-vsx.org) with GitHub. Under
+   [Settings → Profile](https://open-vsx.org/user-settings/profile), choose *Log
+   in with Eclipse*, then *Show Publisher Agreement*, and accept it.
+3. Under [Access Tokens](https://open-vsx.org/user-settings/tokens), generate a
+   token. In a new folder, publish the packages of the latest release. `EKGF`
+   has to be in capitals:
+
+   ```sh
+   gh release download --repo EKGF/graphfmt --pattern '*.vsix'
+   read -rs OVSX_PAT && export OVSX_PAT   # paste the token, then press Enter
+   pnpm dlx ovsx create-namespace EKGF
+   pnpm dlx ovsx publish --packagePath *.vsix
+   unset OVSX_PAT
+   ```
+
+   Delete the token on the same page.
+4. [Claim the namespace](https://github.com/EclipseFdn/open-vsx.org/issues/new/choose)
+   `EKGF`, in a public issue, and wait until it is granted. Only an owner can do
+   the next step.
+5. Under [Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers),
+   choose the namespace and the extension, then GitHub Actions: `EKGF`, `graphfmt`,
+   `ci.yml`, environment `vscode`.
+6. Switch the job on:
+
+   ```sh
+   gh variable set OPEN_VSX --body true --repo EKGF/graphfmt
+   ```
+
+[The instructions of Open VSX](https://github.com/eclipse-openvsx/openvsx/wiki/Publishing-Extensions),
+and those for [trusted publishing](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).

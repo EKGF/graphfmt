@@ -13,6 +13,10 @@
   errors show while you type. See [Editors](https://ekgf.org/graphfmt/editors/).
 - The crate has a feature `lsp`, on by default, with the language server. Programs that
   only use the library can turn it off with `default-features = false`.
+- **An extension for VS Code** formats Turtle and RDF/XML files and marks errors
+  while you type. Until it is in the Marketplace, download the `.vsix` file for
+  your system from
+  [GitHub Releases](https://github.com/EKGF/graphfmt/releases/latest).
 
 ## 0.0.1 (2026-12-26)
 The first release. graphfmt formats graph files: RDF data, vocabularies, SHACL

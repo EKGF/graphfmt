@@ -48,12 +48,15 @@ All file I/O, in tests too, goes through
 `.scripts/lint-fs-io.sh` fails on `std::fs` and `tokio::fs`. Never do blocking
 file I/O on a Tokio task.
 
+The extension for VS Code is in `editors/vscode`. It only starts `graphfmt lsp`:
+what an editor shows or changes is decided in the server.
+
 ## Conventions
 
 - Rust 2024, pinned nightly (`rust-toolchain.toml`); rustfmt and clippy
   config as in the other EKGF tools.
 - Conventional commits with one scope from: `cli`, `fibo`, `form`, `order`, `docs`,
-  `ci`, `deps`, `release`.
+  `ci`, `deps`, `release`, `vscode`.
 - Fail fast, with no silent fallbacks. Write a regression test first for bugs.
 - Never `set -e` in shell scripts.
 - Every release is a patch bump (`x.y.z` → `x.y.z+1`), including breaking
@@ -82,7 +85,11 @@ cargo test --lib
 cargo test --tests
 python3 -m unittest discover -s packaging/tests
 node --test npm/tests/launcher.test.cjs
+(cd editors/vscode && pnpm install && pnpm check && pnpm test && pnpm build)
 ```
+
+`editors/vscode/tests/integration/run.ts` says how to test the extension in a real
+VS Code, as CI does.
 
 Some tests are slow and need a release build. The first formats all of FIBO at
 a pinned commit in both layouts, also with its statements in random orders; the
