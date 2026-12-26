@@ -16,8 +16,9 @@ use {
 };
 
 impl LanguageServer {
-    /// Format a document. The answer has no edits if graphfmt leaves the
-    /// document alone.
+    /// Format a document. The answer is `null` if graphfmt leaves the document
+    /// alone, and an empty list only if it is formatted already. An editor may
+    /// change more after formatting, such as line ends, and has to know.
     pub(super) fn format(
         &mut self,
         params: DocumentFormattingParams,
@@ -41,7 +42,7 @@ impl LanguageServer {
                     for (kind, line) in lines {
                         client.log(kind, line);
                     }
-                    Ok(Some(edits))
+                    Ok(edits)
                 },
                 Err(failure) => {
                     if failure.is_for_a_person() {
