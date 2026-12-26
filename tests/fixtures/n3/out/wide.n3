@@ -1,0 +1,64 @@
+@prefix ex: <http://example.org/> .
+
+ex:subject-with-a-name-that-is-longer-than-most-others
+    ex:property-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others ;
+.
+ex:subject-with-a-name-that-is-longer-than-most-others a ex:object-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others .
+ex:subject-with-a-name-that-is-longer-than-most-others ex:property-with-a-name-that-is-longer-than-most-others
+    ex:object-with-a-name-that-is-longer-than-most-others ,
+    ex:other ;
+.
+ex:subject-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others
+    ex:property-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others
+        ex:object-with-a-name-that-is-longer-than-most-others ,
+        ex:other ;
+.
+[]
+    ex:property-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others ;
+.
+ex:subject-with-a-name-that-is-longer-than-most-others ex:property-with-a-name-that-is-longer-than-most-others [
+    ex:p 1 ;
+    ex:q 2
+] .
+ex:subject-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others
+    ex:property-with-a-name-that-is-longer-than-most-others [
+        ex:p 1 ;
+        ex:q 2
+    ] ;
+.
+[
+    ex:p 1 ;
+    ex:q 2
+] ex:p ex:object-with-a-name-that-is-longer-than-most-others .
+{
+    ex:subject-with-a-name-that-is-longer-than-most-others
+        ex:property-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others ;
+    .
+} => {
+    ex:subject-with-a-name-that-is-longer-than-most-others
+        ex:property-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others ;
+    .
+    ex:a ex:b ex:c .
+} .
+ex:subject-with-a-name-that-is-longer-than-most-others
+    => ex:property-with-a-name-that-is-longer-than-most-othersex:object-with-a-name-that-is-longer-than-most-others ;
+.
+ex:s
+    ex:p ex:property-with-a-name-that-is-longer-than-most-others!ex:object-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others-with-a-name-that-is-longer-than-most-others ;
+.
+ex:s
+    ex:p <<( ex:subject-with-a-name-that-is-longer-than-most-others ex:property-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others )>> ;
+.
+<< ex:subject-with-a-name-that-is-longer-than-most-others ex:property-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others ~ ex:name >>
+    ex:q 1 ;
+.
+ex:subject-with-a-name-that-is-longer-than-most-others
+    ex:property-with-a-name-that-is-longer-than-most-others ex:object-with-a-name-that-is-longer-than-most-others ~ ex:name {|
+        ex:since 2020
+    |} ;
+.
+ex:s
+    ex:comment "This text has more characters than there are on a line, and it is one word for graphfmt, which never breaks a string into lines." ;
+.
+ex:s ex:comment """Two
+lines""" .

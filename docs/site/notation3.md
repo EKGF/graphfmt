@@ -70,8 +70,9 @@ nothing, and the place and the notation of prefixes.
 
 ## The rules
 
-- **A line has at most 120 characters.** What does not fit is broken into lines that are
-  indented by four spaces.
+- **A line has at most 120 characters**, if the names in it allow that. What does not fit is
+  broken into lines that are indented by four spaces. A property and its value stay together,
+  also if both have very long names.
 - **Several statements in braces** get a line each, also if they would fit on one. If one
   side of a rule is broken into lines, so is the other.
 - **Several properties** with `;` get a line each. The full stop then has a line of its own,
@@ -107,7 +108,8 @@ graphfmt makes this of them:
 << :teapot :status :OnSale ~ :sale >> :approvedBy :manager .
 ```
 
-- **A triple in brackets**, `<<( … )>>` or `<< … >>`, stays on one line if it fits.
+- **A triple in brackets**, `<<( … )>>` or `<< … >>`, always stays on one line, unless there
+  is a comment in it.
 - **An annotation**, `{| … |}`, follows the rules of `[ … ]`: several properties get a line
   each.
 - **A version** goes to the top, before the prefixes, as `@version`. It is about what comes

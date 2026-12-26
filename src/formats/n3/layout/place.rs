@@ -82,6 +82,9 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
         let is_flat = is_empty ||
             level.is_flat ||
             (level.style == Style::Flat && !level.is_member_list()) ||
+            // As in Turtle, one triple is never broken into lines.
+            (Level::is_triple_in(bracket) &&
+                !self.ahead.has_comment_inside().await?) ||
             (!is_side &&
                 self.ahead
                     .measure(Unit::Term, self.page.room())
@@ -169,7 +172,9 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
         let measure = self.ahead.measure(Unit::Statement, room).await?;
         self.level.style = if measure.fits {
             Style::Flat
-        } else if measure.is_many {
+        } else if measure.is_many ||
+            (measure.is_wide && !self.level.is_directive)
+        {
             Style::Broken
         } else {
             Style::Run
@@ -196,6 +201,7 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
             self.page.space(level.hanging());
         } else {
             self.page.line(level.properties(), is_apart);
+            self.level.is_apart = true;
         }
         self.level.verbs += 1;
         self.level.stage = Stage::Verb;

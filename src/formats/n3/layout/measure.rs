@@ -4,6 +4,7 @@ use {
     super::{
         super::piece::{Piece, PieceKind},
         ahead::Ahead,
+        level::Level,
     },
     crate::FormatError,
     rdf_n3_codec::TokenRole,
@@ -29,6 +30,66 @@ pub(super) struct Measure {
     /// Whether a statement has several properties, or a property several
     /// values. This is only known if it does not fit.
     pub(super) is_many: bool,
+    /// Whether the first line of the statement is too long, up to the first
+    /// place where brackets or values go on on another line.
+    pub(super) is_wide: bool,
+}
+
+/// How long the first line of a statement is.
+#[derive(Debug)]
+struct FirstLine {
+    width:   usize,
+    /// The width up to the end of the verb.
+    verb:    usize,
+    /// Whether the last piece opened brackets that can be broken into lines.
+    is_open: bool,
+    /// Whether the line ended.
+    is_done: bool,
+    /// Whether a property has several values, which get lines of their own.
+    is_list: bool,
+}
+
+impl FirstLine {
+    const fn new() -> Self {
+        Self {
+            width:   0,
+            verb:    0,
+            is_open: false,
+            is_done: false,
+            is_list: false,
+        }
+    }
+
+    /// Add `piece`, with which everything so far has `width` columns.
+    fn add(&mut self, piece: &Piece, width: usize, is_own: bool) {
+        self.is_list |= is_own && piece.kind == PieceKind::Comma;
+        // Brackets with nothing in them are never broken.
+        self.is_done |= std::mem::take(&mut self.is_open) &&
+            !matches!(piece.kind, PieceKind::Close(_));
+        if self.is_done {
+            return;
+        }
+        self.width = width;
+        if is_own && piece.role == TokenRole::Verb {
+            self.verb = width;
+        }
+        match piece.kind {
+            PieceKind::Open(bracket) => {
+                self.is_open = !Level::is_triple_in(bracket);
+            },
+            // Text with line breaks.
+            _ => self.is_done = piece.width().is_none(),
+        }
+    }
+
+    const fn is_wide(&self, room: usize) -> bool {
+        let end = if self.is_done { 0 } else { Ruler::END };
+        if self.is_list {
+            self.verb > room
+        } else {
+            self.width + end > room
+        }
+    }
 }
 
 /// The state while measuring.
@@ -48,6 +109,7 @@ struct Ruler {
     comment:   bool,
     dot:       bool,
     semicolon: bool,
+    first:     FirstLine,
 }
 
 impl Ruler {
@@ -66,6 +128,7 @@ impl Ruler {
             comment: false,
             dot: false,
             semicolon: false,
+            first: FirstLine::new(),
         }
     }
 
@@ -97,6 +160,7 @@ impl Ruler {
     fn add(&mut self, piece: &Piece) {
         if piece.is_comment() {
             self.comment = true;
+            self.first.is_done |= self.last.is_some();
             return;
         }
         let is_own = piece.depth == self.depth;
@@ -136,14 +200,39 @@ impl Ruler {
             None => self.fits = false,
         }
         self.fits &= self.width + Self::END <= self.room;
+        self.first.add(piece, self.width, is_own);
     }
 
     const fn result(&self) -> Measure {
-        Measure { fits: self.fits, is_many: self.is_many }
+        Measure {
+            fits:    self.fits,
+            is_many: self.is_many,
+            is_wide: self.first.is_wide(self.room),
+        }
     }
 }
 
 impl<R: AsyncRead + Unpin + Send> Ahead<'_, R> {
+    /// Whether a comment stands in the brackets that come next, or they are
+    /// longer than the window.
+    pub(super) async fn has_comment_inside(
+        &mut self,
+    ) -> Result<bool, FormatError> {
+        let depth = self.peek(0).await?.map_or(0, |piece| piece.depth);
+        let (mut index, mut bytes) = (1, 0);
+        while let Some(piece) = self.peek(index).await? {
+            if piece.depth <= depth {
+                return Ok(false);
+            }
+            bytes += piece.text.len() + 1;
+            if piece.is_comment() || bytes > Self::WINDOW {
+                return Ok(true);
+            }
+            index += 1;
+        }
+        Ok(false)
+    }
+
     /// Measure the `unit` that starts with the next piece, for a line with
     /// `room` columns left.
     pub(super) async fn measure(

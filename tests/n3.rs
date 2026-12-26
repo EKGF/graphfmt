@@ -45,7 +45,7 @@ async fn the_fixtures_have_their_layout() {
         assert_eq!(formatted(&input).await, expected, "{name:?}");
         count += 1;
     }
-    assert!(count >= 13, "{count}");
+    assert!(count >= 14, "{count}");
 }
 
 #[tokio::test]
@@ -175,7 +175,7 @@ async fn a_document_that_nests_too_deep_is_refused() {
 }
 
 #[tokio::test]
-async fn a_triple_in_brackets_stays_on_a_line_if_it_fits() {
+async fn a_triple_in_brackets_stays_on_a_line() {
     let name = "n".repeat(40);
     let long = format!("<urn:{name}> <urn:{name}> <urn:{name}>");
     for (open, close) in [("<<(", ")>>"), ("<<", ">>")] {
@@ -183,7 +183,7 @@ async fn a_triple_in_brackets_stays_on_a_line_if_it_fits() {
         assert_eq!(formatted(&short).await, short);
         assert_eq!(
             formatted(&format!("<a> <b> {open}{long}{close} .")).await,
-            format!("<a> <b> {open}\n    {long}\n{close} .\n")
+            format!("<a>\n    <b> {open} {long} {close} ;\n.\n")
         );
     }
 }

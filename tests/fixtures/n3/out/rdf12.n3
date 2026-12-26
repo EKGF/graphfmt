@@ -29,9 +29,9 @@ ex:s ex:p <<( ex:a ex:b <<( ex:c ex:d "e"@en--ltr )>> )>> .
 } => {
     <<( ?s ?p ?o )>> ex:in ?y .
 } .
-ex:a-subject-with-a-very-long-name ex:a-property-with-a-very-long-name <<(
-    ex:another-subject-with-a-long-name ex:another-property ex:another-object-with-a-long-name
-)>> .
-<<
-    ex:another-subject-with-a-very-long-name-indeed ex:another-property-with-a-long-name ex:another-object-with-a-long-name ~ ex:the-name
->> ex:q 1 .
+ex:a-subject-with-a-very-long-name
+    ex:a-property-with-a-very-long-name <<( ex:another-subject-with-a-long-name ex:another-property ex:another-object-with-a-long-name )>> ;
+.
+<< ex:another-subject-with-a-very-long-name-indeed ex:another-property-with-a-long-name ex:another-object-with-a-long-name ~ ex:the-name >>
+    ex:q 1 ;
+.
