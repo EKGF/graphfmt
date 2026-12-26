@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Turtle files that start with a byte order mark**, as some editors on Windows write
+  them, are formatted, and lose the mark. graphfmt refused them, and only read the mark
+  in RDF/XML.
+- Reified triples and annotations in Turtle can be nested more than 32 levels deep.
+
 ## 0.0.2 (2026-12-26)
 - **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and
   every other editor that knows them. Formatting gives the same bytes as the command, and

@@ -257,6 +257,34 @@ async fn errors_are_shown_and_cleared() {
 }
 
 #[tokio::test]
+async fn a_byte_order_mark_counts_in_the_place_of_an_error() {
+    let text = "\u{FEFF}<urn:a> <urn:b> ?x .\n";
+    for (units, start) in [(Units::Utf8, 19), (Units::Utf16, 17)] {
+        let folder = Folder::new().await;
+        let mut editor = Editor::start(&folder, Value::Null, units).await;
+        editor.open(UNTITLED, "turtle", text).await;
+        let errors = editor.errors(UNTITLED, 1).await;
+        let position = |at| json!({ "line": 0, "character": at });
+        let range =
+            json!({ "start": position(start), "end": position(start + 2) });
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0]["range"], range);
+
+        let marked = format!("\u{FEFF}{TURTLE_FORMATTED}");
+        let fixed = json!([{ "text": marked }]);
+        editor.change(UNTITLED, 2, fixed).await;
+        assert_eq!(
+            editor.errors(UNTITLED, 2).await,
+            Vec::<Value>::new()
+        );
+        let edits = editor.format(UNTITLED).await.unwrap();
+        assert_eq!(edits.len(), 1, "{edits:?}");
+        assert_eq!(units.apply(&marked, &edits), TURTLE_FORMATTED);
+        editor.quit().await;
+    }
+}
+
+#[tokio::test]
 async fn only_the_last_of_quick_changes_is_read_for_errors() {
     let folder = Folder::new().await;
     let mut editor = Editor::plain(&folder).await;
