@@ -59,6 +59,9 @@ leave out `editor.defaultFormatter`; VS Code then asks which one to use.
 | `graphfmt.overridePrefixes` | `false`, `true`           | Use the prefixes of the [`.namespaces` files](https://ekgf.org/graphfmt/namespaces/) also where a file declares others                                 |
 | `graphfmt.path`             | empty                     | The full path of your own graphfmt, in place of the one in this extension                                                                              |
 
+`fibo` works only for RDF/XML, and only with the defaults of `graphfmt.comments` and
+`graphfmt.overridePrefixes`.
+
 The version of the extension is the version of the graphfmt in it. If your team also checks files
 [in CI or with pre-commit](https://ekgf.org/graphfmt/automation/), use the same version there.
 
