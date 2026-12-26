@@ -255,7 +255,7 @@ jobs:
         run: python packaging/vscode_packages.py --assets assets --output vsix
       - name: Install the package in VS Code and format files with it
         working-directory: editors/vscode
-        run: xvfb-run -a node tests/integration/run.ts ../../vsix/graphfmt-vscode-linux-x64.vsix fake
+        run: xvfb-run -a node tests/integration/run.ts ../../vsix/graphfmt-vscode-linux-x64.vsix
       - uses: actions/upload-artifact@v7
         with:
           name: vsix

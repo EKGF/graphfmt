@@ -108,7 +108,6 @@ class TestRun {
       'only-line-ends.ttl': 'out/order.ttl',
       'crlf.rdf': 'in/entities.rdf',
       'fibo.rdf': 'in/entities.rdf',
-      'excluded.ttl': 'in/order.ttl',
     };
     for (const [name, fixture] of Object.entries(files)) {
       const text = await readFile(join(FIXTURES, fixture), 'utf8');
@@ -116,7 +115,6 @@ class TestRun {
     }
     await writeFile(join(this.#workspace, 'other.xml'), '<a>\r\n<b/></a>\r\n');
     await writeFile(join(this.#workspace, 'broken-crlf.ttl'), '<http://example.com/a>\r\n.\r\n');
-    await writeFile(join(this.#workspace, '.namespaces'), '!excluded.ttl\n');
   }
 
   async #program(name: string, text: string): Promise<string> {

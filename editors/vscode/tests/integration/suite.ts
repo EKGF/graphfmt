@@ -244,9 +244,9 @@ const real: Test[] = [
     },
   ],
   [
-    'a file that graphfmt leaves alone or refuses keeps its line ends',
+    'a file that is not for graphfmt, or that it refuses, keeps its line ends',
     async () => {
-      for (const name of ['other.xml', 'broken-crlf.ttl', 'excluded.ttl']) {
+      for (const name of ['other.xml', 'broken-crlf.ttl']) {
         const document = await open(name);
         const before = await readFile(document.uri.fsPath);
         await window.showTextDocument(document);

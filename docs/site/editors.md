@@ -1,6 +1,6 @@
 ---
 title: "Editors"
-description: "How to format Turtle and RDF/XML files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
+description: "How to format Turtle and RDF/XML files with graphfmt while you edit them, in VS Code, Neovim, Helix, Emacs and other editors."
 permalink: /editors/
 nav_order: 11
 grapharch:
@@ -30,12 +30,49 @@ These are the same bytes that `graphfmt shop.ttl` writes, so a file that you for
 your editor passes `graphfmt --check` [in CI](automation.md). The editor also shows where a
 file is not valid while you type.
 
-For this, your editor starts `graphfmt lsp`, a *language server*. [Install
-graphfmt](install.md) first, and see that `graphfmt --version` works in your terminal.
+For [VS Code](#vs-code) there is an extension with graphfmt inside. Other editors start
+`graphfmt lsp`, a *language server*. For those, [install graphfmt](install.md) first, and
+see that `graphfmt --version` works in your terminal.
 
 ## VS Code
 
-An extension is on its way.
+1. Download the `.vsix` file for your system from
+   [GitHub Releases](https://github.com/EKGF/graphfmt/releases/latest):
+
+   | System | File |
+   | --- | --- |
+   | Windows, x64 | `graphfmt-vscode-win32-x64.vsix` |
+   | Windows, ARM64 | `graphfmt-vscode-win32-arm64.vsix` |
+   | macOS, Apple silicon | `graphfmt-vscode-darwin-arm64.vsix` |
+   | Linux, x64 | `graphfmt-vscode-linux-x64.vsix` |
+   | Linux, ARM64 | `graphfmt-vscode-linux-arm64.vsix` |
+
+2. In VS Code, run **Extensions: Install from VSIX…** from the Command Palette, and choose
+   that file.
+3. Open a `.ttl`, `.rdf` or `.owl` file and run **Format Document**.
+
+To format when you save, add this to your `settings.json`:
+
+```json
+"[turtle]": {
+  "editor.formatOnSave": true, "editor.defaultFormatter": "EKGF.graphfmt"
+}
+```
+
+For `.rdf` and `.owl` files, add the same lines for `"[xml]"`. Other XML files stay as
+they are.
+
+The [settings](#settings) below are in the settings of VS Code, under *graphfmt*. There is
+one more: `graphfmt.path` is the full path of your own graphfmt, if you do not want to use
+the one in the extension.
+
+The extension saves files with `LF`, as the command does. If Git brings `CRLF` back on
+Windows (`core.autocrlf`), add `*.ttl text eol=lf` to your `.gitattributes`, and the same
+for `*.rdf` and `*.owl`.
+
+`graphfmt --check` refuses a file that starts with a *byte order mark*, and VS Code writes
+that back at every save. If the status bar says *UTF-8 with BOM*, click it and choose *Save
+with Encoding*, then *UTF-8*. Once is enough.
 
 ## Neovim
 
@@ -183,7 +220,7 @@ config = { comments = "keep" }
   never saved has none.
 - **Notes and warnings** that the command prints are in the log of your editor, so that
   saving does not interrupt you.
-- **Line ends.** graphfmt writes `LF`. Some editors keep the `CRLF` of a file whatever a
+- **Line ends.** graphfmt writes `LF`. Some other editors keep the `CRLF` of a file whatever a
   formatter says, and `graphfmt --check` then fails. Change the line ends once: in Neovim
   with `:set fileformat=unix`, in Helix with `:line-ending lf`.
 - **Large documents.** All open documents together can have 64 MiB of text. Use the command
