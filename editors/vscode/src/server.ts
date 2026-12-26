@@ -23,7 +23,7 @@ import {
   RevealOutputChannelOn,
 } from 'vscode-languageclient/node';
 import { GraphfmtExecutable } from './executable.ts';
-import type { NextStep, StartupProblem } from './problem.ts';
+import { type NextStep, StartupProblem } from './problem.ts';
 import { ServerSettings } from './settings.ts';
 
 const SECTION = 'graphfmt';
@@ -39,7 +39,7 @@ const DOCUMENTS: DocumentFilter[] = [
 /** Runs `graphfmt lsp` from the first graph file that is opened. */
 export class GraphfmtServer implements Disposable {
   readonly #context: ExtensionContext;
-  readonly #log: LogOutputChannel;
+  readonly log: LogOutputChannel;
   readonly #subscriptions: Disposable;
   #client: LanguageClient | undefined;
   /** Starting and stopping happen one after the other. */
@@ -48,9 +48,9 @@ export class GraphfmtServer implements Disposable {
 
   constructor(context: ExtensionContext) {
     this.#context = context;
-    this.#log = window.createOutputChannel('graphfmt', { log: true });
+    this.log = window.createOutputChannel('graphfmt', { log: true });
     this.#subscriptions = Disposable.from(
-      this.#log,
+      this.log,
       workspace.onDidOpenTextDocument((document) => this.#opened(document)),
       workspace.onDidChangeConfiguration(async (event) => {
         if (event.affectsConfiguration(`${SECTION}.path`)) {
@@ -64,6 +64,23 @@ export class GraphfmtServer implements Disposable {
 
   async startWhenNeeded(): Promise<void> {
     await Promise.all(workspace.textDocuments.map((document) => this.#opened(document)));
+  }
+
+  /** The running server, which can convert; or nothing, after a message that says why. */
+  async converting(): Promise<LanguageClient | undefined> {
+    this.#needed = true;
+    await this.#inTurn(async () => {
+      if (!this.#client) {
+        await this.#startClient();
+      }
+    });
+    const client = this.#client;
+    const extras: unknown = client?.initializeResult?.capabilities.experimental;
+    if (client && !canConvert(extras)) {
+      this.#report(StartupProblem.cannotConvert());
+      return undefined;
+    }
+    return client;
   }
 
   stop(): Promise<void> {
@@ -92,7 +109,7 @@ export class GraphfmtServer implements Disposable {
 
   #inTurn(action: () => Promise<void>): Promise<void> {
     this.#turn = this.#turn.then(action).catch((error: unknown) => {
-      this.#log.error(error instanceof Error ? error : String(error));
+      this.log.error(error instanceof Error ? error : String(error));
     });
     return this.#turn;
   }
@@ -107,7 +124,7 @@ export class GraphfmtServer implements Disposable {
       this.#report(problem);
       return;
     }
-    this.#log.info(`Starting ${executable.path}`);
+    this.log.info(`Starting ${executable.path}`);
     const closed = new CloseHandler();
     const client = new LanguageClient(
       SECTION,
@@ -117,7 +134,7 @@ export class GraphfmtServer implements Disposable {
         documentSelector: DOCUMENTS as { language: string }[],
         errorHandler: closed,
         initializationOptions: readSettings(),
-        outputChannel: this.#log,
+        outputChannel: this.log,
         // `#startClient` shows its own message, with a next step.
         initializationFailedHandler: () => false,
         // The server tells the user why it refused a file; one message is enough.
@@ -160,7 +177,7 @@ export class GraphfmtServer implements Disposable {
   }
 
   #report(problem: StartupProblem): void {
-    this.#log.error(problem.message);
+    this.log.error(problem.message);
     // Not awaited: the message can stay open for a long time.
     void window.showErrorMessage(problem.message, ...problem.steps).then(async (step) => {
       if (step) {
@@ -175,7 +192,7 @@ export class GraphfmtServer implements Disposable {
         await commands.executeCommand('workbench.action.openSettings', `${SECTION}.path`);
         return;
       case 'Show Log':
-        this.#log.show();
+        this.log.show();
         return;
       case 'How to Install':
         await env.openExternal(Uri.parse(INSTALL_PAGE));
@@ -199,6 +216,15 @@ class CloseHandler implements ErrorHandler {
   closed(): CloseHandlerResult | Promise<CloseHandlerResult> {
     return this.#running?.closed() ?? { action: CloseAction.DoNotRestart, handled: true };
   }
+}
+
+function canConvert(extras: unknown): boolean {
+  return (
+    typeof extras === 'object' &&
+    extras !== null &&
+    'graphfmtConvert' in extras &&
+    extras.graphfmtConvert === true
+  );
 }
 
 function readSettings(): ServerSettings {

@@ -85,7 +85,18 @@ impl Document {
         syntax.filter(|it| it.format().is_writable)
     }
 
-    fn name(uri: &Url) -> PathBuf {
+    /// The syntax of a document that a person chose to convert, also if most
+    /// documents with such a name or language have no graph.
+    pub(super) fn any_syntax(uri: &Url, language: &str) -> Option<Syntax> {
+        Syntax::of_path(Path::new(uri.path()))
+            .or_else(|| Syntax::of_language(language))
+            // Editors call HTML and XML by their extensions.
+            .or_else(|| {
+                Syntax::of_path(&Path::new("a").with_extension(language))
+            })
+    }
+
+    pub(super) fn name(uri: &Url) -> PathBuf {
         Self::path(uri).unwrap_or_else(|| PathBuf::from(uri.as_str()))
     }
 
@@ -245,6 +256,24 @@ mod tests {
             ("untitled:/a/b.rdf", "xml", Some(Syntax::RdfXml)),
         ] {
             assert_eq!(open(uri, language, "").syntax, syntax, "{uri}");
+        }
+    }
+
+    #[test]
+    fn a_person_can_choose_any_graph() {
+        for (uri, language, syntax) in [
+            ("file:///a/b.ttl", "xml", Some(Syntax::Turtle)),
+            ("file:///a/b.xml", "xml", Some(Syntax::RdfXml)),
+            ("file:///a/b.html", "html", Some(Syntax::Html)),
+            ("file:///a/b.txt", "turtle", Some(Syntax::Turtle)),
+            ("untitled:Untitled-1", "html", Some(Syntax::Html)),
+            ("untitled:Untitled-1", "xml", Some(Syntax::RdfXml)),
+            ("untitled:Untitled-1", "plaintext", None),
+            ("untitled:Untitled-1", "", None),
+        ] {
+            let uri = Url::parse(uri).unwrap();
+            let found = Document::any_syntax(&uri, language);
+            assert_eq!(found, syntax, "{uri} {language}");
         }
     }
 

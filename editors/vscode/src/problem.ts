@@ -45,6 +45,14 @@ export class StartupProblem {
     );
   }
 
+  static cannotConvert(): StartupProblem {
+    return new StartupProblem(
+      'The graphfmt in the setting graphfmt.path cannot convert files for an editor. ' +
+        'Update it, or clear the setting to use the graphfmt in this extension.',
+      ['How to Install', 'Open Settings'],
+    );
+  }
+
   static failed(path: string, error: unknown): StartupProblem {
     const reason = error instanceof Error ? error.message : String(error);
     return new StartupProblem(`graphfmt at "${path}" did not start: ${reason}`, [

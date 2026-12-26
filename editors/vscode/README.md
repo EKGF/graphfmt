@@ -23,8 +23,9 @@ ex:teapot a schema:Product ;
 The same graph always gives the same file. So a small change in a graph is a small change in the
 file, and is easy to review.
 
-graphfmt is a formatter for graph files: data, vocabularies, SHACL shapes and ontologies. It reads
-and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), and marks errors in the syntax while you type.
+graphfmt is a formatter and converter for graph files: data, vocabularies, SHACL shapes and
+ontologies. It reads and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), reads the RDFa of web
+pages, and marks errors in the syntax while you type.
 There is nothing else to install.
 
 ## Use it
@@ -35,6 +36,15 @@ Open a file and run **Format Document** from the Command Palette, or press `Shif
 > **Remarks become part of your graph.** A comment above a subject becomes a
 > `skos:editorialNote` of that subject, and is published with your graph. To keep comments as they
 > are, set `graphfmt.comments` to `keep`. [More about comments](https://ekgf.org/graphfmt/comments/)
+
+## Convert to another format
+
+Run **graphfmt: Convert to…** from the Command Palette, or from the menu of a file in the Explorer,
+and pick a format. The result opens as a new document. It is not saved until you save it, and your
+file stays as it is.
+
+This works for Turtle, RDF/XML and web pages with RDFa. If something in your file cannot be written
+in the other format, graphfmt says what, and makes no document.
 
 ## Format when you save
 

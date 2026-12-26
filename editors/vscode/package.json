@@ -1,7 +1,7 @@
 {
   "name": "graphfmt",
-  "displayName": "graphfmt: formatter for graph files",
-  "description": "Format graph files: data, vocabularies, shapes and ontologies, in Turtle and RDF/XML. The same graph always gives the same file, so changes are easy to review.",
+  "displayName": "graphfmt: formatter and converter for graph files",
+  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review.",
   "version": "0.0.0",
   "publisher": "EKGF",
   "license": "MIT",
@@ -25,7 +25,9 @@
     "rdf-xml",
     "owl",
     "shacl",
-    "formatter"
+    "formatter",
+    "converter",
+    "rdfa"
   ],
   "engines": {
     "vscode": "^1.100.0"
@@ -60,6 +62,21 @@
     }
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "graphfmt.convertTo",
+        "title": "graphfmt: Convert to…"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "graphfmt.convertTo",
+          "when": "resourceExtname =~ /^\\.(ttl|rdf|owl|html|htm|xhtml)$/i",
+          "group": "graphfmt"
+        }
+      ]
+    },
     "languages": [
       {
         "id": "turtle",

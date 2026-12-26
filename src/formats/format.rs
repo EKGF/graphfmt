@@ -32,6 +32,19 @@ pub(crate) struct Format {
     pub(crate) has_named_graphs:    bool,
     /// Whether graphfmt can write it, and not only read it.
     pub(crate) is_writable:         bool,
+    /// Whether an editor offers to convert it, and to convert to it if it is
+    /// writable.
+    pub(crate) conversions:         Conversions,
+}
+
+/// Whether a document in a format can become one in another format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Conversions {
+    Offered,
+    /// The format holds more than RDF, and is only formatted. No format says
+    /// so yet.
+    #[cfg_attr(not(test), expect(dead_code, reason = "Notation3 comes"))]
+    None,
 }
 
 /// How a comment is marked.
@@ -64,6 +77,18 @@ pub(crate) enum RelativeIris {
 }
 
 impl Format {
+    /// Whether an editor offers to convert it to another format.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn is_convertible(&self) -> bool {
+        matches!(self.conversions, Conversions::Offered)
+    }
+
+    /// Whether an editor offers to convert another format to it.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn is_target(&self) -> bool {
+        self.is_convertible() && self.is_writable
+    }
+
     /// Whether the address of the document counts.
     pub(crate) const fn takes_base(&self) -> bool {
         matches!(self.relative_iris, RelativeIris::Resolved)

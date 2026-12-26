@@ -28,7 +28,13 @@ function publishDiagnostics({ uri, text }) {
 const handlers = {
   initialize(params) {
     told.initial = params.initializationOptions;
-    return { capabilities: { textDocumentSync: 1, documentFormattingProvider: true } };
+    return {
+      capabilities: {
+        textDocumentSync: 1,
+        documentFormattingProvider: true,
+        experimental: { graphfmtConvert: true },
+      },
+    };
   },
   'textDocument/didOpen'({ textDocument }) {
     documents.set(textDocument.uri, { ...textDocument });
@@ -47,6 +53,16 @@ const handlers = {
     const end = { line: text.split('\n').length, character: 0 };
     const newText = `${JSON.stringify({ ...told, languageId })}\nformatted\n`;
     return [{ range: { start: { line: 0, character: 0 }, end }, newText }];
+  },
+  'graphfmt/targets': () => [
+    { syntax: 'new', name: 'A new format', languages: ['unknown', 'xml'] },
+    { syntax: 'other', name: 'Another', languages: ['unknown'] },
+  ],
+  'graphfmt/convert'({ languageId, text, syntax, base }) {
+    return {
+      text: `${JSON.stringify({ languageId, text, syntax, base })}\n`,
+      remarks: [{ type: 2, message: 'a warning' }],
+    };
   },
   shutdown: () => null,
   exit: () => process.exit(0),

@@ -1,6 +1,12 @@
 //! The facts about RDF/XML.
 
-use crate::formats::{CommentMarks, Format, PrefixUse, RelativeIris};
+use crate::formats::{
+    CommentMarks,
+    Conversions,
+    Format,
+    PrefixUse,
+    RelativeIris,
+};
 
 pub(in crate::formats) const FORMAT: Format = Format {
     name:                "RDF/XML",
@@ -15,4 +21,5 @@ pub(in crate::formats) const FORMAT: Format = Format {
     relative_iris:       RelativeIris::Kept,
     has_named_graphs:    false,
     is_writable:         true,
+    conversions:         Conversions::Offered,
 };

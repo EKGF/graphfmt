@@ -2,6 +2,7 @@
 
 mod checking;
 mod client;
+mod converting;
 mod document;
 mod documents;
 mod edits;

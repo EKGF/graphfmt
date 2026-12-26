@@ -14,6 +14,7 @@ use {
 
 const TURTLE: &str = include_str!("fixtures/form1/in/design.ttl");
 const TURTLE_FORMATTED: &str = include_str!("fixtures/form1/out/design.ttl");
+const TURTLE_IN_XML: &str = include_str!("fixtures/convert/shop.rdf");
 const UNTITLED: &str = "untitled:Untitled-1";
 
 fn uri(folder: &Folder, name: &str) -> String {
@@ -584,4 +585,132 @@ async fn the_exit_code_tells_how_the_editor_left() {
     let ran = folder.run(&["lsp"], "hello\r\n").await;
     assert_eq!((ran.code, ran.output.as_str()), (5, ""));
     assert!(ran.errors.starts_with("graphfmt lsp: error: "));
+}
+
+fn conversion(uri: &str, text: &str, syntax: &str) -> Value {
+    json!({ "uri": uri, "languageId": "", "text": text, "syntax": syntax })
+}
+
+#[tokio::test]
+async fn the_server_tells_the_targets_of_a_document() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let extras = &editor.is["capabilities"]["experimental"];
+    assert_eq!(extras["graphfmtConvert"], true);
+    let turtle = json!({
+        "syntax": "turtle", "name": "Turtle", "languages": ["turtle"],
+    });
+    let rdf_xml = json!({
+        "syntax": "rdf-xml", "name": "RDF/XML", "languages": ["xml"],
+    });
+    for (name, language, from) in [
+        ("file:///a.ttl", "turtle", Some(&turtle)),
+        ("file:///a.xml", "xml", Some(&rdf_xml)),
+        ("file:///a.html", "html", None),
+        (UNTITLED, "html", None),
+    ] {
+        let params = json!({ "uri": name, "languageId": language });
+        let targets = editor.ask("graphfmt/targets", params).await.unwrap();
+        let targets = targets.as_array().unwrap();
+        for target in [&turtle, &rdf_xml] {
+            let is_offered = targets.contains(target);
+            assert_eq!(is_offered, Some(target) != from, "{name}");
+        }
+    }
+    let params = json!({ "uri": UNTITLED, "languageId": "plaintext" });
+    let error = editor.ask("graphfmt/targets", params).await.unwrap_err();
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("does not know the format"),
+        "{message}"
+    );
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn a_conversion_agrees_with_the_command() {
+    let folder = Folder::new().await;
+    // With the layout of FIBO, too, a conversion has the canonical layout.
+    let settings = json!({ "layout": "fibo" });
+    let mut editor = Editor::start(&folder, settings, Units::Utf16).await;
+    let namespaces = "mine http://e.x/a#\n";
+    folder.write(".namespaces", namespaces).await;
+    let unnamed = "<http://e.x/a#a> <http://e.x/b#c> 1 .\n";
+    let page = "<html><body><p about='http://e.x/a#a' \
+                property='http://e.x/a#b'>x</p></body></html>";
+    let mut has_remarks = false;
+    for (name, text, syntax, output) in [
+        ("a.ttl", TURTLE, "rdf-xml", "a-new.rdf"),
+        ("b.ttl", unnamed, "rdf-xml", "b-new.rdf"),
+        ("c.xml", TURTLE_IN_XML, "turtle", "c-new.ttl"),
+        ("d.html", page, "turtle", "d-new.ttl"),
+    ] {
+        let params = conversion(&uri(&folder, name), text, syntax);
+        let made = editor.ask("graphfmt/convert", params).await.unwrap();
+        // Only now, so that the text can only come from the editor.
+        let path = folder.write(name, text).await;
+        let arguments = [path.to_str().unwrap(), "--output", output];
+        let ran = folder.run(&arguments, "").await;
+        assert_eq!(ran.code, 0, "{name}: {}", ran.errors);
+        assert_eq!(made["text"], folder.read(output).await, "{name}");
+        let mut remarks = String::new();
+        for remark in made["remarks"].as_array().unwrap() {
+            writeln!(remarks, "{}", remark["message"].as_str().unwrap())
+                .unwrap();
+        }
+        assert_eq!(remarks, ran.errors, "{name}");
+        has_remarks |= !remarks.is_empty();
+    }
+    assert!(has_remarks);
+    assert!(editor.sent.is_empty(), "{:?}", editor.sent);
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn a_conversion_that_fails_says_why() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let vocabulary = "<div vocab='https://schema.org/' typeof='Offer'></div>";
+    for (name, text, syntax, code, part) in [
+        // XML has no name for this property.
+        (
+            "a.ttl",
+            "<urn:a> <http://e.x/1> 1 .",
+            "rdf-xml",
+            -32803,
+            "http://e.x/1",
+        ),
+        (
+            "a.ttl",
+            "<urn:a>\n  x",
+            "rdf-xml",
+            -32803,
+            "line 2",
+        ),
+        ("a.ttl", "", "html", -32602, "'html'"),
+        ("a.ttl", "", "yaml", -32602, "'yaml'"),
+        ("a.html", vocabulary, "turtle", -32803, "address"),
+    ] {
+        let params = conversion(&uri(&folder, name), text, syntax);
+        let error = editor.ask("graphfmt/convert", params).await.unwrap_err();
+        assert_eq!(error["code"], code, "{error}");
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains(part), "{message}");
+        let needs_base = error["data"]["needsBase"] == true;
+        assert_eq!(needs_base, name == "a.html", "{error}");
+    }
+    let mut params = conversion("file:///a.html", vocabulary, "turtle");
+    params["base"] = json!("shop.html");
+    let asked = editor.ask("graphfmt/convert", params.clone()).await;
+    assert_eq!(asked.unwrap_err()["code"], -32602);
+    params["base"] = json!("https://shop.example/lamps");
+    let made = editor.ask("graphfmt/convert", params).await.unwrap();
+    let text = made["text"].as_str().unwrap();
+    assert!(
+        text.contains("PREFIX shop: <https://shop.example/>"),
+        "{text}"
+    );
+    // Whoever asks shows it; the server does not, too.
+    assert!(editor.sent.is_empty(), "{:?}", editor.sent);
+    editor.quit().await;
 }

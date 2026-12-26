@@ -14,6 +14,10 @@
 - **An extension for VS Code** formats Turtle and RDF/XML files and marks errors
   while you type. graphfmt is inside, and it has an icon: a semicolon made of
   two connected nodes. See [Editors](https://ekgf.org/graphfmt/editors/).
+- **Convert in VS Code.** *graphfmt: Convert to…* shows a Turtle file, an RDF/XML file or
+  the RDFa of a web page in another format, as a new document. Other editors can do the
+  same with two requests of `graphfmt lsp`. See
+  [Editors](https://ekgf.org/graphfmt/editors/#convert-in-an-editor).
 
 ## 0.0.2 (2026-12-26)
 - **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and

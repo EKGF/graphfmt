@@ -22,6 +22,7 @@ const HERE = import.meta.dirname;
 const EXTENSION = resolve(HERE, '../..');
 const FIXTURES = resolve(EXTENSION, '../../tests/fixtures/form1');
 const TIMEOUT_MS = 180_000;
+const PAGE = '<p about="http://e.x/a" property="http://e.x/b">x</p>\n';
 
 class TestRun {
   readonly #root: string;
@@ -93,6 +94,8 @@ class TestRun {
       await copyFile(join(FIXTURES, 'out', fixture), join(this.#workspace, 'expected', name));
     }
     await writeFile(join(this.#workspace, 'broken.ttl'), '<http://example.com/a> .\n');
+    await writeFile(join(this.#workspace, 'page.html'), PAGE);
+    await writeFile(join(this.#workspace, 'no-name.ttl'), '<urn:a> <http://e.x/1> 1 .\n');
     await this.#prepareLineEnds();
     const evil = await this.#program(
       'workspace/evil',

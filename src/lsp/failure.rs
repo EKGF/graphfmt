@@ -2,9 +2,10 @@
 
 use {
     super::{document::Unfollowed, settings::SettingsError},
-    crate::{FormatError, ProjectError, Syntax},
+    crate::{DocumentBaseError, FormatError, ProjectError, Syntax},
     async_fs_io::FsError,
     async_lsp::{ErrorCode, ResponseError},
+    serde::Serialize,
     std::fmt,
 };
 
@@ -15,6 +16,19 @@ pub(super) enum Failure {
     Outdated,
     #[error("the document is not open")]
     NotOpen,
+    #[error(
+        "graphfmt does not know the format of this document; save it with an \
+         extension that tells, such as .ttl"
+    )]
+    UnknownSyntax,
+    #[error("graphfmt formats {0}, but does not convert it")]
+    OnlyFormatted(Syntax),
+    #[error("graphfmt cannot convert to a format with the name '{0}'")]
+    NoTarget(String),
+    #[error("the document is longer than 64 MiB; use the command")]
+    LongText,
+    #[error(transparent)]
+    Base(#[from] DocumentBaseError),
     #[error("too many requests are waiting")]
     Busy,
     #[error("formatting stopped because of a fault; please report this")]
@@ -51,6 +65,18 @@ impl fmt::Display for Place {
     }
 }
 
+/// What an editor can do about a failure.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Hint {
+    /// Ask a person for the address of the document, and send it as `base`.
+    needs_base: bool,
+}
+
+impl Hint {
+    const NEEDS_BASE: Self = Self { needs_base: true };
+}
+
 impl Failure {
     /// The failure to format `text`.
     pub(super) fn format(error: FormatError, text: &str) -> Self {
@@ -65,14 +91,23 @@ impl Failure {
         Self::Format { place: Place(place), error }
     }
 
-    const fn advice(error: &FormatError) -> &'static str {
+    fn advice(error: &FormatError) -> &'static str {
         match error {
             FormatError::Omissions { .. } => {
                 "; with the setting 'comments': 'remove' it is formatted \
                  without them, and without comments"
             },
+            _ if Self::is_unresolved(error) => {
+                "; the address of the page on the web is needed"
+            },
             _ => "",
         }
+    }
+
+    /// Whether the address of the document would help.
+    fn is_unresolved(error: &FormatError) -> bool {
+        matches!(error, FormatError::Read { error, .. }
+            if error.unresolved().is_some())
     }
 
     /// Whether a person has to know. The others are part of typing on.
@@ -83,10 +118,18 @@ impl Failure {
     pub(super) fn response(&self) -> ResponseError {
         let code = match self {
             Self::Outdated => ErrorCode::CONTENT_MODIFIED,
-            Self::NotOpen => ErrorCode::INVALID_PARAMS,
+            Self::NotOpen | Self::NoTarget(_) | Self::Base(_) => {
+                ErrorCode::INVALID_PARAMS
+            },
             Self::Stopped => ErrorCode::INTERNAL_ERROR,
             _ => ErrorCode::REQUEST_FAILED,
         };
-        ResponseError::new(code, self)
+        let mut response = ResponseError::new(code, self);
+        if let Self::Format { error, .. } = self &&
+            Self::is_unresolved(error)
+        {
+            response.data = serde_json::to_value(Hint::NEEDS_BASE).ok();
+        }
+        response
     }
 }

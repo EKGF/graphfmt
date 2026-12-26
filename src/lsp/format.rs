@@ -35,12 +35,22 @@ pub(super) struct Order {
     pub(super) encoding: Encoding,
 }
 
+/// One document to convert.
+pub(super) struct Conversion {
+    pub(super) uri:    Url,
+    pub(super) text:   Arc<String>,
+    pub(super) layout: Layout,
+}
+
+/// What the command would print.
+pub(super) type Lines = Vec<(MessageType, String)>;
+
 /// The edits that format a document, and what the command would print.
 pub(super) struct Formatted {
     /// None at all if a `.namespaces` file excludes the document: then it is
     /// not known whether it is formatted.
     pub(super) edits: Option<Vec<TextEdit>>,
-    pub(super) lines: Vec<(MessageType, String)>,
+    pub(super) lines: Lines,
 }
 
 impl Press {
@@ -58,21 +68,24 @@ impl Press {
             return Ok(Formatted { edits: None, lines });
         }
         let workshop = Self::ready(&mut workshop).await?;
-        let source = (Input::new(Arc::clone(&text)), text.len() as u64);
-        let mut remarks = Remarks::about(name);
-        let mut output = Output::default();
-        let formatted = order.layout.format(
-            workshop.formatters(),
-            source,
-            &project.prefixes,
-            &mut remarks,
-            &mut output,
-        );
-        Box::pin(formatted)
-            .await
-            .map_err(|error| Failure::format(error, &text))?;
-        let edits = Edits::between(&text, &output.into_text(), order.encoding);
-        Ok(Formatted { edits: Some(edits), lines: remarks.into_lines() })
+        let (new, lines) =
+            project.write(workshop, name, &text, order.layout).await?;
+        let edits = Edits::between(&text, &new, order.encoding);
+        Ok(Formatted { edits: Some(edits), lines })
+    }
+
+    /// Convert a document. The prefixes are those for its place. A file that
+    /// excludes it from formatting does not count: it stays as it is.
+    pub(super) async fn convert(
+        self,
+        conversion: Conversion,
+    ) -> Result<(String, Lines), Failure> {
+        let mut workshop = self.0.lock().await;
+        let Conversion { uri, text, layout } = conversion;
+        let project = Project::of(&uri).await?;
+        let workshop = Self::ready(&mut workshop).await?;
+        let name = Document::name(&uri);
+        project.write(workshop, name, &text, layout).await
     }
 
     /// The workshop, a new one if there is none or its folder is gone.
@@ -131,6 +144,30 @@ impl Project {
             }
         }
         Ok(path.to_owned())
+    }
+
+    /// The document in this layout, and what the command would print.
+    async fn write(
+        &self,
+        workshop: &Workshop,
+        name: PathBuf,
+        text: &Arc<String>,
+        layout: Layout,
+    ) -> Result<(String, Lines), Failure> {
+        let source = (Input::new(Arc::clone(text)), text.len() as u64);
+        let mut remarks = Remarks::about(name);
+        let mut output = Output::default();
+        let formatted = layout.format(
+            workshop.formatters(),
+            source,
+            &self.prefixes,
+            &mut remarks,
+            &mut output,
+        );
+        Box::pin(formatted)
+            .await
+            .map_err(|error| Failure::format(error, text))?;
+        Ok((output.into_text(), remarks.into_lines()))
     }
 
     /// The line for the log if the document is to be left alone.
