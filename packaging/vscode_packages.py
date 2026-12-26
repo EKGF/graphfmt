@@ -14,7 +14,7 @@ from pathlib import Path
 from native_packages import NOTICES, PLATFORMS, ROOT, version
 
 EXTENSION = ROOT / 'editors/vscode'
-FILES = ['README.md', 'language-configuration.json', 'dist/extension.cjs',
+FILES = ['README.md', 'icon.png', 'language-configuration.json', 'dist/extension.cjs',
          'dist/THIRD-PARTY-NOTICES.md']
 
 

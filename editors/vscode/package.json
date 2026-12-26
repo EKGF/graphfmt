@@ -1,10 +1,11 @@
 {
   "name": "graphfmt",
-  "displayName": "graphfmt: Turtle and RDF/XML formatter",
-  "description": "Format Turtle and RDF/XML files. The same graph always gives the same file, so changes are easy to review.",
+  "displayName": "graphfmt: formatter for graph files",
+  "description": "Format graph files: data, vocabularies, shapes and ontologies, in Turtle and RDF/XML. The same graph always gives the same file, so changes are easy to review.",
   "version": "0.0.0",
   "publisher": "EKGF",
   "license": "MIT",
+  "icon": "icon.png",
   "homepage": "https://ekgf.org/graphfmt/",
   "repository": {
     "type": "git",
@@ -34,6 +35,7 @@
   "files": [
     "dist/",
     "server/",
+    "icon.png",
     "language-configuration.json",
     "README.md",
     "CHANGELOG.md",
