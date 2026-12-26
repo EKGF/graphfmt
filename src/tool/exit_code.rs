@@ -7,7 +7,8 @@ pub enum ExitCode {
     /// Everything was formatted, or nothing had to change.
     Success     = 0,
     /// `--check` found files that would change or that have namespaces that
-    /// are almost equal, and nothing failed.
+    /// are almost equal, and nothing failed. For `graphfmt lsp`: the editor
+    /// left without `shutdown`.
     WouldChange = 1,
     /// The command line is not valid.
     Usage       = 2,
@@ -24,7 +25,7 @@ pub enum ExitCode {
 impl ExitCode {
     /// The code for several files, given the codes so far and the next one:
     /// the first failure, and [`Self::WouldChange`] only if nothing failed.
-    pub(super) const fn then(self, next: Self) -> Self {
+    pub(crate) const fn then(self, next: Self) -> Self {
         match (self, next) {
             (Self::WouldChange, Self::Success) => self,
             (Self::Success | Self::WouldChange, _) => next,

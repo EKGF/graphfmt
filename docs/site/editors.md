@@ -1,0 +1,190 @@
+---
+title: "Editors"
+description: "How to format Turtle and RDF/XML files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
+permalink: /editors/
+nav_order: 11
+grapharch:
+  subject: urn:graphfmt:website:page:editors
+---
+
+# Editors
+
+You write this and save it:
+
+```turtle
+@prefix ex: <http://example.com/shop#> .
+ex:teapot ex:price 40; a ex:Product.
+```
+
+Your editor makes this of it:
+
+```turtle
+PREFIX ex: <http://example.com/shop#>
+
+ex:teapot a ex:Product ;
+    ex:price 40 ;
+.
+```
+
+These are the same bytes that `graphfmt shop.ttl` writes, so a file that you formatted in
+your editor passes `graphfmt --check` [in CI](automation.md). The editor also shows where a
+file is not valid while you type.
+
+For this, your editor starts `graphfmt lsp`, a *language server*. [Install
+graphfmt](install.md) first, and see that `graphfmt --version` works in your terminal.
+
+## VS Code
+
+An extension is on its way.
+
+## Neovim
+
+With Neovim 0.11 or later, add this to your `init.lua`:
+
+```lua
+vim.filetype.add({ extension = { ttl = 'turtle', rdf = 'xml', owl = 'xml' } })
+
+vim.lsp.config('graphfmt', {
+  cmd = { 'graphfmt', 'lsp' },
+  filetypes = { 'turtle', 'xml' },
+  root_markers = { '.git' },
+})
+vim.lsp.enable('graphfmt')
+
+-- Format when you save.
+vim.api.nvim_create_autocmd('BufWritePre', {
+  pattern = { '*.ttl', '*.rdf', '*.owl' },
+  callback = function()
+    vim.lsp.buf.format({ name = 'graphfmt' })
+  end,
+})
+```
+
+The first line is needed because Neovim does not know `.owl`, and takes some `.ttl` files
+for something else.
+
+## Helix
+
+Add this to `languages.toml` in the configuration directory of Helix:
+
+```toml
+[language-server.graphfmt]
+command = "graphfmt"
+args = ["lsp"]
+
+[[language]]
+name = "turtle"
+scope = "source.turtle"
+file-types = ["ttl"]
+comment-token = "#"
+language-servers = ["graphfmt"]
+auto-format = true
+
+[[language]]
+name = "rdf-xml"
+language-id = "xml"
+scope = "text.xml.rdf"
+grammar = "xml"
+file-types = ["rdf", "owl"]
+block-comment-tokens = { start = "<!--", end = "-->" }
+language-servers = ["graphfmt"]
+auto-format = true
+```
+
+`auto-format` formats when you save. Without it, use `:format`.
+
+## Emacs
+
+Eglot comes with Emacs 29 and later. For Turtle you also need a package with a mode for
+it, such as `ttl-mode`. We wrote this from the manual of Eglot, and have not run it yet:
+
+```lisp
+(add-to-list 'auto-mode-alist '("\\.\\(rdf\\|owl\\)\\'" . nxml-mode))
+
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs
+               '(((ttl-mode :language-id "turtle") nxml-mode)
+                 . ("graphfmt" "lsp"))))
+```
+
+Open a file, start the server with `M-x eglot`, and format with `M-x eglot-format-buffer`.
+
+## Zed and JetBrains
+
+We have not run these yet either.
+
+- **Zed** needs an extension for each language server, and graphfmt has none. But it can
+  format with a command. Install the extension *Turtle*, and add this to your settings:
+
+  ```json
+  {
+    "languages": {
+      "Turtle": {
+        "formatter": {
+          "external": {
+            "command": "graphfmt",
+            "arguments": ["--syntax", "turtle"]
+          }
+        },
+        "format_on_save": "on"
+      }
+    }
+  }
+  ```
+
+- **JetBrains** IDEs need the plugin
+  [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij). Add a new language server
+  there with the command `graphfmt lsp`, and the file name patterns `*.ttl`, `*.rdf` and
+  `*.owl`.
+
+## Other editors
+
+Any editor with support for the Language Server Protocol will do. The command is
+`graphfmt lsp`, without other arguments. It speaks on standard input and output.
+
+## Settings
+
+| Setting | Values | The same as |
+| --- | --- | --- |
+| `layout` | `"canonical"` (default), `"fibo"` | `--fibo` |
+| `comments` | `"notes"` (default), `"keep"`, `"remove"` | `--keep-comments`, `--remove-comments` |
+| `overridePrefixes` | `false` (default), `true` | `--override-prefixes` |
+
+Use the same choices as in CI. As with the command, `"fibo"` cannot be combined with the
+other two, and is only for RDF/XML.
+
+An editor sends them as the section `graphfmt` of its settings. In Neovim, add this to
+`vim.lsp.config`:
+
+```lua
+settings = { graphfmt = { comments = 'keep' } },
+```
+
+In Helix:
+
+```toml
+[language-server.graphfmt]
+command = "graphfmt"
+args = ["lsp"]
+config = { comments = "keep" }
+```
+
+## Good to know
+
+- **A remark above a subject becomes a note when you save**, as [with the
+  command](comments.md). Finish the remark first, or set `comments` to `"keep"`.
+- **A file that is not valid is not changed.** The editor shows why. The same goes for all
+  else that the command refuses.
+- **Which files.** `.ttl` files are Turtle, `.rdf` and `.owl` files are RDF/XML. A document
+  with another name, or without one, is formatted if your editor says that its language is
+  `turtle`. An `.xml` file is left alone, because most of them have no graph. Use the
+  command for those that do.
+- **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
+  never saved has none.
+- **Notes and warnings** that the command prints are in the log of your editor, so that
+  saving does not interrupt you.
+- **Line ends.** graphfmt writes `LF`. Some editors keep the `CRLF` of a file whatever a
+  formatter says, and `graphfmt --check` then fails. Change the line ends once: in Neovim
+  with `:set fileformat=unix`, in Helix with `:line-ending lf`.
+- **Large documents.** All open documents together can have 64 MiB of text. Use the command
+  for larger ones.

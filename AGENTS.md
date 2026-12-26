@@ -31,6 +31,11 @@ generated prefix is decided in `src/prefixes/vocabulary.rs` alone.
   [iri-namespace](https://github.com/legra-ai/iri-namespace). Change them there.
 - This crate has what FIBO's commit hook adds: the base IRI taken from the
   first ontology, the three changes of literals, and the command line.
+- `graphfmt lsp` (`src/lsp`, feature `lsp`) formats with `Layout::format` in
+  `src/tool/job.rs`, as the command does, so that both write the same bytes and
+  report the same remarks. `server.rs` takes messages in order; formatting
+  (`format.rs`) and reading for errors (`checking.rs`) are tasks that a new
+  version of the document stops. `edits.rs` makes the small edits.
 - `src/tool/replace.rs` compares the output with the file while it is made. It
   writes a new file beside it from the first difference on, and renames it at
   the end.

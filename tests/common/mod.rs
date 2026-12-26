@@ -1,6 +1,7 @@
 //! What the integration tests share.
 #![allow(dead_code, reason = "each test uses a part of it")]
 
+pub mod editor;
 pub mod fingerprint;
 pub mod generate;
 pub mod random;

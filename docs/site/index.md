@@ -93,5 +93,6 @@ The tests cover the W3C's own test files and all of FIBO, a large financial onto
 - [The canonical layout](canonical-layout.md), for Turtle and RDF/XML
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
 - [CI and pre-commit](automation.md)
+- [Editors](editors.md)
 - [Planned features](planned.md)
 - [Contributing](contributing.md)

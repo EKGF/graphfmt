@@ -2,6 +2,8 @@
 
 mod body;
 mod carrier;
+#[cfg(feature = "lsp")]
+mod check;
 mod comments;
 mod document_comments;
 mod formatter;
