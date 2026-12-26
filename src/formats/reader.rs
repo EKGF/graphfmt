@@ -1,0 +1,52 @@
+//! [`Reader`] — how a format is read.
+
+use {
+    crate::{Comments, FormatBudget, FormatError, Omissions},
+    iri_namespace::PrefixBinding,
+    rdf_canonical_form::{Comment, DocumentPlace},
+    rdf_structural_model::DatasetItem,
+};
+
+/// Reads the statements of a document in one format.
+///
+/// All of it is a stream: a reader holds one statement, and what the budget
+/// allows of names and comments.
+pub(crate) trait Reader {
+    /// The next statement, or the next graph that is declared. The blank nodes
+    /// have the scope [`FormatBudget::scope`].
+    fn next(
+        &mut self,
+    ) -> impl Future<Output = Result<Option<DatasetItem>, FormatError>> + Send;
+
+    /// The comments that were read since the last call, in the order of the
+    /// document, with what they belong to. Without
+    /// [`ReadSettings::keeps_comments`] there are none.
+    fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)>;
+
+    /// All that was read and that is no part of the graph: every comment, also
+    /// if they are taken, and what [`Self::lost`] has.
+    fn omissions(&self) -> Omissions;
+
+    /// What was read and cannot be kept in any way. The document is refused if
+    /// there is anything, unless its comments are removed.
+    fn lost(&self) -> Omissions { Omissions::default() }
+
+    /// The prefixes that the document declares. All are known at its end.
+    fn prefixes(&self) -> Vec<PrefixBinding>;
+}
+
+/// What a reader is told. An input that only some formats need goes here.
+#[derive(Clone, Copy)]
+pub(crate) struct ReadSettings<'a> {
+    /// The bytes of the document, if known.
+    pub(crate) length:   Option<u64>,
+    pub(crate) budget:   &'a FormatBudget,
+    pub(crate) comments: Comments,
+}
+
+impl ReadSettings<'_> {
+    /// Whether the comments are wanted, and not only counted.
+    pub(crate) fn keeps_comments(&self) -> bool {
+        self.comments != Comments::Remove
+    }
+}

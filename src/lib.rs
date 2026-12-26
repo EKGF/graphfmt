@@ -3,6 +3,7 @@
 mod budget;
 mod canonical;
 mod error;
+mod formats;
 mod formatter;
 mod literal;
 #[cfg(feature = "lsp")]

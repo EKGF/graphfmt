@@ -8,7 +8,7 @@ use {
         subjects::SubjectNamespaces,
         vocabulary::Vocabulary,
     },
-    crate::{FormatError, ProjectPrefixes, Syntax},
+    crate::{FormatError, ProjectPrefixes, Syntax, formats::PrefixUse},
     iri_namespace::{
         BuiltInPrefixes,
         IriSplit,
@@ -34,8 +34,8 @@ pub(crate) struct ChosenPrefixes {
 
 /// Sees every statement of a document, and then chooses the prefixes.
 pub(crate) struct PrefixCollector {
-    /// The syntax of the new document, which decides where names are.
-    syntax:   Syntax,
+    /// Where the new document has names.
+    place:    Option<PrefixUse>,
     terms:    Namespaces,
     subjects: SubjectNamespaces,
     links:    LinkNamespaces,
@@ -49,11 +49,12 @@ impl PrefixCollector {
         syntax: Syntax,
     ) -> Result<Self, FormatError> {
         let mut terms = Namespaces::new(limit);
-        if syntax == Syntax::RdfXml {
+        let place = syntax.format().prefixes;
+        if place == Some(PrefixUse::Elements) {
             terms.add(Form1Writer::RDF_NAMESPACE)?;
         }
         Ok(Self {
-            syntax,
+            place,
             terms,
             subjects: SubjectNamespaces::open(sorter).await?,
             links: LinkNamespaces::open(sorter).await?,
@@ -64,9 +65,10 @@ impl PrefixCollector {
         &mut self,
         triple: &Triple,
     ) -> Result<(), FormatError> {
-        match self.syntax {
-            Syntax::Turtle => self.observe_names(triple).await,
-            Syntax::RdfXml => self.observe_elements(triple),
+        match self.place {
+            Some(PrefixUse::Terms) => self.observe_names(triple).await,
+            Some(PrefixUse::Elements) => self.observe_elements(triple),
+            None => Ok(()),
         }
     }
 
@@ -145,9 +147,9 @@ impl PrefixCollector {
         project: &ProjectPrefixes,
         precedence: PrefixPrecedence,
     ) -> Result<ChosenPrefixes, FormatError> {
-        let syntax = match self.syntax {
-            Syntax::Turtle => NameSyntax::Turtle,
-            Syntax::RdfXml => NameSyntax::RdfXml,
+        let syntax = match self.place {
+            Some(PrefixUse::Elements) => NameSyntax::RdfXml,
+            Some(PrefixUse::Terms) | None => NameSyntax::Turtle,
         };
         let mut resolver = PrefixResolver::new().with_precedence(precedence);
         let mut declare = |source, bindings: &mut dyn Iterator<Item = _>| {

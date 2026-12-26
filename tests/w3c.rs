@@ -126,6 +126,7 @@ impl Suite {
                 }
                 format!("{before}{name} xml:base=\"{base}\"{rest}")
             },
+            other => panic!("no W3C tests for {other}"),
         }
     }
 

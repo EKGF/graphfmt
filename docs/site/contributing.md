@@ -42,9 +42,15 @@ are the only exception, and each one is reported.
 
 ```text
 --fibo:    RdfXmlReader → LiteralNormaliser → OrderingStage → DocumentWriter → DocumentSink
-otherwise: TurtleReader or RdfXmlReader → PrefixCollector → OrderingStage
-           → the writer of the syntax → DocumentSink
+otherwise: the reader of the format → PrefixCollector → OrderingStage
+           → the writer of the format → DocumentSink
 ```
+
+A document goes from any reader through one stream of statements to any writer, so a
+conversion gives the same bytes as formatting the same graph in the new format. The
+folder `src/formats` has a folder for each format, with its reader, its writer and the
+facts on which the rest depends, such as its file extensions and what it cannot hold.
+`src/formats/mod.rs` says how to add one.
 
 Most of the work is done in libraries of their own. Change them there:
 

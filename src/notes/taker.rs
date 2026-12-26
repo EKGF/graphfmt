@@ -7,7 +7,12 @@ use {
         ontologies::Ontologies,
         owl_api::{Gap, OwlApiComments, Placed},
     },
-    crate::{FormatError, LeftOutComments, Syntax},
+    crate::{
+        FormatError,
+        LeftOutComments,
+        Syntax,
+        formats::{CommentMarks, PrefixUse},
+    },
     iri_rfc3987::Iri,
     rdf_canonical_form::{CommentPlace, DocumentPlace},
     rdf_structural_model::{Literal, Subject, Term, Triple},
@@ -167,7 +172,8 @@ impl NoteTaker {
     /// it counts as one on the subject.
     fn subject_below(&self, place: &CommentPlace) -> Option<About> {
         let is_type = |property: &Iri<String>| {
-            self.syntax.1 == Syntax::RdfXml && property.as_str() == Self::TYPE
+            self.syntax.1.format().prefixes == Some(PrefixUse::Elements) &&
+                property.as_str() == Self::TYPE
         };
         let is_type = match place {
             CommentPlace::Subject(_) => false,
@@ -218,7 +224,13 @@ impl NoteTaker {
         // Dropping lines from a group does not change what it is about.
         let is_about = is_type || self.is_about_subject(&group);
         let mut note = if is_about { group.note().await } else { None };
-        if note.is_none() && self.syntax == (Syntax::Turtle, Syntax::RdfXml) {
+        let marks = (
+            self.syntax.0.format().comments,
+            self.syntax.1.format().comments,
+        );
+        let can_be_unfit =
+            marks == (Some(CommentMarks::Hash), Some(CommentMarks::Xml));
+        if note.is_none() && can_be_unfit {
             // Some will be left out, and the others can be a remark.
             let unfit = group.take_unfit();
             if !unfit.is_empty() {
@@ -249,7 +261,8 @@ impl NoteTaker {
         if group.is_at_start() {
             // In Turtle, what stands directly above the first prefix can be
             // about that prefix.
-            self.syntax != (Syntax::Turtle, Syntax::Turtle) ||
+            let (from, to) = (self.syntax.0.format(), self.syntax.1.format());
+            !(from.has_prefix_comments && to.has_prefix_comments) ||
                 group.is_detached()
         } else {
             !group.is_detached()

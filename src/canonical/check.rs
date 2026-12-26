@@ -1,8 +1,13 @@
 //! Whether a document can be read at all.
 
 use {
-    super::{CanonicalFormatter, Comments, source::Source},
-    crate::{FormatBudget, FormatError, Syntax},
+    super::{CanonicalFormatter, Comments},
+    crate::{
+        FormatBudget,
+        FormatError,
+        Syntax,
+        formats::{ReadSettings, Reader, Source},
+    },
     tokio::io::AsyncRead,
 };
 
@@ -14,9 +19,12 @@ impl CanonicalFormatter {
         syntax: Syntax,
         budget: &FormatBudget,
     ) -> Result<(), FormatError> {
-        let comments = Comments::Remove;
-        let mut source =
-            Source::new(source, syntax, Some(length), budget, comments);
+        let settings = ReadSettings {
+            length: Some(length),
+            budget,
+            comments: Comments::Remove,
+        };
+        let mut source = Source::open(source, syntax, settings);
         while source.next().await?.is_some() {}
         Ok(())
     }

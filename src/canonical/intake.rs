@@ -7,16 +7,19 @@ use {
     },
     crate::{
         FormatError,
+        Syntax,
         notes::{NoteTaker, Taken},
         prefixes::PrefixCollector,
     },
     rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
-    rdf_structural_model::Triple,
+    rdf_structural_model::{DatasetItem, GraphName, Triple},
 };
 
 /// Sends the statements and comments of a document to where they wait.
 pub(super) struct Intake {
     pub(super) held:     DocumentComments,
+    /// The format to write.
+    pub(super) syntax:   Syntax,
     pub(super) stage:    OrderingStage,
     pub(super) prefixes: PrefixCollector,
     /// Those at the top. They wait until it is known whether the document
@@ -27,6 +30,32 @@ pub(super) struct Intake {
 }
 
 impl Intake {
+    /// The statement in `item`, if it has one.
+    pub(super) fn triple(
+        &self,
+        item: DatasetItem,
+    ) -> Result<Option<Triple>, FormatError> {
+        Self::triple_in(self.syntax, item)
+    }
+
+    fn triple_in(
+        syntax: Syntax,
+        item: DatasetItem,
+    ) -> Result<Option<Triple>, FormatError> {
+        let (triple, graph) = match item {
+            DatasetItem::Quad(quad) => {
+                let (triple, graph) = quad.into_parts();
+                (Some(triple), graph)
+            },
+            DatasetItem::Graph(graph) => (None, graph),
+        };
+        if graph != GraphName::Default && !syntax.format().has_named_graphs {
+            let graph = Box::new(graph);
+            return Err(FormatError::NamedGraph { graph, syntax });
+        }
+        Ok(triple)
+    }
+
     pub(super) async fn statement(
         &mut self,
         triple: Triple,
@@ -105,5 +134,40 @@ impl Intake {
             }
         }
         Ok(has_ontology)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::Intake,
+        crate::{ExitCode, Syntax},
+        clap::ValueEnum,
+        iri_rfc3987::Iri,
+        rdf_structural_model::{DatasetItem, GraphName},
+    };
+
+    /// No graph is dropped, not even an empty one.
+    #[test]
+    fn a_named_graph_is_refused_by_a_format_without_them() {
+        for syntax in Syntax::value_variants() {
+            if syntax.format().has_named_graphs {
+                continue;
+            }
+            let item = DatasetItem::Graph(GraphName::Default);
+            assert!(matches!(
+                Intake::triple_in(*syntax, item),
+                Ok(None)
+            ));
+            let name = Iri::parse_owned("urn:g".to_owned()).unwrap();
+            let item = DatasetItem::Graph(GraphName::Iri(name));
+            let error = Intake::triple_in(*syntax, item).unwrap_err();
+            assert_eq!(error.exit_code(), ExitCode::Form);
+            let expected = format!(
+                "the document has the graph <urn:g>, and {syntax} has no \
+                 named graphs"
+            );
+            assert_eq!(error.to_string(), expected);
+        }
     }
 }

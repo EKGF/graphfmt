@@ -80,7 +80,10 @@ impl Tool {
         };
         let layout = self.arguments.layout(name, conversion.output.as_deref());
         let layout = layout.map_err(|failure| {
-            let is_output = matches!(failure, Failure::UnknownOutput);
+            let is_output = matches!(
+                failure,
+                Failure::UnknownOutput | Failure::ReadOnly(_)
+            );
             (
                 if is_output { Side::Output } else { Side::Input },
                 failure,

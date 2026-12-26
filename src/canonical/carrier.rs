@@ -1,7 +1,7 @@
 //! [`CommentCarrier`] — takes comments to another syntax.
 
 use {
-    crate::Syntax,
+    crate::{Syntax, formats::CommentMarks},
     rdf_canonical_form::Comment,
     rdf_structural_model::DocumentPosition,
 };
@@ -49,23 +49,30 @@ impl CommentCarrier {
         Self { from, to, lost: LeftOutComments::NONE }
     }
 
-    pub(super) const fn to(&self) -> Syntax { self.to }
+    /// Whether the new document can have comments on its prefixes.
+    pub(super) const fn keeps_prefixes(&self) -> bool {
+        self.to.format().has_prefix_comments
+    }
 
     pub(super) const fn lost(&self) -> LeftOutComments { self.lost }
 
     /// The comment as the new syntax has it, or nothing if it cannot.
     pub(super) fn carry(&mut self, comment: Comment) -> Option<Comment> {
-        let text = match (self.from, self.to) {
-            (Syntax::Turtle, Syntax::RdfXml) => {
+        let from = self.from.format().comments?;
+        let text = match (from, self.to.format().comments) {
+            (CommentMarks::Hash, Some(CommentMarks::Xml)) => {
                 // The end mark needs a space, as the start has one.
                 let text = comment.text().trim_end();
                 comment.fits_xml().then(|| format!("{text} "))
             },
-            (Syntax::RdfXml, Syntax::Turtle) => {
-                Some(Self::in_turtle(comment.text()))
+            (CommentMarks::Xml, Some(CommentMarks::Hash)) => {
+                Some(Self::in_lines(comment.text()))
             },
-            (Syntax::Turtle, Syntax::Turtle) |
-            (Syntax::RdfXml, Syntax::RdfXml) => return Some(comment),
+            (CommentMarks::Hash, Some(CommentMarks::Hash)) |
+            (CommentMarks::Xml, Some(CommentMarks::Xml)) => {
+                return Some(comment);
+            },
+            (_, None) => None,
         };
         let Some(text) = text else {
             self.lost.add(&comment);
@@ -78,7 +85,7 @@ impl CommentCarrier {
 
     /// One line for each line, with a space after the mark. The indentation
     /// that all lines share is that of the element in XML.
-    fn in_turtle(text: &str) -> String {
+    fn in_lines(text: &str) -> String {
         let text = Comment::unindented(text);
         let lines = text.lines().map(|line| {
             if line.is_empty() {

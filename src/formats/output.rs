@@ -1,0 +1,78 @@
+//! [`Output`] — the writer of any format.
+
+use {
+    super::Writer,
+    crate::{FormatError, Syntax},
+    iri_namespace::PrefixMap,
+    rdf_canonical_form::{Comment, SubjectTree},
+    rdf_turtle_codec::{DocumentWriter, PrefixComments, RdfVersion},
+    rdf_xml_codec::Form1Writer,
+};
+
+/// The writer of any format.
+pub(crate) enum Output<'a> {
+    Turtle(DocumentWriter<'a>),
+    RdfXml(Form1Writer<'a>),
+}
+
+/// The same for the writer of each format.
+macro_rules! each {
+    ($output:expr, $writer:ident => $do:expr) => {
+        match $output {
+            Output::Turtle($writer) => $do,
+            Output::RdfXml($writer) => $do,
+        }
+    };
+}
+
+impl<'a> Output<'a> {
+    /// A writer for a document that may use `prefixes`, and that needs
+    /// `version` of RDF.
+    pub(crate) fn open(
+        syntax: Syntax,
+        prefixes: &'a PrefixMap,
+        version: RdfVersion,
+    ) -> Result<Self, FormatError> {
+        Ok(match syntax {
+            Syntax::Turtle => {
+                Self::Turtle(DocumentWriter::new(prefixes, version))
+            },
+            Syntax::RdfXml => Self::RdfXml(Form1Writer::new(prefixes)?),
+        })
+    }
+}
+
+impl Writer for Output<'_> {
+    fn subject(&mut self, tree: &SubjectTree) -> Result<(), FormatError> {
+        each!(self, writer => Writer::subject(writer, tree))
+    }
+
+    fn comment_at_end(&mut self, comment: &Comment) -> Result<(), FormatError> {
+        each!(self, writer => Writer::comment_at_end(writer, comment))
+    }
+
+    fn comments(&self) -> u64 {
+        each!(self, writer => Writer::comments(writer))
+    }
+
+    fn unused(&self, comments: &mut PrefixComments) -> Vec<Comment> {
+        each!(self, writer => Writer::unused(writer, comments))
+    }
+
+    fn end(&mut self) { each!(self, writer => Writer::end(writer)) }
+
+    fn is_full(&self) -> bool { each!(self, writer => Writer::is_full(writer)) }
+
+    fn take(&mut self) -> String { each!(self, writer => Writer::take(writer)) }
+
+    fn header(
+        &mut self,
+        comments: &PrefixComments,
+    ) -> Result<String, FormatError> {
+        each!(self, writer => Writer::header(writer, comments))
+    }
+
+    fn uses(&self, label: &str) -> bool {
+        each!(self, writer => Writer::uses(writer, label))
+    }
+}

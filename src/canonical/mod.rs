@@ -12,9 +12,6 @@ mod loose_comments;
 mod omissions;
 mod options;
 mod prepared;
-mod source;
-mod top;
-mod writer;
 
 pub(crate) use carrier::InSyntax;
 pub use {

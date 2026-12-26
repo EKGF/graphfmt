@@ -1,7 +1,7 @@
 //! [`OwlApiComments`] — the comments that the OWL API writes itself.
 
 use {
-    crate::{LeftOutComments, Syntax},
+    crate::{LeftOutComments, Syntax, formats::CommentMarks},
     iri_rfc3987::Iri,
     rdf_canonical_form::{Comment, DocumentPlace},
 };
@@ -39,7 +39,7 @@ pub(super) struct Sifted {
 /// source code of versions 3 to 6 has them. In Turtle a banner takes several
 /// comments, so the first ones wait for the others.
 pub(super) struct OwlApiComments {
-    syntax:   Syntax,
+    marks:    Option<CommentMarks>,
     // bounded: the lines of a banner.
     waiting:  Vec<Placed>,
     left_out: LeftOutComments,
@@ -63,8 +63,9 @@ impl OwlApiComments {
 
     /// For a document in this syntax.
     pub(super) const fn new(syntax: Syntax) -> Self {
+        let marks = syntax.format().comments;
         let left_out = LeftOutComments::NONE;
-        Self { syntax, waiting: Vec::new(), left_out }
+        Self { marks, waiting: Vec::new(), left_out }
     }
 
     /// Those that were left out.
@@ -131,7 +132,7 @@ impl OwlApiComments {
     }
 
     fn can_be_banner(&self) -> bool {
-        self.syntax == Syntax::Turtle &&
+        self.marks == Some(CommentMarks::Hash) &&
             Self::begins_turtle_banner(&self.texts())
     }
 
@@ -177,7 +178,8 @@ impl OwlApiComments {
         let is_rule = |line: &str| {
             line.len() == Self::XML_RULE && line.bytes().all(|it| it == b'/')
         };
-        if self.syntax != Syntax::RdfXml || !text.starts_with([' ', '\n', '\r'])
+        if self.marks != Some(CommentMarks::Xml) ||
+            !text.starts_with([' ', '\n', '\r'])
         {
             return false;
         }
