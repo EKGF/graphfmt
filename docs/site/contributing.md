@@ -111,5 +111,5 @@ says how the packages are built and published.
 ## This website
 
 [GraphArch](https://github.com/EKGF/grapharch) builds this website from the Markdown
-pages in `docs/site/` and the definitions in `docs/grapharch.ttl`. It is published on
+pages in `docs/site/` and the definitions in `docs/site/grapharch.ttl`. It is published on
 every push to `main`.
