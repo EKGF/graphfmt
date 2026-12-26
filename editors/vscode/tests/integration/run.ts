@@ -112,12 +112,14 @@ class TestRun {
       'long-strings.ttl': 'in/literals.ttl',
       'only-line-ends.ttl': 'out/order.ttl',
       'crlf.rdf': 'in/entities.rdf',
+      'excluded.ttl': 'in/order.ttl',
       'fibo.rdf': 'in/entities.rdf',
     };
     for (const [name, fixture] of Object.entries(files)) {
       const text = await readFile(join(FIXTURES, fixture), 'utf8');
       await writeFile(join(this.#workspace, name), text.replaceAll('\n', '\r\n'));
     }
+    await writeFile(join(this.#workspace, '.namespaces'), '!excluded.ttl\n');
     await writeFile(join(this.#workspace, 'other.xml'), '<a>\r\n<b/></a>\r\n');
     await writeFile(join(this.#workspace, 'broken-crlf.ttl'), '<http://example.com/a>\r\n.\r\n');
   }
