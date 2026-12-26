@@ -31,6 +31,17 @@ class ReleaseChannelsTests(unittest.TestCase):
         release = workflow.split('\n  github-release:', 1)[1].split('\n  publish-npm:', 1)[0]
         self.assertIn('needs: [release-gate, test, fibo, packaging, wheels]', release)
 
+    def test_no_release_needs_a_job_that_only_pull_requests_run(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        jobs = workflow.split('\njobs:\n', 1)[1]
+        for name, target in (('test-macos', 'macos-latest'), ('wheel-macos', 'aarch64-apple-darwin')):
+            job = jobs.split(f'  {name}:\n', 1)[1].split('\n\n', 1)[0]
+            self.assertIn("    if: github.event_name == 'pull_request'\n", job)
+            self.assertNotRegex(jobs, rf'needs: .*{name}')
+            # What a release needs has macOS, except in a pull request.
+            self.assertIn(f"{{{{ github.event_name == 'pull_request' && '{target}' || 'none' }}}}", jobs)
+        self.assertEqual(jobs.count("|| 'none' }}"), 2)
+
     def test_readme_recommends_uv_before_pip(self):
         text = (ROOT / 'README.md').read_text()
         self.assertLess(text.index('uv tool install graphfmt'), text.index('python -m pip install'))

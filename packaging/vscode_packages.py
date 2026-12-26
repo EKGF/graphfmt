@@ -54,10 +54,10 @@ def stage(archive, item, folder):
     (folder / 'package.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
-def build(assets, output):
+def build(assets, output, platforms):
     output.mkdir(parents=True, exist_ok=False)
     vsce = EXTENSION / 'node_modules/@vscode/vsce/vsce'
-    for item in PLATFORMS:
+    for item in platforms:
         archive = checked(assets / f"graphfmt-{item['target']}.zip")
         with tempfile.TemporaryDirectory(prefix='graphfmt vscode ') as directory:
             folder = Path(directory)
@@ -72,5 +72,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--without', choices=[item['key'] for item in PLATFORMS],
+                        help='leave out this platform, for a test without its ZIP')
     args = parser.parse_args()
-    build(args.assets, args.output)
+    build(args.assets, args.output, [item for item in PLATFORMS if item['key'] != args.without])
