@@ -102,8 +102,8 @@ the messages. Commits have to be signed.
 
 ## Releases
 
-Every pull request that changes more than documentation becomes a new release when it is
-merged, on all channels. If users will notice the change, describe it under
+There are no releases at the moment: the next one follows when graphfmt knows more
+formats. If users will notice the change, describe it under
 `## Unreleased` in `CHANGELOG.md`.
 [packaging/README.md](https://github.com/EKGF/graphfmt/blob/main/packaging/README.md)
 says how the packages are built and published.

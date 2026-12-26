@@ -1,13 +1,14 @@
 # Distribution
 
-**Every merge that runs CI is released, on all channels.** This file says what a
-release does, how to stop releases, and what was set up once.
+**Nothing is released at the moment: the release gate is closed.** This file says
+how to open it, what a release does, and what was set up once.
 
 ## The release gate
 
 The gate is the `publish` key in `Cargo.toml`. Only `publish = ["crates-io"]`
-opens it, and it is open now. **To stop all releases, merge `publish = false`.**
-With that, any other value or no such line the gate is closed, and then:
+opens it: **from then on, every merge that runs CI is released, on all channels.**
+It is closed now, with `publish = false`. Any other value or no such line closes
+it too, and then:
 
 - `.github/workflows/release.yml` skips its `release` job, so a merge creates
   no version commit, no tag and no release;
@@ -59,7 +60,7 @@ node --test npm/tests/launcher.test.cjs
 
 ## What a release does
 
-Every push to `main` that passes CI becomes the next patch release. A push that
+While the gate is open, every push to `main` that passes CI becomes the next patch release. A push that
 changes only documentation does not run CI, and so is not released. The [shared EKGF workflow](https://github.com/EKGF/.github/blob/main/.github/workflows/release.yml)
 raises the version in `Cargo.toml` and `Cargo.lock`, dates the "Unreleased"
 section of `CHANGELOG.md`, tags the commit and starts `ci.yml` on the tag.
@@ -120,18 +121,18 @@ people get.
 - [x] **5. crates.io.** Version 0.0.0, with a normal `cargo publish` from the
   owner's account, as for the other crates.
 
-- [ ] **6. The trusted publisher on crates.io.** In the settings of the crate,
+- [x] **6. The trusted publisher on crates.io.** In the settings of the crate,
   under *Trusted Publishing*: GitHub, owner `EKGF`, repository `graphfmt`,
   workflow `ci.yml`, environment `crates-io`. **Confirm this before the first
   release**: without it, crates.io is the one channel that fails.
 
-- [ ] **7. Homebrew.** The line `graphfmt` in `tools.txt` of
+- [x] **7. Homebrew.** The line `graphfmt` in `tools.txt` of
   [EKGF/homebrew-tap](https://github.com/EKGF/homebrew-tap), and a row in the
   table of its README. The tap skips a tool that has no release.
 
-- [x] **8. The gate**, opened with `publish = ["crates-io"]` in `Cargo.toml`.
+- [x] **8. The gate**, opened for 0.0.1 and 0.0.2, and closed again after that.
 
-- [ ] **9. A check of the first release**, 0.0.1: the run of `ci.yml` on the tag
+- [x] **9. A check of the first release**, 0.0.1: the run of `ci.yml` on the tag
   `v0.0.1` is green, and these work on a computer without a checkout:
 
   ```sh

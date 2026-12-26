@@ -1,6 +1,6 @@
 ---
 title: "Planned features"
-description: "Planned for graphfmt: the VS Code extension in the marketplaces."
+description: "Planned for graphfmt: more formats, and an extension for VS Code."
 permalink: /planned/
 nav_order: 14
 grapharch:
@@ -11,7 +11,8 @@ grapharch:
 
 This is a plan, not a current feature. It has no date.
 
-- **The VS Code extension in the marketplaces**, so that VS Code finds and updates it. You
-  can [install it from a file](editors.md#vs-code) already.
+- **More formats:** TriG, N-Triples, N-Quads, JSON-LD, Notation3 and the formats of OWL.
+- **An extension for VS Code**, with graphfmt inside. [Other editors](editors.md) can
+  format your files already.
 
 To ask for something else, [open an issue](https://github.com/EKGF/graphfmt/issues).

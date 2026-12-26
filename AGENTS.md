@@ -64,8 +64,8 @@ what an editor shows or changes is decided in the server.
 
 ## Releases
 
-Every merge that runs CI is released as the next patch version, on all channels.
-Describe what users notice under "## Unreleased" in `CHANGELOG.md`. The `publish`
+The release gate is closed now. While it is open, every merge that runs CI is
+released as the next patch version, on all channels. Describe what users notice under "## Unreleased" in `CHANGELOG.md`. The `publish`
 key in `Cargo.toml` is the release gate: with `publish = false`, no merge and no
 tag releases or publishes anything. Only the owner opens or closes it. A new job
 that can write to the repository or publish has to need `release-gate`.
