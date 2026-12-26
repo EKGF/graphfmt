@@ -16,11 +16,14 @@ use {
     },
 };
 
-/// Rewrites graph files in one canonical layout.
+/// A formatter and converter for graph files.
 ///
-/// Files are replaced in place, each one only after it was formatted
-/// completely. Without files, or with `-`, the tool reads standard input and
-/// writes to standard output.
+/// Rewrites Turtle and RDF/XML in one canonical layout. Files are replaced in
+/// place, each one only after it was formatted completely. Without files, or
+/// with `-`, the tool reads standard input and writes to standard output.
+///
+/// With `--output`, the input stays as it is and the result goes to a file of
+/// its own: Turtle or RDF/XML, also from a web page with RDFa.
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "graphfmt",

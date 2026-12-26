@@ -9,7 +9,7 @@ from pathlib import Path
 from native_packages import PLATFORMS
 
 FORMULA = '''class Graphfmt < Formula
-  desc "Formatter for graph files: RDF data, vocabularies and ontologies"
+  desc "Formatter and converter for graph files: RDF data and ontologies"
   homepage "https://ekgf.org/graphfmt/"
   license "MIT"
 

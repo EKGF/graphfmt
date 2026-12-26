@@ -1,7 +1,7 @@
 {
   "name": "@ekgf/graphfmt",
   "version": "0.0.0",
-  "description": "Canonical formatter for graph files (RDF data, vocabularies, ontologies): small diffs",
+  "description": "A formatter and converter for graph files: RDF data, vocabularies, SHACL shapes and ontologies",
   "license": "MIT",
   "homepage": "https://ekgf.org/graphfmt/",
   "repository": {

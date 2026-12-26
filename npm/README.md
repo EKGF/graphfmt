@@ -1,13 +1,15 @@
 # graphfmt
 
-A formatter for graph files: RDF data, vocabularies, SHACL shapes and ontologies.
-It writes one document for one graph, so that a small change is a small diff.
+A formatter and converter for graph files: RDF data, vocabularies, SHACL shapes and
+ontologies. It writes one document for one graph, so that a small change is a small diff.
 
 ```sh
 npm install --save-dev @ekgf/graphfmt
-npx graphfmt data.ttl                  # rewrite the file in place
-npx graphfmt --check data.ttl          # exit with code 1 if it would change
-npx graphfmt --fibo ontology.rdf       # RDF/XML in the layout of FIBO
+npx graphfmt data.ttl                     # rewrite the file in place
+npx graphfmt --check data.ttl             # exit with code 1 if it would change
+npx graphfmt shop.rdf --output shop.ttl   # RDF/XML to Turtle, or back
+npx graphfmt shop.html --output shop.ttl  # the RDFa of a web page to Turtle
+npx graphfmt --fibo ontology.rdf          # RDF/XML in the layout of FIBO
 ```
 
 Or run it once with `npx @ekgf/graphfmt data.ttl`.
