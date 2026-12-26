@@ -1,0 +1,523 @@
+//! `graphfmt lsp`, spoken to as an editor does.
+#![cfg(feature = "lsp")]
+
+mod common;
+
+use {
+    common::{
+        Folder,
+        editor::{Editor, Units},
+    },
+    serde_json::{Value, json},
+    std::{fmt::Write as _, path::Path},
+};
+
+const TURTLE: &str = include_str!("fixtures/form1/in/design.ttl");
+const TURTLE_FORMATTED: &str = include_str!("fixtures/form1/out/design.ttl");
+const UNTITLED: &str = "untitled:Untitled-1";
+
+fn uri(folder: &Folder, name: &str) -> String {
+    let path = folder.path(name).to_str().unwrap().replace('\\', "/");
+    format!("file:///{}", path.trim_start_matches('/'))
+}
+
+/// Statements that take a while to sort.
+fn long_document(count: usize) -> String {
+    let mut text = String::from("@prefix ex: <http://e.x/> .\n");
+    for number in 0..count {
+        writeln!(
+            text,
+            "ex:s{number} ex:b ex:o{number} ; ex:a \"x\" ."
+        )
+        .unwrap();
+    }
+    text
+}
+
+/// The document in the editor becomes what the command makes of the file, or
+/// it stays as it is if the command refuses the file.
+async fn agrees(
+    editor: &mut Editor,
+    folder: &Folder,
+    (name, text): (&str, &str),
+    flags: &[&str],
+    units: Units,
+) {
+    let uri = uri(folder, name);
+    editor.open(&uri, "xml", text).await;
+    let edits = editor.format(&uri).await;
+    // Only now, so that the text can only come from the editor.
+    folder.write(name, text).await;
+    let ran = folder.run(&[flags, &[name]].concat(), "").await;
+    let is_formatted = match edits {
+        Ok(edits) => {
+            assert_eq!(ran.code, 0, "{name}: {}", ran.errors);
+            let formatted = folder.read(name).await;
+            assert_eq!(units.apply(text, &edits), formatted, "{name}");
+            let whole = json!([{ "text": formatted }]);
+            editor.change(&uri, 2, whole).await;
+            assert_eq!(editor.format(&uri).await, Ok(vec![]), "{name}");
+            true
+        },
+        Err(error) => {
+            assert!(ran.code >= 3, "{name}: {error}");
+            assert_eq!(error["code"], -32803, "{name}: {error}");
+            false
+        },
+    };
+    let shown = editor.texts("window/showMessage");
+    assert_eq!(
+        shown.is_empty(),
+        is_formatted,
+        "{name}: {shown:?}"
+    );
+    editor.sent.clear();
+    let document = json!({ "textDocument": { "uri": uri } });
+    editor.tell("textDocument/didClose", document).await;
+}
+
+async fn all_agree(root: &str, settings: Value, flags: &[&str], units: Units) {
+    let folder = Folder::new().await;
+    let mut editor = Editor::start(&folder, settings, units).await;
+    let expected = match units {
+        Units::Utf8 => "utf-8",
+        Units::Utf16 => "utf-16",
+    };
+    assert_eq!(
+        editor.is["capabilities"]["positionEncoding"],
+        expected
+    );
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(root);
+    let mut entries = async_fs_io::DirectoryReader::open(&root).await.unwrap();
+    let mut count = 0;
+    while let Some(entry) = entries.next().await.unwrap() {
+        let name = entry.name().to_str().unwrap();
+        let text = common::read(&root.join(name)).await;
+        let document = (name, text.as_str());
+        agrees(&mut editor, &folder, document, flags, units).await;
+        count += 1;
+    }
+    assert!(count > 4);
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn it_agrees_with_the_command_in_form_1() {
+    let root = "tests/fixtures/form1/in";
+    all_agree(root, Value::Null, &[], Units::Utf16).await;
+    all_agree(root, json!({}), &[], Units::Utf8).await;
+}
+
+#[tokio::test]
+async fn it_agrees_with_the_command_for_rdf_xml() {
+    let root = "tests/fixtures/in";
+    all_agree(root, Value::Null, &[], Units::Utf16).await;
+    let fibo = json!({ "layout": "fibo" });
+    all_agree(root, fibo, &["--fibo"], Units::Utf16).await;
+}
+
+#[tokio::test]
+async fn it_agrees_with_the_command_about_what_is_refused() {
+    let root = "tests/fixtures/refused";
+    all_agree(root, Value::Null, &[], Units::Utf16).await;
+    let fibo = json!({ "layout": "fibo" });
+    all_agree(root, fibo, &["--fibo"], Units::Utf16).await;
+}
+
+#[tokio::test]
+async fn it_agrees_with_the_command_for_all_settings() {
+    let root = "tests/fixtures/form1/in";
+    for (settings, flag) in [
+        (json!({ "comments": "keep" }), "--keep-comments"),
+        (
+            json!({ "comments": "remove" }),
+            "--remove-comments",
+        ),
+        (
+            json!({ "overridePrefixes": true }),
+            "--override-prefixes",
+        ),
+    ] {
+        all_agree(root, settings, &[flag], Units::Utf16).await;
+    }
+}
+
+#[tokio::test]
+async fn it_agrees_with_the_command_about_characters_and_line_ends() {
+    let lines = "@prefix ex: <http://e.x/> .\n# \u{1F600} remark \
+                 \u{1F601}\nex:b ex:p \"\u{1F600}\u{E9}\" ,   \
+                 \"\"\"\u{1F600}\n\u{1F601}\"\"\" .\nex:a   ex:p \
+                 \"\u{1F600}\"   .   # \u{1F601}\n";
+    let xml = include_str!("fixtures/in/lists.rdf");
+    for units in [Units::Utf8, Units::Utf16] {
+        let folder = Folder::new().await;
+        let mut editor = Editor::start(&folder, Value::Null, units).await;
+        for (extension, text) in [("ttl", lines), ("rdf", xml)] {
+            for (number, text) in [
+                text.to_owned(),
+                text.trim_end().to_owned(),
+                text.replace('\n', "\r\n"),
+                text.trim_end().replace('\n', "\r\n"),
+                format!("\u{FEFF}{text}"),
+                format!("\u{FEFF}{}", text.replace('\n', "\r\n")),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let name = format!("{number}.{extension}");
+                let document = (name.as_str(), text.as_str());
+                agrees(&mut editor, &folder, document, &[], units).await;
+            }
+        }
+        editor.quit().await;
+    }
+}
+
+#[tokio::test]
+async fn edits_are_small() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let text = TURTLE_FORMATTED.replacen(" ;\n", "   ;\n", 1);
+    editor.open(UNTITLED, "turtle", &text).await;
+    let edits = editor.format(UNTITLED).await.unwrap();
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    assert_eq!(edits[0]["newText"], "");
+    let range = &edits[0]["range"];
+    assert_eq!(range["start"]["line"], range["end"]["line"]);
+    assert_eq!(
+        Units::Utf16.apply(&text, &edits),
+        TURTLE_FORMATTED
+    );
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn changes_are_followed_in_order() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let mut text = String::from("<urn:a> <urn:b> \"\u{1F600}\"  .\n");
+    editor.open(UNTITLED, "turtle", &text).await;
+    for (version, (start, end, new)) in (2..).zip([
+        ((0, 19), (0, 19), "x"),
+        ((1, 0), (1, 0), "<urn:a> <urn:c> 1 .\n"),
+    ]) {
+        let position =
+            |(line, at): (u32, u32)| json!({ "line": line, "character": at });
+        let range = json!({ "start": position(start), "end": position(end) });
+        let edit = json!({ "range": range, "newText": new });
+        text = Units::Utf16.apply(&text, &[edit]);
+        let change = json!([{ "range": range, "text": new }]);
+        editor.change(UNTITLED, version, change).await;
+    }
+    let edits = editor.format(UNTITLED).await.unwrap();
+    let expected = folder.run(&["--syntax", "turtle"], &text).await;
+    assert_eq!(Units::Utf16.apply(&text, &edits), expected.output);
+    assert!(expected.output.contains("\u{1F600}x"));
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn errors_are_shown_and_cleared() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let name = uri(&folder, "a.ttl");
+    let text = "<urn:a> <urn:b> 1 .\n<urn:\u{1F600}> <urn:b> ?x .\n";
+    editor.open(&name, "turtle", text).await;
+    let errors = editor.errors(&name, 1).await;
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0]["severity"], 1);
+    assert_eq!(errors[0]["source"], "graphfmt");
+    let start = json!({ "line": 1, "character": 17 });
+    let end = json!({ "line": 1, "character": 19 });
+    assert_eq!(
+        errors[0]["range"],
+        json!({ "start": start, "end": end })
+    );
+
+    // The text stays, and a person hears why.
+    let error = editor.format(&name).await.unwrap_err();
+    assert_eq!(error["code"], -32803);
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("line 2, column 17: "),
+        "{message}"
+    );
+    let shown = editor.texts("window/showMessage");
+    assert_eq!(shown.len(), 1);
+    assert!(
+        shown[0].contains("a.ttl: line 2, column 17: "),
+        "{shown:?}"
+    );
+
+    let fixed = json!([{ "text": "<urn:a> <urn:b> 1 .\n" }]);
+    editor.change(&name, 2, fixed).await;
+    assert_eq!(editor.errors(&name, 2).await, Vec::<Value>::new());
+    editor.format(&name).await.unwrap();
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn only_the_last_of_quick_changes_is_read_for_errors() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    editor.open(UNTITLED, "turtle", "").await;
+    assert_eq!(
+        editor.errors(UNTITLED, 1).await,
+        Vec::<Value>::new()
+    );
+    for version in 2..=20 {
+        let change = json!([{ "text": "<urn:a> " }]);
+        editor.change(UNTITLED, version, change).await;
+    }
+    assert_eq!(editor.errors(UNTITLED, 20).await.len(), 1);
+    assert!(editor.sent.len() < 5, "{:?}", editor.sent);
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn what_would_be_lost_is_refused() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let name = uri(&folder, "a.rdf");
+    let text = "<?xml version=\"1.0\"?>\n<?style x?>\n<rdf:RDF \
+                xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>\n";
+    editor.open(&name, "xml", text).await;
+    let error = editor.format(&name).await.unwrap_err();
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("processing instruction"),
+        "{message}"
+    );
+    assert!(
+        message.contains("'comments': 'remove'"),
+        "{message}"
+    );
+    assert_eq!(editor.texts("window/showMessage").len(), 1);
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn what_the_command_prints_is_in_the_log() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let text = "<http://e.x/a#a> <http://e.x/a#c> 1 .\n\
+                # Do not sell this.\n<http://e.x/a#b> <http://e.x/a#c> 1 .\n";
+    let name = uri(&folder, "a.ttl");
+    editor.open(&name, "turtle", text).await;
+    let edits = editor.format(&name).await.unwrap();
+    assert_ne!(edits, Vec::<Value>::new());
+    let logged = editor.texts("window/logMessage");
+    let path = folder.write("a.ttl", text).await;
+    let ran = folder.run(&[path.to_str().unwrap()], "").await;
+    assert_eq!(logged.join("\n") + "\n", ran.errors);
+    assert!(logged.len() >= 2, "{logged:?}");
+    assert_eq!(
+        editor.texts("window/showMessage"),
+        Vec::<String>::new()
+    );
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn the_project_files_count_as_they_are_now() {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    let mut editor = Editor::plain(&folder).await;
+    let text = "<http://e.x/a#b> <http://e.x/a#c> 1 .\n";
+    let name = uri(&folder, "a.ttl");
+    editor.open(&name, "turtle", text).await;
+    for label in ["one", "two"] {
+        let line = format!("{label} http://e.x/a#\n");
+        folder.write(".namespaces", &line).await;
+        let edits = editor.format(&name).await.unwrap();
+        let formatted = Units::Utf16.apply(text, &edits);
+        assert!(
+            formatted.contains(&format!("{label}:b")),
+            "{formatted}"
+        );
+    }
+    // A document without a file has no project.
+    editor.open(UNTITLED, "turtle", text).await;
+    let edits = editor.format(UNTITLED).await.unwrap();
+    assert!(!Units::Utf16.apply(text, &edits).contains("two:"));
+
+    folder.write(".namespaces", "!a.*\n").await;
+    editor.sent.clear();
+    assert_eq!(editor.format(&name).await, Ok(vec![]));
+    let logged = editor.texts("window/logMessage");
+    assert!(logged[0].contains("excluded by"), "{logged:?}");
+
+    folder.write(".namespaces", "not valid at all\n").await;
+    let error = editor.format(&name).await.unwrap_err();
+    assert!(error["message"].as_str().unwrap().contains(".namespaces:1"));
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn other_documents_are_left_alone() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let pom = uri(&folder, "pom.xml");
+    editor.open(&pom, "xml", "<project>").await;
+    editor.open(UNTITLED, "plaintext", "x").await;
+    for name in [&pom, UNTITLED] {
+        assert_eq!(editor.format(name).await, Ok(vec![]));
+    }
+    let error = editor.format("file:///not/open.ttl").await.unwrap_err();
+    assert_eq!(error["code"], -32602);
+    assert!(editor.sent.is_empty(), "{:?}", editor.sent);
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn settings_change_what_the_next_format_does() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let text =
+        "<urn:a> <urn:b> 1 .\n# Do not sell this.\n<urn:c> <urn:b> 1 .\n";
+    editor.open(UNTITLED, "turtle", text).await;
+    let set = |settings| json!({ "settings": { "graphfmt": settings } });
+    for (comments, is_note, is_comment) in [
+        ("notes", true, false),
+        ("keep", false, true),
+        ("remove", false, false),
+    ] {
+        let settings = json!({
+            "layout": "canonical",
+            "comments": comments,
+            "overridePrefixes": false,
+        });
+        editor
+            .tell("workspace/didChangeConfiguration", set(settings))
+            .await;
+        let edits = editor.format(UNTITLED).await.unwrap();
+        let formatted = Units::Utf16.apply(text, &edits);
+        assert_eq!(formatted.contains("editorialNote"), is_note);
+        assert_eq!(
+            formatted.contains("# Do not sell this."),
+            is_comment
+        );
+    }
+
+    editor.sent.clear();
+    let settings = json!({ "layout": "fibo", "comments": "keep" });
+    let method = "workspace/didChangeConfiguration";
+    editor.tell(method, set(settings)).await;
+    let error = editor.format(UNTITLED).await.unwrap_err();
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("'comments'"), "{message}");
+    // Once for the settings, and once for the document.
+    assert_eq!(editor.texts("window/showMessage").len(), 2);
+
+    editor.tell(method, set(json!({ "layout": "fibo" }))).await;
+    let error = editor.format(UNTITLED).await.unwrap_err();
+    assert!(error["message"].as_str().unwrap().contains("RDF/XML"));
+
+    // Those of others change nothing, and defaults come back.
+    editor.tell(method, json!({ "settings": {} })).await;
+    editor.format(UNTITLED).await.unwrap_err();
+    editor.tell(method, set(json!({}))).await;
+    editor.format(UNTITLED).await.unwrap();
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn a_change_and_a_cancellation_stop_a_format() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    editor
+        .open(UNTITLED, "turtle", &long_document(60_000))
+        .await;
+    let params = Editor::format_params(UNTITLED);
+    let method = "textDocument/formatting";
+
+    let id = editor.request(method, params.clone()).await;
+    let waits = editor.request(method, params.clone()).await;
+    editor.tell("$/cancelRequest", json!({ "id": id })).await;
+    let error = editor.answer(id).await.unwrap_err();
+    assert_eq!(error["code"], -32800);
+
+    let start = json!({ "line": 0, "character": 0 });
+    let range = json!({ "start": start, "end": start });
+    let change = json!([{ "range": range, "text": "# x\n" }]);
+    editor.change(UNTITLED, 2, change).await;
+    let error = editor.answer(waits).await.unwrap_err();
+    assert_eq!(error["code"], -32801);
+
+    // Nobody has to look at that, and the server goes on.
+    assert_eq!(
+        editor.texts("window/showMessage"),
+        Vec::<String>::new()
+    );
+    editor
+        .change(UNTITLED, 3, json!([{ "text": TURTLE }]))
+        .await;
+    let edits = editor.format(UNTITLED).await.unwrap();
+    assert_eq!(
+        Units::Utf16.apply(TURTLE, &edits),
+        TURTLE_FORMATTED
+    );
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn more_requests_than_can_wait_are_refused() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    editor
+        .open(UNTITLED, "turtle", &long_document(20_000))
+        .await;
+    let mut ids = Vec::new();
+    for _ in 0..70 {
+        let params = Editor::format_params(UNTITLED);
+        ids.push(editor.request("textDocument/formatting", params).await);
+    }
+    let error = editor.answer(ids[69]).await.unwrap_err();
+    assert!(error["message"].as_str().unwrap().contains("too many"));
+    let document = json!({ "textDocument": { "uri": UNTITLED } });
+    editor.tell("textDocument/didClose", document).await;
+    let error = editor.answer(ids[1]).await.unwrap_err();
+    assert_eq!(error["code"], -32801);
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn a_text_that_is_too_long_is_not_kept() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let long = "#\n".repeat(33 * 1024 * 1024);
+    editor.open(UNTITLED, "turtle", &long).await;
+    let error = editor.format(UNTITLED).await.unwrap_err();
+    assert!(error["message"].as_str().unwrap().contains("64 MiB"));
+    assert_eq!(editor.texts("window/showMessage").len(), 1);
+    editor
+        .change(UNTITLED, 2, json!([{ "text": TURTLE }]))
+        .await;
+    editor.format(UNTITLED).await.unwrap();
+    editor.quit().await;
+}
+
+#[tokio::test]
+async fn the_exit_code_tells_how_the_editor_left() {
+    let folder = Folder::new().await;
+    // With `exit` the input stays open.
+    let mut editor = Editor::plain(&folder).await;
+    editor.tell("exit", Value::Null).await;
+    assert_eq!(editor.ended().await, (1, String::new()));
+
+    let mut editor = Editor::plain(&folder).await;
+    editor.hang_up();
+    assert_eq!(editor.ended().await, (1, String::new()));
+
+    let mut editor = Editor::plain(&folder).await;
+    editor.ask("shutdown", Value::Null).await.unwrap();
+    let error = editor.format(UNTITLED).await.unwrap_err();
+    assert_eq!(error["code"], -32600);
+    editor.hang_up();
+    assert_eq!(editor.ended().await, (0, String::new()));
+
+    // Not the protocol at all.
+    let ran = folder.run(&["lsp"], "hello\r\n").await;
+    assert_eq!((ran.code, ran.output.as_str()), (5, ""));
+    assert!(ran.errors.starts_with("graphfmt lsp: error: "));
+}

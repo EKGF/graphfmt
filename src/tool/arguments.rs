@@ -78,6 +78,12 @@ pub enum Command {
     /// `.namespaces` file has yet. All other lines stay as they are. A prefix
     /// that the files do not agree on is reported and not added.
     Namespaces(NamespacesArguments),
+    /// Format documents in an editor, as a language server
+    ///
+    /// Speaks the Language Server Protocol on standard input and output. An
+    /// editor starts this command; see <https://ekgf.org/graphfmt/editors/>.
+    #[cfg(feature = "lsp")]
+    Lsp,
 }
 
 /// The command line of `graphfmt namespaces`.
@@ -99,6 +105,9 @@ pub struct NamespacesArguments {
 pub(super) enum Work {
     /// Update a `.namespaces` file.
     Namespaces(NamespacesArguments),
+    /// Be a language server.
+    #[cfg(feature = "lsp")]
+    Serve,
     /// Standard input to standard output.
     Standard,
     /// Files, in this order.
@@ -133,8 +142,13 @@ pub(super) enum UsageError {
 
 impl Arguments {
     pub(super) fn work(&self) -> Result<Work, UsageError> {
-        if let Some(Command::Namespaces(arguments)) = &self.command {
-            return Ok(Work::Namespaces(arguments.clone()));
+        match &self.command {
+            Some(Command::Namespaces(arguments)) => {
+                return Ok(Work::Namespaces(arguments.clone()));
+            },
+            #[cfg(feature = "lsp")]
+            Some(Command::Lsp) => return Ok(Work::Serve),
+            None => {},
         }
         let is_dash = |file: &PathBuf| file.as_os_str() == OsStr::new("-");
         let standard = || {

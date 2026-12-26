@@ -2,7 +2,7 @@
 title: "Exit codes"
 description: "The exit codes of graphfmt, what each one means and what to do about it."
 permalink: /exit-codes/
-nav_order: 11
+nav_order: 12
 grapharch:
   subject: urn:graphfmt:website:page:exit-codes
 ---
@@ -34,3 +34,7 @@ failure. It is 1 only if nothing failed.
 With `xargs`, as on the [CI page](automation.md), any code from 1 to 125 becomes 123
 on Linux, and 1 on macOS. It still means that something needs your attention, and
 the messages say what.
+
+`graphfmt lsp`, which [an editor](editors.md) starts, ends with 0 after the editor told it
+to stop, with 1 if the editor just went away, and with 5 if they do not understand each
+other.

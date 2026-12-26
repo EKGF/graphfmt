@@ -2,7 +2,7 @@
 title: "Use as a library"
 description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
-nav_order: 12
+nav_order: 13
 grapharch:
   subject: urn:graphfmt:website:page:library
 ---
@@ -18,6 +18,9 @@ graphfmt = "0.0.1"
 sort-governor = "0.4.23"
 tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
 ```
+
+`default-features = false` leaves out the [language server](editors.md) and the crates that
+it needs.
 
 The interface can still change. Cargo stays on this version until you name another one.
 

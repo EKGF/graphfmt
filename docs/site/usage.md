@@ -101,6 +101,11 @@ A file is replaced only when its new content is complete. After an error, the fi
 is as it was. graphfmt goes on with the other files, and reports each file that
 failed.
 
+## In your editor
+
+`graphfmt lsp` is a language server: your editor starts it, and formats what you have open.
+[Editors](editors.md) shows how.
+
 ## Large files
 
 Files do not have to fit in memory. graphfmt sorts the statements in up to 256 MiB
@@ -110,7 +115,8 @@ subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nes
 
 ## Options
 
-`graphfmt namespaces` has [its own page](namespaces.md#create-the-file).
+`graphfmt namespaces` has [its own page](namespaces.md#create-the-file), and so does
+`graphfmt lsp`: [Editors](editors.md).
 
 | Option | Meaning |
 | --- | --- |

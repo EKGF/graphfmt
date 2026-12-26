@@ -1,8 +1,8 @@
 ---
 title: "Planned features"
-description: "Planned for graphfmt: editor support."
+description: "Planned for graphfmt: a VS Code extension."
 permalink: /planned/
-nav_order: 13
+nav_order: 14
 grapharch:
   subject: urn:graphfmt:website:page:planned
 ---
@@ -11,6 +11,6 @@ grapharch:
 
 This is a plan, not a current feature. It has no date.
 
-- **Editor support.** Format a file from your editor.
+- **A VS Code extension.** [Other editors](editors.md) can format your files already.
 
 To ask for something else, [open an issue](https://github.com/EKGF/graphfmt/issues).

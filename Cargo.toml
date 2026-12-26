@@ -20,22 +20,44 @@ bin-dir = "{ bin }{ binary-ext }"
 pkg-fmt = "zip"
 disabled-strategies = ["quick-install", "compile"]
 
+[features]
+default = ["lsp"]
+# `graphfmt lsp`, the language server. A program that only uses the crate can do
+# without its dependencies: `default-features = false`.
+lsp = [
+    "dep:async-lsp",
+    "dep:imara-diff",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:tokio-util",
+    "dep:tower-layer",
+    "tokio/sync",
+    "tokio/time",
+]
+
 [dependencies]
 async-fs-io = "0.2.22"
+async-lsp = { version = "0.2.4", default-features = false, optional = true }
 clap = { version = "4", features = ["derive"] }
 futures-util = { version = "0.3", default-features = false }
 ignore = "0.4.35"
+imara-diff = { version = "0.2.0", default-features = false, optional = true }
 iri-namespace = "0.2.44"
 iri-rfc3987 = "0.3.22"
 rdf-canonical-form = "0.0.8"
 rdf-structural-model = "0.7.38"
 rdf-turtle-codec = { version = "0.0.31", features = ["document-writer"] }
 rdf-xml-codec = { version = "0.0.31", features = ["document-writer"] }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 sort-governor = "0.4.23"
 thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "rt-multi-thread"] }
+tokio-util = { version = "0.7.20", default-features = false, features = ["compat", "rt"], optional = true }
+tower-layer = { version = "0.3.3", optional = true }
 
 [dev-dependencies]
+serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["process", "sync", "time"] }
 
 [lints.rust]

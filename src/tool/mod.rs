@@ -7,13 +7,22 @@ mod exit_code;
 mod failure;
 mod job;
 mod namespaces;
+mod remark;
 mod replace;
 mod report;
 mod run;
 mod spool;
+mod workshop;
 
 pub use {
     arguments::{Arguments, Command, NamespacesArguments},
     exit_code::ExitCode,
     run::Tool,
+};
+#[cfg(feature = "lsp")]
+pub(crate) use {
+    job::Layout,
+    remark::{Remark, Reporter, Severity},
+    report::Console,
+    workshop::Workshop,
 };

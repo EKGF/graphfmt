@@ -5,6 +5,8 @@ mod canonical;
 mod error;
 mod formatter;
 mod literal;
+#[cfg(feature = "lsp")]
+mod lsp;
 mod notes;
 mod prefixes;
 mod project;

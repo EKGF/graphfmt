@@ -1,0 +1,140 @@
+//! [`Press`] — formats documents, one at a time.
+
+use {
+    super::{
+        document::{Document, Snapshot},
+        edits::Edits,
+        failure::Failure,
+        input::{Input, Output},
+        position::Encoding,
+        remarks::Remarks,
+    },
+    crate::{
+        ProjectLookup,
+        ProjectPrefixes,
+        tool::{Layout, Workshop},
+    },
+    async_fs_io::FsError,
+    async_lsp::lsp_types::{MessageType, TextEdit, Url},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
+    tokio::sync::Mutex,
+};
+
+/// Formats documents, one at a time, with one workshop for all of them.
+#[derive(Clone, Default)]
+pub(super) struct Press(Arc<Mutex<Option<Workshop>>>);
+
+/// One document to format.
+pub(super) struct Order {
+    pub(super) uri:      Url,
+    pub(super) snapshot: Snapshot,
+    pub(super) layout:   Layout,
+    pub(super) encoding: Encoding,
+}
+
+/// The edits that format a document, and what the command would print.
+pub(super) struct Formatted {
+    pub(super) edits: Vec<TextEdit>,
+    pub(super) lines: Vec<(MessageType, String)>,
+}
+
+impl Press {
+    /// Format a document. Nothing is left behind if this is dropped.
+    pub(super) async fn format(
+        self,
+        order: Order,
+    ) -> Result<Formatted, Failure> {
+        let mut workshop = self.0.lock().await;
+        // The `.namespaces` files can have changed since the last time.
+        let project = Project::of(&order.uri).await?;
+        let Order { snapshot: Snapshot { name, text, .. }, .. } = order;
+        if let Some(line) = project.exclusion(&name) {
+            let lines = vec![(MessageType::INFO, line)];
+            return Ok(Formatted { edits: Vec::new(), lines });
+        }
+        let workshop = Self::ready(&mut workshop).await?;
+        let source = (Input::new(Arc::clone(&text)), text.len() as u64);
+        let mut remarks = Remarks::about(name);
+        let mut output = Output::default();
+        let formatted = order.layout.format(
+            workshop.formatters(),
+            source,
+            &project.prefixes,
+            &mut remarks,
+            &mut output,
+        );
+        Box::pin(formatted)
+            .await
+            .map_err(|error| Failure::format(error, &text))?;
+        let edits = Edits::between(&text, &output.into_text(), order.encoding);
+        Ok(Formatted { edits, lines: remarks.into_lines() })
+    }
+
+    /// The workshop, a new one if there is none or its folder is gone.
+    async fn ready(place: &mut Option<Workshop>) -> Result<&Workshop, FsError> {
+        let is_usable = match place {
+            Some(workshop) => workshop.is_usable().await?,
+            None => false,
+        };
+        if !is_usable {
+            *place = Some(Workshop::open(&std::env::temp_dir()).await?);
+        }
+        Ok(place.as_ref().expect("it was opened just now"))
+    }
+
+    /// Remove the temporary files.
+    pub(super) async fn close(self) -> Result<(), FsError> {
+        match self.0.lock().await.take() {
+            Some(workshop) => workshop.close().await,
+            None => Ok(()),
+        }
+    }
+}
+
+/// What the project of a document says about it.
+#[derive(Default)]
+struct Project {
+    /// The path without links, if the document is a file.
+    path:     Option<PathBuf>,
+    prefixes: ProjectPrefixes,
+}
+
+impl Project {
+    /// The project of a document. One without a file has none.
+    async fn of(uri: &Url) -> Result<Self, Failure> {
+        let Some(path) = Document::path(uri) else {
+            return Ok(Self::default());
+        };
+        let path = Self::canonical(&path).await?;
+        let folder = path.parent().unwrap_or(&path);
+        let prefixes = ProjectLookup::new().find(folder).await?;
+        Ok(Self { path: Some(path), prefixes })
+    }
+
+    /// The path without links. The file, and folders above it, do not have to
+    /// be there yet.
+    async fn canonical(path: &Path) -> Result<PathBuf, FsError> {
+        for folder in path.ancestors() {
+            if async_fs_io::try_exists(folder).await? {
+                let found = async_fs_io::canonicalize(folder).await?;
+                return Ok(match path.strip_prefix(folder) {
+                    Ok(rest) if !rest.as_os_str().is_empty() => {
+                        found.join(rest)
+                    },
+                    _ => found,
+                });
+            }
+        }
+        Ok(path.to_owned())
+    }
+
+    /// The line for the log if the document is to be left alone.
+    fn exclusion(&self, name: &Path) -> Option<String> {
+        let file = self.prefixes.excluding(self.path.as_deref()?)?;
+        let (name, file) = (name.display(), file.path().display());
+        Some(format!("{name}: note: excluded by {file}"))
+    }
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and
+  every other editor that knows them. Formatting gives the same bytes as the command, and
+  errors show while you type. See [Editors](https://ekgf.org/graphfmt/editors/).
+- The crate has a feature `lsp`, on by default, with the language server. Programs that
+  only use the library can turn it off with `default-features = false`.
+
 ## 0.0.1 (2026-12-26)
 The first release. graphfmt formats graph files: RDF data, vocabularies, SHACL
 shapes and ontologies. The same statements always give the same file, so a small

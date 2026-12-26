@@ -1,0 +1,264 @@
+//! [`Remark`] — what a person should know about an input.
+
+use {
+    crate::{
+        ChangeObserver,
+        EditorialNotes,
+        FormatError,
+        LeftOutComments,
+        LiteralChange,
+        Omissions,
+        PrefixRename,
+    },
+    iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
+    rdf_structural_model::{Literal, LiteralFacets, Subject},
+    std::{
+        fmt::{self, Write as _},
+        io,
+        num::NonZeroU64,
+        path::Path,
+    },
+};
+
+/// How much a remark matters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Severity {
+    Note,
+    Warning,
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Note => "note",
+            Self::Warning => "warning",
+        })
+    }
+}
+
+/// What a person should know about an input that can be formatted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Remark {
+    pub(crate) severity: Severity,
+    /// The line that it is about, if it is about one.
+    line:                Option<NonZeroU64>,
+    text:                String,
+}
+
+impl Remark {
+    const fn note(line: Option<NonZeroU64>, text: String) -> Self {
+        Self { severity: Severity::Note, line, text }
+    }
+
+    const fn warning(line: Option<NonZeroU64>, text: String) -> Self {
+        Self { severity: Severity::Warning, line, text }
+    }
+
+    /// The remark with the `name` of the input and the line.
+    pub(crate) fn about(&self, name: &Path) -> String {
+        let (name, severity, text) =
+            (name.display(), self.severity, &self.text);
+        match self.line {
+            Some(line) => format!("{name}:{line}: {severity}: {text}"),
+            None => format!("{name}: {severity}: {text}"),
+        }
+    }
+}
+
+/// Takes the remarks about one input to a person.
+pub(crate) trait Reporter: Send {
+    fn report(
+        &mut self,
+        remark: Remark,
+    ) -> impl Future<Output = io::Result<()>> + Send;
+
+    /// What a document in the layout of FIBO does not have.
+    fn omissions(
+        &mut self,
+        omissions: Omissions,
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        async move {
+            let Some(first) = omissions.first() else {
+                return Ok(());
+            };
+            let text = format!("the --fibo layout leaves out {omissions}");
+            self.report(Remark::warning(Some(first.line()), text)).await
+        }
+    }
+
+    /// The comments that XML cannot have.
+    fn lost(
+        &mut self,
+        lost: LeftOutComments,
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        async move {
+            let Some(first) = lost.first() else {
+                return Ok(());
+            };
+            let comments = match lost.count() {
+                1 => "this comment is".to_owned(),
+                count => format!("{count} comments are"),
+            };
+            let text = format!(
+                "{comments} left out, because XML allows no `--` and no \
+                 control characters in a comment"
+            );
+            self.report(Remark::warning(Some(first.line()), text)).await
+        }
+    }
+
+    /// The comments that the OWL API generated.
+    fn generated_comments(
+        &mut self,
+        generated: LeftOutComments,
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        async move {
+            let Some(first) = generated.first() else {
+                return Ok(());
+            };
+            let text = match generated.count() {
+                1 => {
+                    "this comment is left out: the OWL API generated it"
+                        .to_owned()
+                },
+                count => {
+                    format!(
+                        "{count} comments are left out: the OWL API generated \
+                         them"
+                    )
+                },
+            };
+            self.report(Remark::note(Some(first.line()), text)).await
+        }
+    }
+
+    /// The comments that became notes, and how many are `kept`.
+    fn notes(
+        &mut self,
+        mut notes: EditorialNotes,
+        kept: u64,
+    ) -> impl Future<Output = Result<(), FormatError>> + Send {
+        async move {
+            let mut is_any = false;
+            while let Some(note) = notes.next().await? {
+                is_any = true;
+                let subject = note.subject();
+                let text = if note.is_new() {
+                    format!(
+                        "this comment is now a skos:editorialNote of \
+                         <{subject}>"
+                    )
+                } else {
+                    format!(
+                        "this comment is left out, because <{subject}> has \
+                         the same skos:editorialNote"
+                    )
+                };
+                self.report(Remark::note(NonZeroU64::new(note.line()), text))
+                    .await
+                    .map_err(FormatError::Write)?;
+            }
+            if is_any && kept > 0 {
+                let stay = if kept == 1 {
+                    "comment stays a comment"
+                } else {
+                    "comments stay comments"
+                };
+                self.report(Remark::note(None, format!("{kept} {stay}")))
+                    .await
+                    .map_err(FormatError::Write)?;
+            }
+            Ok(())
+        }
+    }
+
+    /// The prefixes of a document that a `.namespaces` file replaces.
+    fn renames(
+        &mut self,
+        renames: &[PrefixRename],
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        async move {
+            for rename in renames {
+                self.report(Remark::note(None, rename.to_string())).await?;
+            }
+            Ok(())
+        }
+    }
+
+    /// The prefixes that were generated for a document.
+    fn generated(
+        &mut self,
+        prefixes: &[PrefixBinding],
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        async move {
+            for prefix in prefixes {
+                let text = format!(
+                    "no prefix is declared for <{}>; it gets '{}:'",
+                    prefix.namespace(),
+                    prefix.label(),
+                );
+                self.report(Remark::warning(None, text)).await?;
+            }
+            Ok(())
+        }
+    }
+
+    /// What may be wrong with the prefixes of a document. Returns whether two
+    /// of its namespaces are almost equal.
+    fn findings(
+        &mut self,
+        prefixes: &PrefixResolution,
+    ) -> impl Future<Output = io::Result<bool>> + Send {
+        async move {
+            let mut is_doubtful = false;
+            for finding in prefixes.findings() {
+                is_doubtful |=
+                    matches!(finding, PrefixFinding::NearDuplicate { .. });
+                self.report(Remark::warning(None, finding.to_string()))
+                    .await?;
+            }
+            Ok(is_doubtful)
+        }
+    }
+}
+
+/// Reports the changed literals of one input.
+pub(super) struct ChangeReport<'a, R>(pub(super) &'a mut R);
+
+impl<R> ChangeReport<'_, R> {
+    /// The number of characters of a literal that are shown.
+    const SHOWN: usize = 60;
+
+    fn literal(literal: &Literal<String>) -> String {
+        let text = literal.lexical();
+        let mut shown = match text.char_indices().nth(Self::SHOWN) {
+            Some((end, _)) => format!("{:?}...", &text[..end]),
+            None => format!("{text:?}"),
+        };
+        if let LiteralFacets::Language(tag) = literal.metadata().facets() {
+            let _ = write!(shown, "@{}", tag.as_str());
+        }
+        shown
+    }
+}
+
+impl<R: Reporter> ChangeObserver for ChangeReport<'_, R> {
+    async fn literal_changed(
+        &mut self,
+        change: &LiteralChange,
+    ) -> io::Result<()> {
+        let subject = match change.subject() {
+            Subject::Iri(iri) => format!("<{iri}>"),
+            Subject::BlankNode(node) => format!("_:{}", node.label()),
+            Subject::Extension(never) => match *never {},
+        };
+        let text = format!(
+            "{subject} <{}>: {}: {} -> {}",
+            change.property(),
+            change.changes(),
+            Self::literal(change.before()),
+            Self::literal(change.after()),
+        );
+        self.0.report(Remark::note(None, text)).await
+    }
+}

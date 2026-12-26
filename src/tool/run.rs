@@ -10,16 +10,17 @@ use {
         replace::{Mode, Outcome, Replacement},
         report::Console,
         spool::Spool,
+        workshop::Workshop,
     },
-    crate::{FormatBudget, ProjectLookup, ProjectPrefixes},
-    async_fs_io::TempDir,
-    sort_governor::{SorterConfig, SorterHandle, StaticPressure},
+    crate::{ProjectLookup, ProjectPrefixes},
     std::{
         io,
         path::{Path, PathBuf},
-        sync::Arc,
     },
 };
+
+#[cfg(feature = "lsp")]
+use crate::lsp::LanguageServer;
 
 /// The command line tool. It owns the scratch directory and the budgets.
 pub struct Tool {
@@ -37,11 +38,6 @@ pub(super) enum Verdict {
 }
 
 impl Tool {
-    /// The files that the sorts may have open at the same time. Every common
-    /// system allows at least 256 per process.
-    const OPEN_FILES: u32 = 64;
-    /// The memory for the sorts of one document. Larger ones spill to disk.
-    const SORT_BYTES: u64 = 256 * 1024 * 1024;
     /// The name for standard input in messages.
     pub(super) const STANDARD_INPUT: &str = "<stdin>";
 
@@ -71,35 +67,33 @@ impl Tool {
                 return Ok(ExitCode::Usage);
             },
         };
+        #[cfg(feature = "lsp")]
+        if matches!(work, Work::Serve) {
+            return LanguageServer::serve(self.console).await;
+        }
         let root = std::env::temp_dir();
-        let scratch = match TempDir::create_private(&root, "graphfmt").await {
-            Ok(scratch) => scratch,
+        let workshop = match Workshop::open(&root).await {
+            Ok(workshop) => workshop,
             Err(error) => return self.fail(&root, &error.into()).await,
         };
-        let sorter = SorterHandle::spawn(
-            SorterConfig::from_fd_limit(4 * Self::OPEN_FILES),
-            Self::OPEN_FILES,
-            Arc::new(StaticPressure::new(Self::SORT_BYTES, 0)),
-            scratch.path().to_owned(),
-        );
-        let budget = FormatBudget::default();
-        let formatters = Formatters::new(&sorter, scratch.path(), budget);
+        let formatters = workshop.formatters();
         let code = match work {
             Work::Namespaces(arguments) => {
                 let formatter = &formatters.canonical;
                 self.namespaces(formatter, &arguments).await?
             },
             Work::Standard => {
-                self.standard(&formatters, scratch.path()).await?
+                self.standard(formatters, workshop.scratch()).await?
             },
-            Work::Files(files) => self.files(&formatters, &files).await?,
+            Work::Files(files) => self.files(formatters, &files).await?,
             Work::Convert(conversion) => {
-                self.convert(&formatters, scratch.path(), &conversion)
+                self.convert(formatters, workshop.scratch(), &conversion)
                     .await?
             },
+            #[cfg(feature = "lsp")]
+            Work::Serve => unreachable!("it has a workshop of its own"),
         };
-        drop((formatters, sorter));
-        match scratch.remove().await {
+        match workshop.close().await {
             Ok(()) => Ok(code),
             Err(error) => Ok(code.then(self.fail(&root, &error.into()).await?)),
         }
