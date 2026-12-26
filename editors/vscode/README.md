@@ -73,8 +73,8 @@ The version of the extension is the version of the graphfmt in it. If your team 
   CRLF. If Git brings CRLF back on Windows (`core.autocrlf`), add
   `*.ttl text eol=lf` to your `.gitattributes`, and the same for `*.rdf` and `*.owl`.
 - **Byte order mark.** `graphfmt --check` refuses a file that starts with one. VS Code writes it back
-  at every save, and an extension cannot stop that. If the status bar says *UTF-8 with BOM*, click
-  it and choose *Save with Encoding*, then *UTF-8*. Once is enough.
+  at every save, and an extension cannot stop that. If the status bar says _UTF-8 with BOM_, click
+  it and choose _Save with Encoding_, then _UTF-8_. Once is enough.
 - **Restricted Mode.** Formatting works there too. A workspace can never choose the program that
   graphfmt runs.
 - **Privacy.** The extension uses no network and collects nothing.
