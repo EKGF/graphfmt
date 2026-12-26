@@ -41,17 +41,17 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
         source: R,
         syntax: Syntax,
         settings: ReadSettings<'_>,
-    ) -> Self {
-        match syntax {
+    ) -> Result<Self, FormatError> {
+        Ok(match syntax {
             Syntax::Turtle => {
-                Self::Turtle(Box::new(turtle::open(source, settings)))
+                Self::Turtle(Box::new(turtle::open(source, settings)?))
             },
             Syntax::RdfXml => {
                 Self::RdfXml(Box::new(rdf_xml::open(source, settings)))
             },
             Syntax::Html => Self::rdfa(source, Host::Html, settings),
             Syntax::Xhtml => Self::rdfa(source, Host::Xhtml, settings),
-        }
+        })
     }
 
     fn rdfa(source: R, host: Host, settings: ReadSettings<'_>) -> Self {

@@ -2,7 +2,7 @@
 
 use {
     super::{
-        failure::Failure,
+        failure::{BaseAdvice, Failure},
         remark::{ChangeReport, Reporter},
         report::Console,
     },
@@ -95,12 +95,32 @@ impl Job<'_> {
         );
         match formatted.await {
             Ok(findings) => Ok(findings),
-            Err(error) => Err(Failure::locate(error, &mut source).await?),
+            Err(error) => {
+                let advice = self.layout.base_advice();
+                Err(Failure::locate(error, &mut source, advice).await?)
+            },
         }
     }
 }
 
 impl Layout {
+    /// The syntax of the document to read.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn source(&self) -> Syntax {
+        match self {
+            Self::Fibo => Syntax::RdfXml,
+            Self::Canonical { syntaxes: (from, _), .. } => *from,
+        }
+    }
+
+    /// What to say if a document needs its address.
+    const fn base_advice(&self) -> BaseAdvice {
+        match self {
+            Self::Fibo => BaseAdvice::None,
+            Self::Canonical { .. } => BaseAdvice::Option,
+        }
+    }
+
     /// Write the document in `source`, which has `length` bytes, in this
     /// layout. The command and the language server both format with this.
     pub(crate) async fn format(

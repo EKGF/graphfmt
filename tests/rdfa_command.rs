@@ -258,38 +258,3 @@ async fn the_page_can_have_a_base_of_its_own() {
         );
     }
 }
-
-#[tokio::test]
-async fn a_base_is_for_one_page() {
-    const RDF: &str =
-        "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>";
-    let folder =
-        folder(&[("a.html", PAGE), ("a.ttl", IN_TURTLE), ("a.rdf", RDF)]).await;
-    let base = "https://example.com/page";
-    for (name, format) in [("a.ttl", "Turtle"), ("a.rdf", "RDF/XML")] {
-        let ran = folder.run(&["--base", base, name], "").await;
-        assert_eq!((ran.code, ran.output.as_str()), (2, ""));
-        assert_eq!(
-            ran.errors,
-            format!(
-                "{name}: error: --base is the address of a web page; relative \
-                 IRIs in {format} stay as they are\n"
-            )
-        );
-    }
-    let several = ["--base", base, "a.html", "b.html"];
-    let ran = folder.run(&several, "").await;
-    assert_eq!(ran.code, 2);
-    assert!(
-        ran.errors.contains("--base is the address of one page"),
-        "{}",
-        ran.errors
-    );
-    let ran = folder.run(&["--base", "page.html", "a.html"], "").await;
-    assert_eq!(ran.code, 2);
-    assert!(
-        ran.errors.contains("this is not an absolute IRI"),
-        "{}",
-        ran.errors
-    );
-}

@@ -161,7 +161,7 @@ a document, so `graphfmt lsp` has two of its own. It has them if its capabilitie
 - The new text is in the canonical layout, also if the setting `layout` is `"fibo"`.
 - If the document cannot be converted, the answer is an error that says why. The server does
   not show it. If the error has `needsBase: true` in its `data`, ask for the address of the
-  web page, and send it as `base`.
+  document on the web, and send it as `base`.
 
 ## Settings
 

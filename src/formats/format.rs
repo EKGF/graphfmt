@@ -25,8 +25,9 @@ pub(crate) struct Format {
     pub(crate) has_prefix_comments: bool,
     /// Where names have a prefix, if there are prefixes.
     pub(crate) prefixes:            Option<PrefixUse>,
-    /// What happens to relative IRIs.
-    pub(crate) relative_iris:       RelativeIris,
+    /// How a document tells the base of its relative IRIs, as an example for
+    /// messages.
+    pub(crate) base_example:        &'static str,
     /// Whether it can hold graphs beside the default graph. No format says
     /// so yet: the ordering stage does not keep graphs apart.
     pub(crate) has_named_graphs:    bool,
@@ -66,16 +67,6 @@ pub(crate) enum PrefixUse {
     Elements,
 }
 
-/// What happens to relative IRIs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RelativeIris {
-    /// They stay as they are, so the address of the document has no use.
-    Kept,
-    /// They are resolved against the address of the document, or against a
-    /// base in it. Without either they are errors.
-    Resolved,
-}
-
 impl Format {
     /// Whether an editor offers to convert it to another format.
     #[cfg(feature = "lsp")]
@@ -87,11 +78,6 @@ impl Format {
     #[cfg(feature = "lsp")]
     pub(crate) const fn is_target(&self) -> bool {
         self.is_convertible() && self.is_writable
-    }
-
-    /// Whether the address of the document counts.
-    pub(crate) const fn takes_base(&self) -> bool {
-        matches!(self.relative_iris, RelativeIris::Resolved)
     }
 }
 

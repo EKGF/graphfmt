@@ -46,8 +46,8 @@ pub(super) enum Failure {
     Project(#[from] ProjectError),
     #[error(transparent)]
     File(#[from] FsError),
-    #[error("{place}{error}{}", Self::advice(.error))]
-    Format { place: Place, error: FormatError },
+    #[error("{place}{error}{}", Self::advice(.error, *.syntax))]
+    Format { place: Place, error: FormatError, syntax: Syntax },
 }
 
 /// A line and a column in characters, from one, as the command prints them.
@@ -78,8 +78,12 @@ impl Hint {
 }
 
 impl Failure {
-    /// The failure to format `text`.
-    pub(super) fn format(error: FormatError, text: &str) -> Self {
+    /// The failure to format `text`, which is in `syntax`.
+    pub(super) fn format(
+        error: FormatError,
+        text: &str,
+        syntax: Syntax,
+    ) -> Self {
         let place = error.position().map(|position| {
             let offset = usize::try_from(position.byte_offset());
             let offset = offset.unwrap_or(usize::MAX);
@@ -88,19 +92,17 @@ impl Failure {
             let column = before[line..].chars().count() + 1;
             (position.line().get(), column)
         });
-        Self::Format { place: Place(place), error }
+        Self::Format { place: Place(place), error, syntax }
     }
 
-    fn advice(error: &FormatError) -> &'static str {
+    fn advice(error: &FormatError, syntax: Syntax) -> String {
         match error {
             FormatError::Omissions { .. } => {
                 "; with the setting 'comments': 'remove' it is formatted \
                  without them, and without comments"
+                    .to_owned()
             },
-            _ if Self::is_unresolved(error) => {
-                "; the address of the page on the web is needed"
-            },
-            _ => "",
+            _ => error.base_advice(syntax).unwrap_or_default(),
         }
     }
 

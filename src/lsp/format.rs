@@ -157,6 +157,7 @@ impl Project {
         let source = (Input::new(Arc::clone(text)), text.len() as u64);
         let mut remarks = Remarks::about(name);
         let mut output = Output::default();
+        let syntax = layout.source();
         let formatted = layout.format(
             workshop.formatters(),
             source,
@@ -166,7 +167,7 @@ impl Project {
         );
         Box::pin(formatted)
             .await
-            .map_err(|error| Failure::format(error, text))?;
+            .map_err(|error| Failure::format(error, text, syntax))?;
         Ok((output.into_text(), remarks.into_lines()))
     }
 

@@ -59,7 +59,7 @@ impl FiboFormatter {
         sink: &mut impl DocumentSink,
         changes: &mut impl ChangeObserver,
     ) -> Result<Omissions, FormatError> {
-        let config = self.budget.reader(length);
+        let config = self.budget.reader(length, None);
         let mut reader = RdfXmlReader::new(source, config);
         let mut stage = OrderingStage::open(
             self.sorter.clone(),

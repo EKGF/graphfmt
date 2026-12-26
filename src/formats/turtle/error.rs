@@ -1,4 +1,4 @@
-//! The exit codes for the errors of the Turtle reader.
+//! What the errors of the Turtle reader mean.
 
 use {crate::ExitCode, rdf_turtle_codec::ReadError};
 
@@ -13,5 +13,14 @@ pub(crate) const fn exit_code(error: &ReadError) -> ExitCode {
         ReadError::CommentLimit { .. } |
         ReadError::BlankNodeExhausted => ExitCode::Budget,
         _ => ExitCode::Parse,
+    }
+}
+
+/// The relative IRI that needs the address of the document, if that is the
+/// error.
+pub(crate) fn unresolved(error: &ReadError) -> Option<&str> {
+    match error {
+        ReadError::RelativeIri { reference } => Some(reference),
+        _ => None,
     }
 }

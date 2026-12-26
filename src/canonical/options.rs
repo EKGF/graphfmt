@@ -12,8 +12,8 @@ pub struct CanonicalOptions {
     /// one for a namespace. The usual choice is the document, because a file
     /// can come from somebody else.
     pub precedence: PrefixPrecedence,
-    /// The address of the document, if it is known. Only for a syntax in which
-    /// it counts: [`Syntax::Html`](crate::Syntax::Html) and
-    /// [`Syntax::Xhtml`](crate::Syntax::Xhtml).
+    /// The address of the document, if it is known. Relative IRIs are resolved
+    /// against it. A base in the document wins, and is itself resolved
+    /// against it.
     pub base:       Option<DocumentBase>,
 }

@@ -56,9 +56,9 @@ pub struct Arguments {
     /// The syntax of the output, if its name does not tell
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub to:                Option<Syntax>,
-    /// The address of the web page that is read, such as
-    /// `https://example.com/page`. Pages with relative links in their `RDFa`,
-    /// or with a `vocab`, need it
+    /// The address of the file that is read, such as
+    /// `https://example.com/file`. Relative IRIs become full ones with it. A
+    /// base in the file wins
     #[arg(long, value_name = "IRI", conflicts_with = "fibo")]
     pub base:              Option<DocumentBase>,
     /// Keep every comment as a comment. Without this option a remark above a
@@ -151,7 +151,7 @@ pub(super) enum UsageError {
     OutputForFiles,
     #[error("--to needs --output for a file; `--output -` is standard output")]
     SyntaxWithoutOutput,
-    #[error("--base is the address of one page; name one input")]
+    #[error("--base is the address of one file; name one input")]
     BaseForFiles,
     #[error("--check compares with a file; name it with --output")]
     CheckWithoutFile,
@@ -243,9 +243,6 @@ impl Arguments {
             .syntax
             .or_else(|| Syntax::of_path(name))
             .ok_or(Failure::UnknownSyntax)?;
-        if self.base.is_some() && !from.format().takes_base() {
-            return Err(Failure::UnusedBase(from));
-        }
         let to = match (self.to, output) {
             (Some(to), _) => to,
             (None, Some(output)) => {

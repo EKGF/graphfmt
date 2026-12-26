@@ -18,8 +18,8 @@ pub(in crate::formats) fn open<R: AsyncRead + Unpin + Send>(
     source: R,
     settings: ReadSettings<'_>,
 ) -> RdfXmlReader<R> {
-    let ReadSettings { length, budget, .. } = settings;
-    let reader = RdfXmlReader::new(source, budget.form_1_reader(length));
+    let ReadSettings { length, budget, base, .. } = settings;
+    let reader = RdfXmlReader::new(source, budget.form_1_reader(length, base));
     if settings.keeps_comments() {
         reader.with_comments(budget.comment_bytes())
     } else {

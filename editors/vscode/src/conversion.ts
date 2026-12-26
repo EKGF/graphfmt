@@ -62,7 +62,7 @@ export function knownLanguage(target: Target, known: readonly string[]): string 
   return target.languages.find((language) => known.includes(language)) ?? 'plaintext';
 }
 
-/** Whether graphfmt needs the address of the page to convert it. */
+/** Whether graphfmt needs the address of the document to convert it. */
 export function needsBase(error: unknown): boolean {
   if (typeof error !== 'object' || error === null || !('data' in error)) {
     return false;
