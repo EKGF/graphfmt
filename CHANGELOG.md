@@ -7,8 +7,8 @@
   in RDF/XML.
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
 - **An extension for VS Code** formats Turtle and RDF/XML files and marks errors
-  while you type. graphfmt is inside. See
-  [Editors](https://ekgf.org/graphfmt/editors/).
+  while you type. graphfmt is inside, and it has an icon: a semicolon made of
+  two connected nodes. See [Editors](https://ekgf.org/graphfmt/editors/).
 
 ## 0.0.2 (2026-12-26)
 - **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and
