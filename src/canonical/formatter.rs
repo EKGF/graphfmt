@@ -29,7 +29,9 @@ use {
     tokio::io::AsyncRead,
 };
 
-/// Formats documents of every [`Syntax`] in canonical form 1.
+/// Formats documents of every [`Syntax`] in canonical form 1, except
+/// [`Syntax::N3`]: for now, only the command and the language server format
+/// that.
 ///
 /// The text depends on the graph, on the prefixes that the document declares,
 /// on the `.namespaces` files of the project, and on the comments with what

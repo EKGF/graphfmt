@@ -11,6 +11,9 @@ pub enum Syntax {
     /// RDF/XML.
     RdfXml,
     /// Notation3, with its rules. graphfmt cannot convert it.
+    ///
+    /// For now, only the command and the language server format it: this
+    /// library has no function for it.
     N3,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
