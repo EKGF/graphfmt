@@ -9,8 +9,9 @@
 //!    prefixes, and what it cannot hold.
 //! 2. In that folder, implement [`Reader`]. Add it to [`Source`].
 //! 3. Implement [`Writer`] and [`TopWriter`] there, and add them to [`Output`]
-//!    and [`Top`]. A format that is only read has `is_writable: false` and no
-//!    writer.
+//!    and [`Top`]. A format that is only read has `is_writable: false`. It has
+//!    no writer, so there it gives
+//!    [`FormatError::ReadOnly`](crate::FormatError::ReadOnly).
 //! 4. Add the errors of its codec to [`SourceError`](crate::SourceError) and
 //!    [`FormatError`](crate::FormatError), with their exit codes in the folder.
 //!
@@ -25,14 +26,17 @@
 mod format;
 mod output;
 pub(crate) mod rdf_xml;
+pub(crate) mod rdfa;
 mod reader;
+mod remark;
 mod source;
 mod top;
 pub(crate) mod turtle;
 mod writer;
 
+pub use remark::SourceRemark;
 pub(crate) use {
-    format::{CommentMarks, Format, PrefixUse},
+    format::{CommentMarks, Format, PrefixUse, RelativeIris},
     output::Output,
     reader::{ReadSettings, Reader},
     source::Source,

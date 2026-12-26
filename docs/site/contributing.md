@@ -60,6 +60,8 @@ Most of the work is done in libraries of their own. Change them there:
   writes the FIBO layout and the canonical layout;
 - [rdf-turtle-codec](https://github.com/legra-ai/rdf-turtle-codec) reads Turtle, and
   writes the canonical layout;
+- [rdf-rdfa-codec](https://github.com/legra-ai/rdf-rdfa-codec) reads the RDFa in web
+  pages;
 - [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI
   splits into a prefix and a name, and which prefix a namespace gets.
 

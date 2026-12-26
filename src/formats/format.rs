@@ -1,7 +1,7 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{rdf_xml, turtle},
+    super::{rdf_xml, rdfa, turtle},
     crate::Syntax,
 };
 
@@ -25,6 +25,8 @@ pub(crate) struct Format {
     pub(crate) has_prefix_comments: bool,
     /// Where names have a prefix, if there are prefixes.
     pub(crate) prefixes:            Option<PrefixUse>,
+    /// What happens to relative IRIs.
+    pub(crate) relative_iris:       RelativeIris,
     /// Whether it can hold graphs beside the default graph. No format says
     /// so yet: the ordering stage does not keep graphs apart.
     pub(crate) has_named_graphs:    bool,
@@ -51,12 +53,31 @@ pub(crate) enum PrefixUse {
     Elements,
 }
 
+/// What happens to relative IRIs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RelativeIris {
+    /// They stay as they are, so the address of the document has no use.
+    Kept,
+    /// They are resolved against the address of the document, or against a
+    /// base in it. Without either they are errors.
+    Resolved,
+}
+
+impl Format {
+    /// Whether the address of the document counts.
+    pub(crate) const fn takes_base(&self) -> bool {
+        matches!(self.relative_iris, RelativeIris::Resolved)
+    }
+}
+
 impl Syntax {
     /// The facts about this format.
     pub(crate) const fn format(self) -> &'static Format {
         match self {
             Self::Turtle => &turtle::FORMAT,
             Self::RdfXml => &rdf_xml::FORMAT,
+            Self::Html => &rdfa::HTML,
+            Self::Xhtml => &rdfa::XHTML,
         }
     }
 }

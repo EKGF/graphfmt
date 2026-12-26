@@ -38,6 +38,9 @@ impl<'a> Output<'a> {
                 Self::Turtle(DocumentWriter::new(prefixes, version))
             },
             Syntax::RdfXml => Self::RdfXml(Form1Writer::new(prefixes)?),
+            Syntax::Html | Syntax::Xhtml => {
+                return Err(FormatError::ReadOnly(syntax));
+            },
         })
     }
 }

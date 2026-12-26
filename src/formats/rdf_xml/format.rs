@@ -1,6 +1,6 @@
 //! The facts about RDF/XML.
 
-use crate::formats::{CommentMarks, Format, PrefixUse};
+use crate::formats::{CommentMarks, Format, PrefixUse, RelativeIris};
 
 pub(in crate::formats) const FORMAT: Format = Format {
     name:                "RDF/XML",
@@ -12,6 +12,7 @@ pub(in crate::formats) const FORMAT: Format = Format {
     // There a prefix is an attribute.
     has_prefix_comments: false,
     prefixes:            Some(PrefixUse::Elements),
+    relative_iris:       RelativeIris::Kept,
     has_named_graphs:    false,
     is_writable:         true,
 };

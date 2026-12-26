@@ -47,9 +47,9 @@ one. You can change it.
 For another folder, name it: `graphfmt namespaces data`.
 
 graphfmt passes over hidden files, links, and what your `.gitignore` files exclude. It
-does not read `.xml` files either, because many of those are not RDF. The well-known
-prefixes that are built in, such as `rdfs` and `skos`, need no line. If a file cannot be
-read, nothing is written.
+does not read `.xml` files and web pages either, because many of those have no graph.
+The well-known prefixes that are built in, such as `rdfs` and `skos`, need no line. If a
+file cannot be read, nothing is written.
 
 ### When your files do not agree
 

@@ -122,6 +122,7 @@ impl Settings {
             } else {
                 PrefixPrecedence::DocumentFirst
             },
+            base:       None,
         };
         Ok(Layout::Canonical { syntaxes: (syntax, syntax), options })
     }

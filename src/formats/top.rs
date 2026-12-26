@@ -39,10 +39,12 @@ macro_rules! each {
 }
 
 impl Top {
-    pub(crate) const fn new(syntax: Syntax) -> Self {
+    /// `None` for a format that is only read.
+    pub(crate) const fn new(syntax: Syntax) -> Option<Self> {
         match syntax {
-            Syntax::Turtle => Self::Turtle(StartComments::new()),
-            Syntax::RdfXml => Self::RdfXml(Form1StartComments::new()),
+            Syntax::Turtle => Some(Self::Turtle(StartComments::new())),
+            Syntax::RdfXml => Some(Self::RdfXml(Form1StartComments::new())),
+            Syntax::Html | Syntax::Xhtml => None,
         }
     }
 }

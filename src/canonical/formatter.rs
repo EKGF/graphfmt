@@ -68,10 +68,17 @@ impl CanonicalFormatter {
         length: Option<u64>,
         (from, to): (Syntax, Syntax),
         project: &ProjectPrefixes,
-        CanonicalOptions { precedence, comments }: CanonicalOptions,
+        CanonicalOptions { precedence, comments, base }: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
+        if !to.format().is_writable {
+            return Err(FormatError::ReadOnly(to));
+        }
+        if base.is_some() && !from.format().takes_base() {
+            return Err(FormatError::UnusedBase(from));
+        }
         let budget = &self.budget;
-        let settings = ReadSettings { length, budget, comments };
+        let settings =
+            ReadSettings { length, budget, comments, base: base.as_ref() };
         let mut source = Source::open(source, from, settings);
         let intake = self.intake((from, to), comments);
         let mut intake = Box::pin(intake).await?;
@@ -97,6 +104,7 @@ impl CanonicalFormatter {
             renames,
             version,
             omissions,
+            remarks: source.remarks(),
             kept: read -
                 converted -
                 generated.count() -
@@ -194,6 +202,7 @@ impl CanonicalFormatter {
             length,
             budget: &self.budget,
             comments: Comments::Remove,
+            base: None,
         };
         let mut source = Source::open(source, syntax, settings);
         let limit = self.budget.name_bytes();

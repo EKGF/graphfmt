@@ -25,7 +25,7 @@ use {
 };
 
 /// What to write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Layout {
     /// The layout of FIBO, in RDF/XML.
     Fibo,
@@ -86,7 +86,7 @@ impl Job<'_> {
         let mut source = AsyncFile::open(self.path).await?;
         let length = source.metadata().await?.len();
         let mut reporter = console.about(self.name);
-        let formatted = self.layout.format(
+        let formatted = self.layout.clone().format(
             formatters,
             (&mut source, length),
             self.project,
@@ -126,6 +126,7 @@ impl Layout {
             },
             Self::Canonical { syntaxes, options } => (syntaxes, options),
         };
+        let comments = options.comments;
         let mut document = Box::pin(formatters.canonical.prepare(
             source,
             Some(length),
@@ -134,7 +135,7 @@ impl Layout {
             options,
         ))
         .await?;
-        if options.comments != Comments::Remove {
+        if comments != Comments::Remove {
             document.refuse_omissions()?;
         }
         let is_doubtful = Self::report(&mut document, reporter).await?;
@@ -156,6 +157,10 @@ impl Layout {
         document: &mut PreparedDocument,
         reporter: &mut impl Reporter,
     ) -> Result<bool, FormatError> {
+        reporter
+            .source(document.remarks())
+            .await
+            .map_err(FormatError::Write)?;
         reporter
             .lost(document.lost_comments())
             .await

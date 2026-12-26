@@ -1,7 +1,8 @@
 //! [`Reader`] — how a format is read.
 
 use {
-    crate::{Comments, FormatBudget, FormatError, Omissions},
+    super::SourceRemark,
+    crate::{Comments, DocumentBase, FormatBudget, FormatError, Omissions},
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::DatasetItem,
@@ -31,6 +32,9 @@ pub(crate) trait Reader {
     /// there is anything, unless its comments are removed.
     fn lost(&self) -> Omissions { Omissions::default() }
 
+    /// What a person should know. All is known at the end of the document.
+    fn remarks(&self) -> Vec<SourceRemark> { Vec::new() }
+
     /// The prefixes that the document declares. All are known at its end.
     fn prefixes(&self) -> Vec<PrefixBinding>;
 }
@@ -42,6 +46,9 @@ pub(crate) struct ReadSettings<'a> {
     pub(crate) length:   Option<u64>,
     pub(crate) budget:   &'a FormatBudget,
     pub(crate) comments: Comments,
+    /// The address of the document, if known. Only for a format that
+    /// [takes](super::Format::takes_base) it.
+    pub(crate) base:     Option<&'a DocumentBase>,
 }
 
 impl ReadSettings<'_> {

@@ -15,11 +15,14 @@ graphfmt products.ttl ontology.rdf           # rewrite the files in place
 graphfmt --check *.ttl                       # list the files that would change
 graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
 graphfmt shop.rdf --output shop.ttl          # RDF/XML to Turtle, or back
+graphfmt shop.html --output shop.ttl         # the RDFa of a web page to Turtle
 graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 ```
 
 The file name tells the syntax: `.ttl` is Turtle, and `.rdf`, `.owl` and `.xml`
-are RDF/XML. `--syntax` overrules it, and is needed for standard input.
+are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt
+reads but never writes. `--syntax` overrules the name, and is needed for standard
+input.
 
 ## Install
 

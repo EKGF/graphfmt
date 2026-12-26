@@ -180,7 +180,7 @@ config = { comments = "keep" }
 - **Which files.** `.ttl` files are Turtle, `.rdf` and `.owl` files are RDF/XML. A document
   with another name, or without one, is formatted if your editor says that its language is
   `turtle`. An `.xml` file is left alone, because most of them have no graph. Use the
-  command for those that do.
+  command for those that do. Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.
 - **Notes and warnings** that the command prints are in the log of your editor, so that

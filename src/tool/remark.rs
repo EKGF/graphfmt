@@ -9,9 +9,10 @@ use {
         LiteralChange,
         Omissions,
         PrefixRename,
+        SourceRemark,
     },
     iri_namespace::{PrefixBinding, PrefixFinding, PrefixResolution},
-    rdf_structural_model::{Literal, LiteralFacets, Subject},
+    rdf_structural_model::{DocumentPosition, Literal, LiteralFacets, Subject},
     std::{
         fmt::{self, Write as _},
         io,
@@ -83,6 +84,22 @@ pub(crate) trait Reporter: Send {
             };
             let text = format!("the --fibo layout leaves out {omissions}");
             self.report(Remark::warning(Some(first.line()), text)).await
+        }
+    }
+
+    /// What the reader found. Statements can be missing, so these are
+    /// warnings.
+    fn source(
+        &mut self,
+        remarks: &[SourceRemark],
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        async move {
+            for remark in remarks {
+                let line = remark.position().map(DocumentPosition::line);
+                self.report(Remark::warning(line, remark.to_string()))
+                    .await?;
+            }
+            Ok(())
         }
     }
 
