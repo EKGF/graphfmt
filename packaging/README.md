@@ -52,6 +52,11 @@ installs the ZIP with Homebrew, from the formula of a release
 (`packaging/homebrew_smoke.py`). CI also compiles the packaged crate, runs the
 pre-commit hook, and formats files in VS Code with the extension for Linux.
 
+GitHub has few macOS machines. A pull request asks for them only after the Linux
+tests have passed, in the jobs `test-macos` and `wheel-macos`, and does not package
+the extension for macOS. On `main` and for a release, macOS is in the jobs `test`
+and `wheels`, which the publishing jobs need.
+
 Run the quick checks locally with:
 
 ```sh

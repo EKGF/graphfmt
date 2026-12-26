@@ -24,20 +24,38 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        # GitHub has few macOS machines: a pull request asks for one only after
+        # the Linux tests, in test-macos and wheel-macos.
+        exclude:
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@v7
       - name: Check that all file I/O goes through async-fs-io
         if: runner.os == 'Linux'
         run: ./.scripts/lint-fs-io.sh
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
+        with:
+          # The name of the job is part of the key otherwise, and test-macos
+          # would never find the cache of main.
+          shared-key: test
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --lib -- -D warnings
       - run: cargo clippy --locked --bins -- -D warnings
       - run: cargo clippy --locked --tests -- -D warnings
       - run: cargo test --locked --lib
       - run: cargo test --locked --tests
+
+  test-macos:
+    # Not the name of the job on main, because this one is skipped there. A
+    # release needs `test`, which has macOS in every run that is not for a pull
+    # request. When a Linux job fails, this is skipped and the run has failed.
+    name: test macos-latest after Linux
+    if: github.event_name == 'pull_request'
+    needs: [test, fibo, packaging]
+    runs-on: macos-latest
+    steps: *test-steps
 
   fibo:
     name: FIBO and memory
@@ -97,17 +115,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: x86_64-unknown-linux-gnu,  runner: ubuntu-24.04,     manylinux: "2_28" }
-          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm, manylinux: "2_28" }
-          - { target: aarch64-apple-darwin,      runner: macos-15,         manylinux: "off" }
-          - { target: x86_64-pc-windows-msvc,    runner: windows-latest,   manylinux: "off" }
-          - { target: aarch64-pc-windows-msvc,   runner: windows-11-arm,   manylinux: "off" }
-    runs-on: ${{ matrix.runner }}
-    env:
+        target:
+          - x86_64-unknown-linux-gnu
+          - aarch64-unknown-linux-gnu
+          - aarch64-apple-darwin
+          - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
+        exclude:
+          - target: ${{ github.event_name == 'pull_request' && 'aarch64-apple-darwin' || 'none' }}
+    runs-on: >-
+      ${{ fromJSON('{
+        "x86_64-unknown-linux-gnu": "ubuntu-24.04",
+        "aarch64-unknown-linux-gnu": "ubuntu-24.04-arm",
+        "aarch64-apple-darwin": "macos-15",
+        "x86_64-pc-windows-msvc": "windows-latest",
+        "aarch64-pc-windows-msvc": "windows-11-arm"
+      }')[matrix.target] }}
+    env: &wheel-env
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
-    steps:
+    steps: &wheel-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -117,7 +144,7 @@ jobs:
           maturin-version: v1.15.0
           command: build
           target: ${{ matrix.target }}
-          manylinux: ${{ matrix.manylinux }}
+          manylinux: ${{ contains(matrix.target, 'linux') && '2_28' || 'off' }}
           rust-toolchain: nightly-2026-10-30
           args: --release --locked --strip --out dist
       - name: Smoke-test the installed command
@@ -162,6 +189,18 @@ jobs:
         with:
           name: npm-${{ matrix.target }}
           path: native/*.tgz
+
+  wheel-macos:
+    # As test-macos: for pull requests only, and no release needs it.
+    name: wheel ${{ matrix.target }} after Linux
+    if: github.event_name == 'pull_request'
+    needs: [npm-main, test, fibo, packaging]
+    strategy:
+      matrix:
+        target: [aarch64-apple-darwin]
+    runs-on: macos-15
+    env: *wheel-env
+    steps: *wheel-steps
 
   sources:
     # Pull requests build these too, so that a missing file is found there.
@@ -223,7 +262,10 @@ jobs:
           pattern: binary-*
           merge-multiple: true
       - name: Package the extension for each platform
-        run: python packaging/vscode_packages.py --assets assets --output vsix
+        # A pull request has no ZIP for macOS yet: see wheel-macos.
+        run: >-
+          python packaging/vscode_packages.py --assets assets --output vsix
+          ${{ github.event_name == 'pull_request' && '--without darwin-arm64' || '' }}
       - name: Install the package in VS Code and format files with it
         working-directory: editors/vscode
         run: xvfb-run -a node tests/integration/run.ts ../../vsix/graphfmt-vscode-linux-x64.vsix
