@@ -4,13 +4,20 @@ use {
     super::{
         aliases::Aliases,
         arranger::Arranger,
+        contexts::Contexts,
         digest::Digest,
         log::Log,
         record::Span,
         tokens::Tokens,
         walk::Walk,
     },
-    crate::{DocumentSink, FormatBudget, FormatError, formats::store::Store},
+    crate::{
+        DocumentSink,
+        FormatBudget,
+        FormatError,
+        ProjectPrefixes,
+        formats::store::Store,
+    },
     rdf_jsonld_codec::{DecodeError, JsonLayout, JsonToken},
     sort_governor::SorterHandle,
     std::path::PathBuf,
@@ -54,16 +61,18 @@ impl JsonLdFormatter {
 
     /// Write the document in `source` to `sink`. Nothing is written before it
     /// is certain that the new document says the same. If `needs_keyword`, a
-    /// document without a keyword of JSON-LD is refused.
+    /// document without a keyword of JSON-LD is refused. The `project` knows
+    /// the local copies of contexts.
     pub(crate) async fn format(
         &self,
         source: impl AsyncRead + Unpin + Send,
+        project: &ProjectPrefixes,
         needs_keyword: bool,
         sink: &mut impl DocumentSink,
     ) -> Result<(), FormatError> {
         let mut source = self.stored(source).await?;
-        let tokens = Tokens::new(source.read().await?, &self.budget);
-        let aliases = Aliases::read(tokens).await?;
+        let mut contexts = Contexts::new(project, &self.budget);
+        let aliases = contexts.aliases(&mut source).await?;
         let mut before = Digest::new(&aliases);
         let (log, whole) = self
             .arrange(&mut source, &aliases, needs_keyword, |token| {
@@ -129,15 +138,15 @@ impl JsonLdFormatter {
     }
 
     /// Find the first error for which [`Self::format`] refuses the document in
-    /// `source`, and write nothing.
+    /// `source`, and write nothing. The names of keywords make no difference
+    /// for that.
     #[cfg(feature = "lsp")]
     pub(crate) async fn check(
         &self,
         source: impl AsyncRead + Unpin + Send,
     ) -> Result<(), FormatError> {
         let mut source = self.stored(source).await?;
-        let tokens = Tokens::new(source.read().await?, &self.budget);
-        let aliases = Aliases::read(tokens).await?;
+        let aliases = Aliases::default();
         self.arrange(&mut source, &aliases, false, |_| {}).await?;
         Ok(())
     }

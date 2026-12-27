@@ -71,6 +71,16 @@ impl NamespacesFile {
     #[must_use]
     pub const fn table(&self) -> &NamespacesTable { &self.table }
 
+    /// The file with the local copy of the JSON-LD context `iri`, if a line
+    /// names one. It is relative to the folder of this file.
+    #[must_use]
+    pub fn context(&self, iri: &str) -> Option<PathBuf> {
+        let mut contexts = self.table.contexts();
+        let context = contexts.find(|it| it.iri().as_str() == iri)?;
+        let folder = self.path.parent().unwrap_or(Path::new(""));
+        Some(folder.join(context.file()))
+    }
+
     /// Whether a `!pattern` line excludes the file at `path`, an absolute
     /// path. The patterns are those of `.gitignore`, relative to the folder
     /// of this file; a file outside it is not excluded.

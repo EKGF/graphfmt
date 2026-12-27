@@ -2,7 +2,7 @@
 
 use {
     super::JsonLdFormatter,
-    crate::{FormatBudget, FormatError, WriterSink},
+    crate::{FormatBudget, FormatError, ProjectPrefixes, WriterSink},
     serde_json::Value,
     sort_governor::{SorterConfig, SorterHandle, StaticPressure},
     std::{fmt::Write as _, num::NonZeroUsize, sync::Arc},
@@ -35,7 +35,9 @@ async fn format(
     let formatter =
         JsonLdFormatter::new(sorter, scratch, budget).with_log_bytes(log_bytes);
     let mut sink = WriterSink(Vec::new());
-    formatter.format(text.as_bytes(), false, &mut sink).await?;
+    let project = ProjectPrefixes::default();
+    let source = text.as_bytes();
+    formatter.format(source, &project, false, &mut sink).await?;
     Ok(String::from_utf8(sink.0).unwrap())
 }
 

@@ -26,7 +26,10 @@
   `@graph` of the document. `.json` files work too; one without a keyword such as `@context` is
   refused and stays as it is, unless you add `--syntax json-ld`. The language
   server formats `.jsonld` files too. In VS Code their language is now JSON-LD instead of JSON,
-  so that settings for them change no other JSON file. Converting comes later. See
+  so that settings for them change no other JSON file. Converting comes later.
+  graphfmt never fetches a context, but a line such as
+  `@context https://example.com/shop/v1 contexts/shop-v1.jsonld` in `.namespaces` names your copy
+  of one. See
   [JSON-LD](https://ekgf.org/graphfmt/json-ld/).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the
