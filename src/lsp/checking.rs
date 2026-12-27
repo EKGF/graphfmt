@@ -4,11 +4,10 @@ use {
     super::{
         client::Client,
         document::{Document, Snapshot},
-        input::Input,
         position::{Cursor, Encoding},
         server::{LanguageServer, Next},
     },
-    crate::{CanonicalFormatter, FormatBudget, FormatError},
+    crate::{ExitCode, FormatError},
     async_lsp::lsp_types::{
         Diagnostic,
         DiagnosticSeverity,
@@ -16,7 +15,7 @@ use {
         Range,
         Url,
     },
-    std::{sync::Arc, time::Duration},
+    std::time::Duration,
     tokio_util::task::AbortOnDropHandle,
 };
 
@@ -72,14 +71,22 @@ impl LanguageServer {
             },
         };
         let client = self.client.clone();
-        let checks = Arc::clone(&self.checks);
+        let checker = self.checker.clone();
         let encoding = self.documents.encoding;
         let target = uri.clone();
         let task = tokio::spawn(async move {
-            let Ok(_place) = checks.acquire().await else {
-                return;
+            let diagnostic = match checker.check(&snapshot).await {
+                Ok(()) => None,
+                Err(error) if error.exit_code() == ExitCode::Io => {
+                    // This says nothing about the document.
+                    let line = format!("{uri}: warning: {error}");
+                    client.log(MessageType::WARNING, line);
+                    None
+                },
+                Err(error) => {
+                    Some(Self::diagnostic(&error, &snapshot, encoding))
+                },
             };
-            let diagnostic = Self::read(&snapshot, encoding).await;
             client.checked(Checked { uri, version, diagnostic });
         });
         if let Some(document) = self.documents.get_mut(&target) {
@@ -88,28 +95,19 @@ impl LanguageServer {
         Next::Continue(())
     }
 
-    /// Read a whole document, and return its first error.
-    async fn read(
+    fn diagnostic(
+        error: &FormatError,
         snapshot: &Snapshot,
         encoding: Encoding,
-    ) -> Option<Diagnostic> {
-        let text = &snapshot.text;
-        let budget = FormatBudget::default();
-        let checked = CanonicalFormatter::check(
-            Input::new(Arc::clone(text)),
-            text.len() as u64,
-            snapshot.syntax,
-            &budget,
-        );
-        let error = Box::pin(checked).await.err()?;
+    ) -> Diagnostic {
         let advice = error.base_advice(snapshot.syntax).unwrap_or_default();
-        Some(Diagnostic {
-            range: Self::range(&error, text, encoding),
+        Diagnostic {
+            range: Self::range(error, &snapshot.text, encoding),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some(env!("CARGO_PKG_NAME").to_owned()),
             message: format!("{error}{advice}"),
             ..Diagnostic::default()
-        })
+        }
     }
 
     /// From where the error is to the end of the word there.

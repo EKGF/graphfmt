@@ -6,6 +6,7 @@ mod common;
 use {
     common::{
         Folder,
+        Ran,
         editor::{Editor, Units},
     },
     serde_json::{Value, json},
@@ -39,6 +40,28 @@ fn long_document(count: usize) -> String {
     text
 }
 
+/// Whether the editor marks what the command says about an invalid document,
+/// at the same place, and nothing in a document that the command can format.
+/// If graphfmt only has no way to format it, the document is valid.
+fn marks_agree(errors: &[Value], text: &str, ran: &Ran, units: Units) {
+    match ran.code {
+        0 => assert_eq!(errors, [Value::Null; 0], "{text}"),
+        3 => {
+            let [error] = errors else {
+                panic!("{errors:?} are not {}", ran.errors);
+            };
+            let (line, column) = units.place(text, &error["range"]["start"]);
+            let place = format!(":{line}:{column}: error: ");
+            assert!(
+                ran.errors.contains(&place),
+                "{error}: {}",
+                ran.errors
+            );
+        },
+        _ => {},
+    }
+}
+
 /// The document in the editor becomes what the command makes of the file, or
 /// it stays as it is if the command refuses the file.
 async fn agrees(
@@ -50,10 +73,12 @@ async fn agrees(
 ) {
     let uri = uri(folder, name);
     editor.open(&uri, "xml", text).await;
+    let errors = editor.errors(&uri, 1).await;
     let edits = editor.format(&uri).await;
     // Only now, so that the text can only come from the editor.
     folder.write(name, text).await;
     let ran = folder.run(&[flags, &[name]].concat(), "").await;
+    marks_agree(&errors, text, &ran, units);
     let is_formatted = match edits {
         Ok(edits) => {
             assert_eq!(ran.code, 0, "{name}: {}", ran.errors);
@@ -176,6 +201,13 @@ async fn it_agrees_with_the_command_about_what_is_refused() {
     all_agree(root, Value::Null, &[], Units::Utf16).await;
     let fibo = json!({ "layout": "fibo" });
     all_agree(root, fibo, &["--fibo"], Units::Utf16).await;
+}
+
+#[tokio::test]
+async fn it_agrees_with_the_command_about_what_is_invalid() {
+    let root = "tests/fixtures/invalid";
+    all_agree(root, Value::Null, &[], Units::Utf16).await;
+    all_agree(root, Value::Null, &[], Units::Utf8).await;
 }
 
 #[tokio::test]
