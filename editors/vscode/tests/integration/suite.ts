@@ -133,12 +133,15 @@ async function formattedByCommand(name: string, ...options: readonly string[]): 
 /** Converts a file in the menu of the explorer, and returns the new document. */
 async function convert(name: string, format?: string): Promise<TextDocument> {
   const file = Uri.file(inWorkspace(name));
+  const before = window.activeTextEditor?.document;
   const running = commands.executeCommand('graphfmt.convertTo', file, format);
   if (format === undefined) {
     // A person accepts the first format in the list.
     await until('a format is picked', async () => {
       await commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
-      return window.activeTextEditor?.document.isUntitled;
+      // One that was open before is not the result.
+      const now = window.activeTextEditor?.document;
+      return now?.isUntitled && now !== before;
     });
   }
   await running;
