@@ -67,6 +67,11 @@ jobs:
       - run: ./.scripts/fetch-fibo.sh "$RUNNER_TEMP/fibo"
       - name: Format every file of FIBO
         run: GRAPHFMT_FIBO_DIR="$RUNNER_TEMP/fibo" cargo test --locked --release --test fibo -- --ignored --nocapture
+      # A normal run needs no download. The script checks these files too.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/obo
+          key: obo-${{ hashFiles('.scripts/fetch-obo.sh') }}
       - run: ./.scripts/fetch-obo.sh "$RUNNER_TEMP/obo"
       - name: Format OBO ontologies
         run: GRAPHFMT_OBO_DIR="$RUNNER_TEMP/obo" cargo test --locked --release --test obo -- --ignored --nocapture
