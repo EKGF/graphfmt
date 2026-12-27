@@ -334,7 +334,7 @@ const real: Test[] = [
       // The formatter of VS Code itself is there, and would change the file.
       await until('VS Code can format JSON', async () => (await edits(document))?.length);
       const before = document.getText();
-      assert.equal(await editAndSave('package.json'), before.replace('{', '{ '));
+      assert.equal(await editAndSave('package.json'), `{ ${before.slice(1)}`);
     },
   ],
   [
