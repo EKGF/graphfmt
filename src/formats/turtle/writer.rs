@@ -1,17 +1,27 @@
-//! Writes Turtle.
+//! Writes Turtle and TriG.
 
 use {
     crate::{
         FormatError,
         formats::{TopWriter, Writer},
     },
-    rdf_canonical_form::{Comment, SubjectTree},
+    rdf_canonical_form::{Comment, GraphBlock, SubjectTree},
     rdf_turtle_codec::{DocumentWriter, PrefixComments, StartComments},
 };
 
 impl Writer for DocumentWriter<'_> {
     fn subject(&mut self, tree: &SubjectTree) -> Result<(), FormatError> {
         Ok(Self::subject(self, tree)?)
+    }
+
+    fn begin_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError> {
+        Self::begin_graph(self, graph);
+        Ok(())
+    }
+
+    fn end_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError> {
+        Self::end_graph(self, graph);
+        Ok(())
     }
 
     fn comment_at_end(&mut self, comment: &Comment) -> Result<(), FormatError> {

@@ -1,4 +1,4 @@
-//! Reads Turtle.
+//! Reads Turtle and TriG.
 
 use {
     crate::{
@@ -17,10 +17,11 @@ use {
 
 pub(in crate::formats) fn open<R: AsyncRead + Unpin>(
     source: R,
+    syntax: Syntax,
     settings: ReadSettings<'_>,
 ) -> Result<TurtleReader<R>, FormatError> {
     let ReadSettings { length, budget, base, .. } = settings;
-    let mut reader = budget.turtle_reader(source, Syntax::Turtle, length);
+    let mut reader = budget.turtle_reader(source, syntax, length);
     if let Some(base) = base {
         reader = reader
             .with_base(base.as_iri().clone())

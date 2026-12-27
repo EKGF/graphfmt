@@ -53,6 +53,50 @@ pub fn document(random: &mut Random) -> (String, usize) {
         lines.push(format!("PREFIX owl: <{owl}>"));
     }
     lines.extend(graph.0.iter().map(|line| line.trim_end().to_owned()));
+    remarks(lines, random)
+}
+
+/// The same with some of the statements in named graphs, so that a blank node
+/// can be in several.
+pub fn dataset(random: &mut Random) -> (String, usize) {
+    let mut graph = Generated::graph(random);
+    let owl = "http://www.w3.org/2002/07/owl#";
+    let a = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>";
+    if random.below(2) == 0 {
+        graph
+            .0
+            .push(format!("<urn:ontology> {a} <{owl}Ontology> .\n"));
+    }
+    random.shuffle(&mut graph.0);
+    let mut lines = vec!["PREFIX a: <http://a.example/>".to_owned()];
+    let mut waiting = graph.0.iter().map(|line| line.trim_end().to_owned());
+    loop {
+        lines.extend(waiting.by_ref().take(random.below(6)));
+        let name = [
+            "<http://a.example/g1>",
+            "<http://a.example/g2>",
+            "<http://other.example/graphs/g3>",
+            "_:graph1",
+            "_:graph2",
+            "",
+        ][random.below(6)];
+        lines.push(match name {
+            "" => "{".to_owned(),
+            _ => format!("GRAPH {name} {{"),
+        });
+        let count = lines.len();
+        lines.extend(waiting.by_ref().take(random.below(6)));
+        let is_empty = lines.len() == count;
+        lines.push("}".to_owned());
+        if is_empty && random.below(3) == 0 {
+            lines.extend(waiting);
+            return remarks(lines, random);
+        }
+    }
+}
+
+/// Put comments between the parts of `lines`.
+fn remarks(lines: Vec<String>, random: &mut Random) -> (String, usize) {
     let mut text = String::new();
     let mut count = 0;
     let mut space = |text: &mut String, random: &mut Random| {

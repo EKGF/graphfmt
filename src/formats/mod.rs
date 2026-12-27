@@ -32,6 +32,7 @@ mod reader;
 mod remark;
 mod source;
 mod top;
+mod trig;
 pub(crate) mod turtle;
 mod writer;
 

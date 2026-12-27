@@ -30,7 +30,7 @@ python -m pip install graphfmt
 `--fibo` writes RDF/XML in the layout that the EDM Council's
 [rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 gives the Financial
 Industry Business Ontology (FIBO). Without `--fibo`, graphfmt writes
-Turtle and RDF/XML in its own canonical form.
+Turtle, TriG and RDF/XML in its own canonical form.
 
 The wheel contains the native executable, so it needs no Python dependencies
 and downloads nothing when it runs. Wheels are built for Linux (glibc 2.28+) and

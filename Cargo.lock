@@ -720,9 +720,9 @@ dependencies = [
 
 [[package]]
 name = "iri-rfc3987"
-version = "0.3.26"
+version = "0.3.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3686161b8149d5d934892ccf3974154217fa15c55517a6d95de6a2979f0498d"
+checksum = "afb5a82c4a7e9298b0eadc9b27a38775c68dfa539fa28f0b352426e1ab03670d"
 dependencies = [
  "borrow-or-share",
  "ref-cast",
@@ -991,6 +991,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "quick-xml"
+version = "0.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1007,9 +1016,9 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "rdf-canonical-form"
-version = "0.0.8"
+version = "0.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e8f19bd1cf951a682175b1c853432b481f72943921cf6439121b17c00f3618b"
+checksum = "ad5faeb6c859b03558f3bd7012baf6ed833261809a582d8dee5dcc8a3d82517b"
 dependencies = [
  "blake3",
  "futures-util",
@@ -1048,7 +1057,7 @@ dependencies = [
  "iri-rfc3987",
  "memchr",
  "memory-budget",
- "quick-xml",
+ "quick-xml 0.42.0",
  "rdf-reasoning",
  "rdf-structural-model",
  "thiserror",
@@ -1064,7 +1073,7 @@ checksum = "a3ef7afb48e8fce29955e19321628c0543587c17f3023e3b49aef39a27bb842c"
 dependencies = [
  "datalog-structural-model",
  "iri-rfc3987",
- "quick-xml",
+ "quick-xml 0.42.0",
  "rhusky",
  "serde",
  "serde_json",
@@ -1086,9 +1095,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-turtle-codec"
-version = "0.0.38"
+version = "0.0.51"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "911813f426f89ae3dbadcef1199f37f64a30733f32e28ad0d4dd1ee6dc820a36"
+checksum = "b9919428326266c49c6b86c4a4af27a8a01985a73e4d4930576187eefa8d8938"
 dependencies = [
  "borrow-or-share",
  "iri-namespace",
@@ -1116,16 +1125,16 @@ dependencies = [
 
 [[package]]
 name = "rdf-xml-codec"
-version = "0.0.31"
+version = "0.0.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4cd8d0e90debf608222cbd0b6195de710f527a7e50750b56df65d5036d278bfb"
+checksum = "155f9483bf527c1555088d313f0310449befbfb9af80b9fcf6b97a4078132be2"
 dependencies = [
  "borrow-or-share",
  "iri-namespace",
  "iri-rfc3987",
  "memchr",
  "memory-budget",
- "quick-xml",
+ "quick-xml 0.43.0",
  "rdf-canonical-form",
  "rdf-reasoning",
  "rdf-structural-model",

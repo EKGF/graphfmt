@@ -24,6 +24,7 @@ pub(crate) trait TopWriter {
 
 /// Writes the comments at the top of a document in any format.
 pub(crate) enum Top {
+    /// Turtle or TriG.
     Turtle(StartComments),
     RdfXml(Form1StartComments),
 }
@@ -42,7 +43,9 @@ impl Top {
     /// `None` for a format that is only read.
     pub(crate) const fn new(syntax: Syntax) -> Option<Self> {
         match syntax {
-            Syntax::Turtle => Some(Self::Turtle(StartComments::new())),
+            Syntax::Turtle | Syntax::TriG => {
+                Some(Self::Turtle(StartComments::new()))
+            },
             Syntax::RdfXml => Some(Self::RdfXml(Form1StartComments::new())),
             Syntax::N3 | Syntax::Html | Syntax::Xhtml => None,
         }

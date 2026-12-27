@@ -21,12 +21,13 @@ use {
 
 /// A formatter and converter for graph files.
 ///
-/// Rewrites Turtle and RDF/XML in one canonical layout. Files are replaced in
-/// place, each one only after it was formatted completely. Without files, or
-/// with `-`, the tool reads standard input and writes to standard output.
+/// Rewrites Turtle, TriG and RDF/XML in one canonical layout. Files are
+/// replaced in place, each one only after it was formatted completely. Without
+/// files, or with `-`, the tool reads standard input and writes to standard
+/// output.
 ///
 /// With `--output`, the input stays as it is and the result goes to a file of
-/// its own: Turtle or RDF/XML, also from a web page with RDFa.
+/// its own: Turtle, TriG or RDF/XML, also from a web page with RDFa.
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "graphfmt",
@@ -47,8 +48,9 @@ pub struct Arguments {
     #[arg(long)]
     pub fibo:              bool,
     /// The syntax of the input. Without this option, the file name tells:
-    /// `.ttl` is Turtle, `.n3` is Notation3, `.rdf`, `.owl` and `.xml` are
-    /// RDF/XML, and `.html`, `.htm` and `.xhtml` are web pages with RDFa
+    /// `.ttl` is Turtle, `.trig` is TriG, `.n3` is Notation3, `.rdf`, `.owl`
+    /// and `.xml` are RDF/XML, and `.html`, `.htm` and `.xhtml` are web pages
+    /// with RDFa
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
     /// Write the result to this file, or with `-` to standard output, and

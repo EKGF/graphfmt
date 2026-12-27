@@ -2,7 +2,7 @@
 
 use {
     crate::FormatError,
-    rdf_canonical_form::{Comment, SubjectTree},
+    rdf_canonical_form::{Comment, GraphBlock, SubjectTree},
     rdf_turtle_codec::PrefixComments,
 };
 
@@ -20,7 +20,15 @@ pub(crate) trait Writer {
     /// Write a subject with everything nested in it.
     fn subject(&mut self, tree: &SubjectTree) -> Result<(), FormatError>;
 
-    /// Write a comment below everything.
+    /// Open the block of a named graph, with its comments. The subjects up to
+    /// [`Self::end_graph`] are in it. The default graph comes first and has no
+    /// block. A format without named graphs refuses it.
+    fn begin_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError>;
+
+    /// Close the block, with the comments at its end.
+    fn end_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError>;
+
+    /// Write a comment below everything, or in a block below everything in it.
     fn comment_at_end(&mut self, comment: &Comment) -> Result<(), FormatError>;
 
     /// How many comments were written, those in the header too.

@@ -25,7 +25,7 @@ file, and is easy to review. Only [Notation3](https://ekgf.org/graphfmt/notation
 order that you wrote.
 
 graphfmt is a formatter and converter for graph files: data, vocabularies, SHACL shapes and
-ontologies. It reads and writes Turtle (`.ttl`) and RDF/XML (`.rdf`, `.owl`), formats
+ontologies. It reads and writes Turtle (`.ttl`), TriG (`.trig`) and RDF/XML (`.rdf`, `.owl`), formats
 Notation3 (`.n3`) with its rules, reads the RDFa of web pages, and marks errors in the syntax while
 you type.
 There is nothing else to install.
@@ -48,7 +48,7 @@ Run **graphfmt: Convert to…** from the Command Palette, or from the menu of a 
 and pick a format. The result opens as a new document. It is not saved until you save it, and your
 file stays as it is.
 
-This works for Turtle, RDF/XML and web pages with RDFa. If something in your file cannot be written
+This works for Turtle, TriG, RDF/XML and web pages with RDFa. If something in your file cannot be written
 in the other format, graphfmt says what, and makes no document.
 
 ## Format when you save
@@ -61,7 +61,7 @@ graphfmt does not switch this on for you. For Turtle, add these lines to your `s
 }
 ```
 
-For Notation3, add the same lines for `"[n3]"`. For RDF/XML, add them for `"[xml]"`, the language that VS Code gives to `.rdf` and
+For TriG and Notation3, add the same lines for `"[trig]"` and `"[n3]"`. For RDF/XML, add them for `"[xml]"`, the language that VS Code gives to `.rdf` and
 `.owl` files. graphfmt never touches other XML files. If you have another formatter for those,
 leave out `editor.defaultFormatter`; VS Code then asks which one to use.
 

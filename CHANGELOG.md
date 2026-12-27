@@ -8,23 +8,36 @@
   know the format too. Files can have the triple terms, annotations and base directions of
   RDF 1.2, such as `:cup :price 6 {| :since 2026 |} .` See
   [Notation3](https://ekgf.org/graphfmt/notation3/).
+- **TriG.** graphfmt formats `.trig` files, on the command line and in editors: Turtle
+  with a block for each named graph. `--output` converts TriG to Turtle or RDF/XML and
+  back. A file with named graphs has no place in those two, so that is an error with exit
+  code 4, and no graph is ever dropped. See
+  [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#trig).
+- **Comments stay with their node.** If shared blank nodes said exactly the same and
+  only their comments differed, each run could swap those comments, and `--check` kept
+  failing. For such nodes the numbers behind the labels, `-2` and up, can change once.
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle or RDF/XML. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
   it does not read, or no RDFa. See
   [Convert a file](https://ekgf.org/graphfmt/convert/#get-the-graph-of-a-web-page).
-- **Relative IRIs in files without a base.** `--base` also tells the address of a Turtle or
-  RDF/XML file. Relative IRIs become full ones with it. Without a base they stay an error,
+- **Relative IRIs in files without a base.** `--base` also tells the address of a Turtle,
+  TriG or RDF/XML file. Relative IRIs become full ones with it. Without a base they stay an error,
   and the error now says what to do. See
   [Usage](https://ekgf.org/graphfmt/usage/#relative-iris).
+- **IRIs with `.` and `..` as segments.** Two results were wrong, and changed the graph.
+  With a base such as `http://example.org/a/b/..`, `<c>` is now
+  `<http://example.org/a/b/c>` and `<#c>` is `<http://example.org/a/b/..#c>`, as RFC 3986
+  says. And a full IRI such as `http://example.org/a/./b` in RDF/XML now stays as it is,
+  as it did in Turtle.
 - **Turtle files that start with a byte order mark**, as some editors on Windows write
   them, are formatted, and lose the mark. graphfmt refused them, and only read the mark
   in RDF/XML.
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
-- **An extension for VS Code** formats Turtle, RDF/XML and Notation3 files and marks errors
-  while you type. graphfmt is inside, and it has an icon: a semicolon made of
+- **An extension for VS Code** formats Turtle, TriG, RDF/XML and Notation3 files and marks
+  errors while you type. graphfmt is inside, and it has an icon: a semicolon made of
   two connected nodes. See [Editors](https://ekgf.org/graphfmt/editors/).
-- **Convert in VS Code.** *graphfmt: Convert to…* shows a Turtle file, an RDF/XML file or
+- **Convert in VS Code.** *graphfmt: Convert to…* shows a Turtle, TriG or RDF/XML file or
   the RDFa of a web page in another format, as a new document. Other editors can do the
   same with two requests of `graphfmt lsp`. See
   [Editors](https://ekgf.org/graphfmt/editors/#convert-in-an-editor).

@@ -150,3 +150,41 @@ async fn a_large_notation3_document_is_streamed() {
     let peak = peak("large.n3", &text, &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
+
+/// The same statements in many named graphs. Three graphs share each node.
+fn trig() -> String {
+    let turtle = turtle();
+    let (head, body) = turtle.split_once("# about").unwrap();
+    let mut text = head.to_owned();
+    for (at, part) in body.split("# about").enumerate() {
+        let graph = at % 1000;
+        writeln!(
+            text,
+            "# graph {at}\nGRAPH x:g{graph} {{\n# about{part}}}\n"
+        )
+        .unwrap();
+    }
+    text
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_dataset_is_sorted_on_disk() {
+    let peak = peak("large.trig", &trig(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+/// No subject comes between the graphs, so the text has to go to disk after
+/// each graph too. The long names make much text of few graphs.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn many_empty_graphs_are_not_kept_in_memory() {
+    const CEILING_KIB: u64 = 512 * 1024;
+    let long = "long".repeat(500);
+    let mut text = String::new();
+    for id in 0..SUBJECTS {
+        writeln!(text, "<http://e.x/{long}/{id}/> {{}}").unwrap();
+    }
+    let peak = peak("graphs.trig", &text, &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}

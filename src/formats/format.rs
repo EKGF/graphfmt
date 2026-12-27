@@ -1,7 +1,7 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{n3, rdf_xml, rdfa, turtle},
+    super::{n3, rdf_xml, rdfa, trig, turtle},
     crate::Syntax,
 };
 
@@ -29,8 +29,8 @@ pub(crate) struct Format {
     /// messages. Without one, relative IRIs stay as they are, and the address
     /// of the document has no use.
     pub(crate) base_example:        Option<&'static str>,
-    /// Whether it can hold graphs beside the default graph. No format says
-    /// so yet: the ordering stage does not keep graphs apart.
+    /// Whether it can hold graphs beside the default graph. A document with
+    /// one is refused for every other format.
     pub(crate) has_named_graphs:    bool,
     /// Whether graphfmt can write it, and not only read it.
     pub(crate) is_writable:         bool,
@@ -93,6 +93,7 @@ impl Syntax {
             Self::N3 => &n3::FORMAT,
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
+            Self::TriG => &trig::FORMAT,
         }
     }
 }

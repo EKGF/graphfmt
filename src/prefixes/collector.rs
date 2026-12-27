@@ -20,7 +20,7 @@ use {
         PrefixSource,
         TableDistance,
     },
-    rdf_structural_model::{Term, Triple},
+    rdf_structural_model::{GraphName, Term, Triple},
     rdf_turtle_codec::{DocumentWriter, NameRole},
     rdf_xml_codec::Form1Writer,
     sort_governor::SorterHandle,
@@ -70,6 +70,20 @@ impl PrefixCollector {
             Some(PrefixUse::Elements) => self.observe_elements(triple),
             None => Ok(()),
         }
+    }
+
+    /// The name of a graph is a link: it gets a prefix only if one is declared.
+    pub(crate) async fn observe_graph(
+        &mut self,
+        graph: &GraphName,
+    ) -> Result<(), FormatError> {
+        if self.place == Some(PrefixUse::Terms) &&
+            let GraphName::Iri(iri) = graph &&
+            let Ok(split) = IriSplit::of(iri)
+        {
+            self.links.add(split).await?;
+        }
+        Ok(())
     }
 
     /// In RDF/XML only the names of elements have a prefix, and they all need

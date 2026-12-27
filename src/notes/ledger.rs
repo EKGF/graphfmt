@@ -3,6 +3,7 @@
 use {
     crate::FormatError,
     futures_util::TryStreamExt,
+    rdf_structural_model::GraphName,
     sort_governor::{SortOutput, SortSession, SortSpec, SorterHandle},
 };
 
@@ -10,6 +11,7 @@ use {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorialNote {
     line:    u64,
+    graph:   String,
     subject: String,
     text:    String,
     is_new:  bool,
@@ -23,6 +25,13 @@ impl EditorialNote {
     /// The line of the comment in the source.
     #[must_use]
     pub const fn line(&self) -> u64 { self.line }
+
+    /// The graph that the note is in: its IRI, or its label in the source
+    /// after `_:`. Nothing for the default graph.
+    #[must_use]
+    pub fn graph(&self) -> Option<&str> {
+        Some(self.graph.as_str()).filter(|graph| !graph.is_empty())
+    }
 
     /// The IRI that the note is about.
     #[must_use]
@@ -40,11 +49,11 @@ impl EditorialNote {
 
 /// Equal notes come together, one that the source has as a statement first,
 /// and then in the order of the source.
-type Key = (String, String, Option<u64>);
-/// The subject and the text, and the line and offset of a comment.
-type Row = (String, String, Option<(u64, u64)>);
-/// The line, the subject, the text and whether it is new.
-type Found = (u64, String, String, bool);
+type Key = (String, String, String, Option<u64>);
+/// The graph, the subject and the text, and the line and offset of a comment.
+type Row = (String, String, String, Option<(u64, u64)>);
+/// The line, the graph, the subject, the text and whether it is new.
+type Found = (u64, String, String, String, bool);
 
 /// Collects the notes in the source and those that comments became, on disk
 /// when there are many.
@@ -67,6 +76,7 @@ impl NoteLedger {
     /// became it, or nothing if the source has it as a statement.
     pub(super) async fn add(
         &mut self,
+        graph: &GraphName,
         subject: &str,
         text: &str,
         place: Option<(u64, u64)>,
@@ -77,12 +87,25 @@ impl NoteLedger {
             self.rows = Some(batch.into_session(false));
         }
         self.converted += u64::from(place.is_some());
+        let graph = match graph {
+            // An empty IRI has no scheme, so no graph is called that.
+            GraphName::Default => String::new(),
+            GraphName::Iri(iri) => iri.as_str().to_owned(),
+            GraphName::BlankNode(node) => format!("_:{}", node.label()),
+            GraphName::Extension(never) => match *never {},
+        };
         let (subject, text) = (subject.to_owned(), text.to_owned());
-        let bytes = 2 * (subject.len() + text.len()) + Self::OVERHEAD;
+        let bytes =
+            2 * (graph.len() + subject.len() + text.len()) + Self::OVERHEAD;
         let offset = place.map(|(_, offset)| offset);
-        let key = (subject.clone(), text.clone(), offset);
+        let key = (
+            graph.clone(),
+            subject.clone(),
+            text.clone(),
+            offset,
+        );
         if let Some(rows) = &mut self.rows {
-            let row = (subject, text, place);
+            let row = (graph, subject, text, place);
             rows.push_with_size(key, row, bytes).await?;
         }
         Ok(())
@@ -97,14 +120,17 @@ impl NoteLedger {
         let batch = self.sorter.submit(spec).await?;
         let mut found: SortSession<u64, Found> = batch.into_session(false);
         let mut sorted = rows.finish().await?;
-        let mut last: Option<(String, String)> = None;
-        while let Some((subject, text, place)) = sorted.try_next().await? {
-            let note = (subject, text);
+        let mut last: Option<(String, String, String)> = None;
+        while let Some((graph, subject, text, place)) =
+            sorted.try_next().await?
+        {
+            let note = (graph, subject, text);
             let is_new = last.as_ref() != Some(&note);
             if let Some((line, offset)) = place {
-                let (subject, text) = note.clone();
-                let bytes = subject.len() + text.len() + Self::OVERHEAD;
-                let row = (line, subject, text, is_new);
+                let (graph, subject, text) = note.clone();
+                let bytes =
+                    graph.len() + subject.len() + text.len() + Self::OVERHEAD;
+                let row = (line, graph, subject, text, is_new);
                 found.push_with_size(offset, row, bytes).await?;
             }
             last = Some(note);
@@ -135,9 +161,10 @@ impl EditorialNotes {
             self.0 = None;
             return Ok(None);
         };
-        let (line, subject, text, is_new) = note;
+        let (line, graph, subject, text, is_new) = note;
         Ok(Some(EditorialNote {
             line,
+            graph,
             subject,
             text,
             is_new,

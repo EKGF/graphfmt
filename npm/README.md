@@ -18,7 +18,7 @@ Or run it once with `npx @ekgf/graphfmt data.ttl`.
 `--fibo` writes RDF/XML in the layout that the EDM Council's
 [rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit) 2.0 gives the Financial
 Industry Business Ontology (FIBO). Without `--fibo`, graphfmt writes
-Turtle and RDF/XML in its own canonical form.
+Turtle, TriG and RDF/XML in its own canonical form.
 
 The package requires Node.js 20 or newer. Keep optional dependencies enabled:
 they provide the native executable for your operating system, in exactly the

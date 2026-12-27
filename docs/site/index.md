@@ -94,7 +94,7 @@ The tests cover the W3C's own test files and all of FIBO, a large financial onto
 ## Learn more
 
 - [Why format graph files](why.md)
-- [The canonical layout](canonical-layout.md), for Turtle and RDF/XML
+- [The canonical layout](canonical-layout.md), for Turtle, TriG and RDF/XML
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
 - [Convert a file](convert.md)
 - [CI and pre-commit](automation.md)

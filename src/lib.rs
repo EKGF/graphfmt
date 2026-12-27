@@ -6,6 +6,7 @@ mod canonical;
 mod error;
 mod formats;
 mod formatter;
+mod graph_name;
 mod literal;
 #[cfg(feature = "lsp")]
 mod lsp;

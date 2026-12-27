@@ -44,12 +44,12 @@ ignore = "0.4.35"
 imara-diff = { version = "0.2.0", default-features = false, optional = true }
 iri-namespace = "0.2.44"
 iri-rfc3987 = "0.3.22"
-rdf-canonical-form = "0.0.8"
+rdf-canonical-form = "0.0.10"
 rdf-n3-codec = "0.0.9"
 rdf-rdfa-codec = "0.0.19"
-rdf-structural-model = "0.7.38"
-rdf-turtle-codec = { version = "0.0.38", features = ["document-writer"] }
-rdf-xml-codec = { version = "0.0.31", features = ["document-writer"] }
+rdf-structural-model = "0.7.39"
+rdf-turtle-codec = { version = "0.0.51", features = ["document-writer"] }
+rdf-xml-codec = { version = "0.0.46", features = ["document-writer"] }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 sort-governor = "0.4.23"

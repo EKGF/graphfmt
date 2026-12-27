@@ -1,0 +1,29 @@
+# Orders of the shop
+
+@prefix ex: <http://example.org/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix unused: <http://unused.example/> .
+
+# All that is in this week.
+ex:week-52 { # not checked
+  ex:order-2 ex:total 40 ; a ex:Order .
+  # Paid in cash.
+  ex:order-1 a ex:Order ; ex:total 25 ; ex:by _:pat .
+  # more follows
+}
+
+ex:week-52 prov:generatedAtTime "2026-12-26" .
+
+GRAPH <http://archive.example/2025> { }
+
+{
+  # Pat comes often.
+  ex:shop ex:customer _:pat . _:pat ex:name "Pat" .
+}
+
+_:draft {
+  ex:order-3 a ex:Order ; ex:lines ( [ ex:item ex:cup ; ex:count 2 ] ) .
+}
+ex:week-52 ex:has _:draft .
+GRAPH ex:week-52 { ex:order-2 ex:by _:pat ; ex:says <<( ex:a ex:b ex:c )>> . }
+# the end

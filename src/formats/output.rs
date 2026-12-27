@@ -4,13 +4,14 @@ use {
     super::Writer,
     crate::{FormatError, Syntax},
     iri_namespace::PrefixMap,
-    rdf_canonical_form::{Comment, SubjectTree},
+    rdf_canonical_form::{Comment, GraphBlock, SubjectTree},
     rdf_turtle_codec::{DocumentWriter, PrefixComments, RdfVersion},
     rdf_xml_codec::Form1Writer,
 };
 
 /// The writer of any format.
 pub(crate) enum Output<'a> {
+    /// Turtle or TriG.
     Turtle(DocumentWriter<'a>),
     RdfXml(Form1Writer<'a>),
 }
@@ -34,7 +35,7 @@ impl<'a> Output<'a> {
         version: RdfVersion,
     ) -> Result<Self, FormatError> {
         Ok(match syntax {
-            Syntax::Turtle => {
+            Syntax::Turtle | Syntax::TriG => {
                 Self::Turtle(DocumentWriter::new(prefixes, version))
             },
             Syntax::RdfXml => Self::RdfXml(Form1Writer::new(prefixes)?),
@@ -49,6 +50,14 @@ impl<'a> Output<'a> {
 impl Writer for Output<'_> {
     fn subject(&mut self, tree: &SubjectTree) -> Result<(), FormatError> {
         each!(self, writer => Writer::subject(writer, tree))
+    }
+
+    fn begin_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError> {
+        each!(self, writer => Writer::begin_graph(writer, graph))
+    }
+
+    fn end_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError> {
+        each!(self, writer => Writer::end_graph(writer, graph))
     }
 
     fn comment_at_end(&mut self, comment: &Comment) -> Result<(), FormatError> {
