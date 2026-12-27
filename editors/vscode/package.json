@@ -46,6 +46,8 @@
     "server/",
     "icon.png",
     "language-configuration.json",
+    "jsonld-configuration.json",
+    "jsonld.tmLanguage.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -135,6 +137,23 @@
           ".n3"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "jsonld",
+        "aliases": [
+          "JSON-LD"
+        ],
+        "extensions": [
+          ".jsonld"
+        ],
+        "configuration": "./jsonld-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "jsonld",
+        "scopeName": "source.json.jsonld",
+        "path": "./jsonld.tmLanguage.json"
       }
     ],
     "configuration": {

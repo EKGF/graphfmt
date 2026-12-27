@@ -22,6 +22,7 @@ const HERE = import.meta.dirname;
 const EXTENSION = resolve(HERE, '../..');
 const FIXTURES = resolve(EXTENSION, '../../tests/fixtures/form1');
 const N3_FIXTURES = resolve(FIXTURES, '../n3');
+const JSONLD_FIXTURES = resolve(FIXTURES, '../jsonld');
 const TIMEOUT_MS = 180_000;
 const PAGE = '<p about="http://e.x/a" property="http://e.x/b">x</p>\n';
 
@@ -57,7 +58,10 @@ class TestRun {
       'security.workspace.trust.startupPrompt': 'never',
       'telemetry.telemetryLevel': 'off',
       'update.mode': 'none',
+      // The chat there takes the focus in a new window, and Format Document then formats no file.
+      'workbench.secondarySideBar.defaultVisibility': 'hidden',
     };
+    await writeFile(join(this.#workspace, 'plain.txt'), 'before\n');
     if (this.#scenario === 'fake') {
       settings['graphfmt.path'] = join(HERE, 'fake-server.mjs');
       await this.#prepareFake();
@@ -68,7 +72,8 @@ class TestRun {
   }
 
   async #prepareFake(): Promise<void> {
-    for (const name of ['a.ttl', 'b.rdf', 'c.owl', 'd.n3', 'e.trig', 'f.nt', 'g.nq', 'other.xml']) {
+    const names = 'a.ttl b.rdf c.owl d.n3 e.trig f.nt g.nq h.jsonld other.xml';
+    for (const name of names.split(' ')) {
       await writeFile(join(this.#workspace, name), 'text\n');
     }
     await writeFile(join(this.#workspace, 'crlf.ttl'), 'one\r\ntwo\r\n');
@@ -99,6 +104,13 @@ class TestRun {
     const rules = join(this.#workspace, 'rules.n3');
     await copyFile(join(N3_FIXTURES, 'in/rules.n3'), rules);
     await copyFile(join(N3_FIXTURES, 'out/rules.n3'), join(this.#workspace, 'expected/rules.n3'));
+    const shop = join(this.#workspace, 'shop.jsonld');
+    await copyFile(join(JSONLD_FIXTURES, 'in/shop.jsonld'), shop);
+    await copyFile(
+      join(JSONLD_FIXTURES, 'out/shop.jsonld'),
+      join(this.#workspace, 'expected/shop.jsonld'),
+    );
+    await writeFile(join(this.#workspace, 'package.json'), '{"name":"x","files":["a"]}\n');
     await writeFile(join(this.#workspace, 'broken.ttl'), '<http://example.com/a> .\n');
     await writeFile(join(this.#workspace, 'page.html'), PAGE);
     await writeFile(join(this.#workspace, 'no-name.ttl'), '<urn:a> <http://e.x/1> 1 .\n');

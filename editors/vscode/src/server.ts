@@ -29,7 +29,10 @@ import { ServerSettings } from './settings.ts';
 const SECTION = 'graphfmt';
 const INSTALL_PAGE = 'https://ekgf.org/graphfmt/install/';
 
-/** RDF/XML and JSON-LD by the name of the file, because most XML is not RDF, and VS Code calls JSON-LD JSON. The others by their language. */
+/**
+ * RDF/XML by the name of the file, because most XML is not RDF. JSON-LD also by its name, for people
+ * who told VS Code that it is JSON. The others by their language.
+ */
 const DOCUMENTS: DocumentFilter[] = [
   { scheme: 'file', language: 'turtle' },
   { scheme: 'untitled', language: 'turtle' },
@@ -41,6 +44,8 @@ const DOCUMENTS: DocumentFilter[] = [
   { scheme: 'untitled', language: 'nquads' },
   { scheme: 'file', language: 'n3' },
   { scheme: 'untitled', language: 'n3' },
+  { scheme: 'file', language: 'jsonld' },
+  { scheme: 'untitled', language: 'jsonld' },
   { scheme: 'file', pattern: '**/*.{rdf,owl,jsonld}' },
 ];
 

@@ -64,6 +64,32 @@ async function formatAndSave(name: string): Promise<Buffer> {
   return readFile(document.uri.fsPath);
 }
 
+/** Adds a space after the first brace and saves, with the settings of the README for JSON-LD. */
+async function editAndSave(name: string): Promise<string> {
+  const document = await open(name);
+  const editor = await window.showTextDocument(document);
+  if (document.languageId === 'jsonld') {
+    await until(`${name} has a formatter`, async () => (await edits(document))?.length);
+  }
+  const settings = workspace.getConfiguration('editor', { languageId: 'jsonld' });
+  const values = { formatOnSave: true, defaultFormatter: 'EKGF.graphfmt' };
+  for (const [key, value] of Object.entries(values)) {
+    await settings.update(key, value, ConfigurationTarget.Global, true);
+  }
+  await editor.edit((edit) =>
+    edit.insert(document.positionAt(document.getText().indexOf('{') + 1), ' '),
+  );
+  assert.ok(await document.save(), `${name} is saved`);
+  for (const key of Object.keys(values)) {
+    await settings.update(key, undefined, ConfigurationTarget.Global, true);
+  }
+  return readFile(document.uri.fsPath, 'utf8');
+}
+
+async function expected(name: string): Promise<string> {
+  return readFile(inWorkspace(`expected/${name}`), 'utf8');
+}
+
 /** The text after these edits. VS Code splits an edit into the parts that really change. */
 function apply(document: TextDocument, changes: readonly TextEdit[]): string {
   return changes
@@ -107,12 +133,15 @@ async function formattedByCommand(name: string, ...options: readonly string[]): 
 /** Converts a file in the menu of the explorer, and returns the new document. */
 async function convert(name: string, format?: string): Promise<TextDocument> {
   const file = Uri.file(inWorkspace(name));
+  const before = window.activeTextEditor?.document;
   const running = commands.executeCommand('graphfmt.convertTo', file, format);
   if (format === undefined) {
     // A person accepts the first format in the list.
     await until('a format is picked', async () => {
       await commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
-      return window.activeTextEditor?.document.isUntitled;
+      // One that was open before is not the result.
+      const now = window.activeTextEditor?.document;
+      return now?.isUntitled && now !== before;
     });
   }
   await running;
@@ -144,6 +173,32 @@ async function formattingWorks(): Promise<void> {
   }
 }
 
+/**
+ * Waits until VS Code formats when it saves. It begins with that a few seconds after it can format,
+ * for all extensions; until then it saves a file as it is. This uses a formatter of its own too.
+ */
+async function formattingOnSaveWorks(): Promise<void> {
+  const document = await open('plain.txt');
+  const provider = languages.registerDocumentFormattingEditProvider(
+    { scheme: 'file', language: 'plaintext' },
+    { provideDocumentFormattingEdits: () => [TextEdit.insert(document.positionAt(0), 'not ')] },
+  );
+  const settings = workspace.getConfiguration('editor');
+  await settings.update('formatOnSave', true, ConfigurationTarget.Global);
+  try {
+    const editor = await window.showTextDocument(document);
+    await until('VS Code formats when it saves', async () => {
+      await editor.edit((edit) => edit.insert(document.positionAt(0), ' '));
+      await document.save();
+      return document.getText().startsWith('not ');
+    });
+    await commands.executeCommand('workbench.action.closeActiveEditor');
+  } finally {
+    await settings.update('formatOnSave', undefined, ConfigurationTarget.Global);
+    provider.dispose();
+  }
+}
+
 const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
 
 const fake: Test[] = [
@@ -167,13 +222,14 @@ const fake: Test[] = [
         'e.trig': 'trig',
         'f.nt': 'ntriples',
         'g.nq': 'nquads',
+        'h.jsonld': 'jsonld',
       };
       for (const [name, languageId] of Object.entries(languageIds)) {
         const document = await open(name);
         assert.equal(document.languageId, languageId, name);
         assert.deepEqual(await told(document), { initial: DEFAULTS, languageId });
       }
-      for (const language of ['turtle', 'trig', 'ntriples', 'nquads', 'n3']) {
+      for (const language of ['turtle', 'trig', 'ntriples', 'nquads', 'n3', 'jsonld']) {
         const unsaved = await workspace.openTextDocument({ language, content: 'x' });
         assert.equal((await told(unsaved))['languageId'], language);
       }
@@ -286,6 +342,28 @@ const real: Test[] = [
     'the workspace is not trusted',
     async () => {
       assert.equal(workspace.isTrusted, false);
+    },
+  ],
+  [
+    'a JSON-LD file that is opened first starts graphfmt, and saving formats it',
+    async () => {
+      const extension = extensions.getExtension('EKGF.graphfmt');
+      assert.equal(extension?.isActive, false);
+      const document = await open('shop.jsonld');
+      assert.equal(document.languageId, 'jsonld');
+      assert.equal(await editAndSave('shop.jsonld'), await expected('shop.jsonld'));
+      assert.equal(extension?.isActive, true);
+    },
+  ],
+  [
+    'the settings for JSON-LD change no other JSON file',
+    async () => {
+      const document = await open('package.json');
+      assert.equal(document.languageId, 'json');
+      // The formatter of VS Code itself is there, and would change the file.
+      await until('VS Code can format JSON', async () => (await edits(document))?.length);
+      const before = document.getText();
+      assert.equal(await editAndSave('package.json'), `{ ${before.slice(1)}`);
     },
   ],
   [
@@ -416,6 +494,7 @@ const real: Test[] = [
 export async function run(): Promise<void> {
   const tests = process.env['GRAPHFMT_SCENARIO'] === 'real' ? real : fake;
   await formattingWorks();
+  await formattingOnSaveWorks();
   for (const [name, body] of tests) {
     await body().catch((error: unknown) => {
       // VS Code prints only the outer error.
