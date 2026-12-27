@@ -6,11 +6,12 @@ use {
         arranger::Arranger,
         digest::Digest,
         log::Log,
+        record::Span,
         tokens::Tokens,
         walk::Walk,
     },
     crate::{DocumentSink, FormatBudget, FormatError, formats::store::Store},
-    rdf_jsonld_codec::{DecodeError, JsonLayout},
+    rdf_jsonld_codec::{DecodeError, JsonLayout, JsonToken},
     sort_governor::SorterHandle,
     std::path::PathBuf,
     tokio::io::AsyncRead,
@@ -60,23 +61,15 @@ impl JsonLdFormatter {
         needs_keyword: bool,
         sink: &mut impl DocumentSink,
     ) -> Result<(), FormatError> {
-        let mut source = Store::filled(&self.scratch, source, |error| {
-            DecodeError::Io(error).into()
-        })
-        .await?;
+        let mut source = self.stored(source).await?;
         let tokens = Tokens::new(source.read().await?, &self.budget);
         let aliases = Aliases::read(tokens).await?;
-
-        let mut tokens = Tokens::new(source.read().await?, &self.budget);
         let mut before = Digest::new(&aliases);
-        let log = Log::new(self.scratch.clone(), self.log_bytes);
-        let most = self.budget.name_bytes();
-        let mut arranger = Arranger::new(log, &self.sorter, &aliases, most);
-        while let Some(placed) = tokens.next().await? {
-            before.add(&placed.token);
-            arranger.add(placed).await?;
-        }
-        let (log, whole) = arranger.finish(needs_keyword)?;
+        let (log, whole) = self
+            .arrange(&mut source, &aliases, needs_keyword, |token| {
+                before.add(token);
+            })
+            .await?;
 
         let mut result =
             self.lay_out(Walk::new(log.read().await?, whole)).await?;
@@ -89,6 +82,36 @@ impl JsonLdFormatter {
             return Err(FormatError::Changed { position: None });
         }
         result.send(sink).await
+    }
+
+    async fn stored(
+        &self,
+        source: impl AsyncRead + Unpin + Send,
+    ) -> Result<Store, FormatError> {
+        Store::filled(&self.scratch, source, |error| {
+            DecodeError::Io(error).into()
+        })
+        .await
+    }
+
+    /// Put the document in its new order. Returns where it is in the log.
+    /// `see` gets every token in the old order.
+    async fn arrange(
+        &self,
+        source: &mut Store,
+        aliases: &Aliases,
+        needs_keyword: bool,
+        mut see: impl FnMut(&JsonToken),
+    ) -> Result<(Log, Span), FormatError> {
+        let mut tokens = Tokens::new(source.read().await?, &self.budget);
+        let log = Log::new(self.scratch.clone(), self.log_bytes);
+        let most = self.budget.name_bytes();
+        let mut arranger = Arranger::new(log, &self.sorter, aliases, most);
+        while let Some(placed) = tokens.next().await? {
+            see(&placed.token);
+            arranger.add(placed).await?;
+        }
+        arranger.finish(needs_keyword)
     }
 
     async fn lay_out(&self, mut walk: Walk) -> Result<Store, FormatError> {
@@ -105,14 +128,17 @@ impl JsonLdFormatter {
         Ok(result)
     }
 
-    /// Read the document in `source`, and keep nothing.
+    /// Find the first error for which [`Self::format`] refuses the document in
+    /// `source`, and write nothing.
     #[cfg(feature = "lsp")]
     pub(crate) async fn check(
+        &self,
         source: impl AsyncRead + Unpin + Send,
-        budget: &FormatBudget,
     ) -> Result<(), FormatError> {
-        let mut tokens = Tokens::new(source, budget);
-        while tokens.next().await?.is_some() {}
+        let mut source = self.stored(source).await?;
+        let tokens = Tokens::new(source.read().await?, &self.budget);
+        let aliases = Aliases::read(tokens).await?;
+        self.arrange(&mut source, &aliases, false, |_| {}).await?;
         Ok(())
     }
 }

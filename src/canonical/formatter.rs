@@ -40,9 +40,9 @@ use {
 /// labels of blank nodes, and no literal is changed.
 #[derive(Clone)]
 pub struct CanonicalFormatter {
-    sorter:  SorterHandle,
-    scratch: PathBuf,
-    budget:  FormatBudget,
+    sorter:            SorterHandle,
+    scratch:           PathBuf,
+    pub(super) budget: FormatBudget,
 }
 
 impl CanonicalFormatter {

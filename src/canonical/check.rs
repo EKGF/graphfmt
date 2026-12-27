@@ -3,16 +3,9 @@
 use {
     super::{CanonicalFormatter, Comments},
     crate::{
-        FormatBudget,
         FormatError,
         Syntax,
-        formats::{
-            ReadSettings,
-            Reader,
-            Source,
-            jsonld::JsonLdFormatter,
-            n3::N3Formatter,
-        },
+        formats::{ReadSettings, Reader, Source, n3::N3Formatter},
     },
     tokio::io::AsyncRead,
 };
@@ -20,22 +13,19 @@ use {
 impl CanonicalFormatter {
     /// Read the document in `source`, of `length` bytes, and keep nothing.
     pub(crate) async fn check(
+        &self,
         source: impl AsyncRead + Unpin + Send,
         length: u64,
         syntax: Syntax,
-        budget: &FormatBudget,
     ) -> Result<(), FormatError> {
         if syntax == Syntax::N3 {
-            return N3Formatter::check(source, budget).await;
-        }
-        if syntax == Syntax::JsonLd {
-            return JsonLdFormatter::check(source, budget).await;
+            return N3Formatter::check(source, &self.budget).await;
         }
         let settings = ReadSettings {
-            length: Some(length),
-            budget,
+            length:   Some(length),
+            budget:   &self.budget,
             comments: Comments::Remove,
-            base: None,
+            base:     None,
         };
         let mut source = Source::open(source, syntax, settings)?;
         while source.next().await?.is_some() {}

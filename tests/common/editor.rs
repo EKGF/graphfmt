@@ -272,6 +272,15 @@ impl Units {
         text
     }
 
+    /// The line and the column of a position, as the command counts them.
+    pub fn place(self, text: &str, position: &Value) -> (usize, usize) {
+        let before = &text[..self.offset(text, position)];
+        let start = before.rfind(['\n', '\r']).map_or(0, |at| at + 1);
+        let line = position["line"].as_u64().unwrap();
+        let line = usize::try_from(line).unwrap() + 1;
+        (line, before[start..].chars().count() + 1)
+    }
+
     fn offset(self, text: &str, position: &Value) -> usize {
         let line = position["line"].as_u64().unwrap();
         let mut start = 0;

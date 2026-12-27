@@ -93,6 +93,21 @@ impl Formatters {
             canonical: CanonicalFormatter::new(sorter.clone(), scratch, budget),
         }
     }
+
+    /// Find the first error in the document in `source`, of `length` bytes,
+    /// and write nothing.
+    #[cfg(feature = "lsp")]
+    pub(crate) async fn check(
+        &self,
+        source: impl AsyncRead + Unpin + Send,
+        length: u64,
+        syntax: Syntax,
+    ) -> Result<(), FormatError> {
+        if syntax == Syntax::JsonLd {
+            return self.json_ld.check(source).await;
+        }
+        self.canonical.check(source, length, syntax).await
+    }
 }
 
 /// One input.

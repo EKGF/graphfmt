@@ -10,6 +10,7 @@ use {
         remarks::Remarks,
     },
     crate::{
+        FormatError,
         ProjectLookup,
         ProjectPrefixes,
         tool::{Layout, Workshop},
@@ -86,6 +87,19 @@ impl Press {
         let workshop = Self::ready(&mut workshop).await?;
         let name = Document::name(&uri);
         project.write(workshop, name, &text, layout).await
+    }
+
+    /// Find the first error in a document.
+    pub(super) async fn check(
+        &self,
+        snapshot: &Snapshot,
+    ) -> Result<(), FormatError> {
+        let mut workshop = self.0.lock().await;
+        let formatters = Self::ready(&mut workshop).await?.formatters();
+        let text = Input::new(Arc::clone(&snapshot.text));
+        let length = snapshot.text.len() as u64;
+        let checked = formatters.check(text, length, snapshot.syntax);
+        Box::pin(checked).await
     }
 
     /// The workshop, a new one if there is none or its folder is gone.

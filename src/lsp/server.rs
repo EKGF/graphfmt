@@ -63,8 +63,9 @@ pub(crate) struct LanguageServer {
     pub(super) press:       Press,
     /// The requests that may wait or run.
     pub(super) queue:       Arc<Semaphore>,
-    /// The documents that are read for errors at the same time.
-    pub(super) checks:      Arc<Semaphore>,
+    /// Finds the errors, one document at a time. It is another press, so that
+    /// nobody has to wait for the other.
+    pub(super) checker:     Press,
     /// The conversions that may wait or run. Each has a text of its own.
     pub(super) conversions: Arc<Semaphore>,
     is_shutdown:            Arc<AtomicBool>,
@@ -89,11 +90,13 @@ impl LanguageServer {
     ///
     /// Only when standard error cannot be written.
     pub(crate) async fn serve(mut console: Console) -> io::Result<ExitCode> {
-        let press = Press::default();
+        let (press, checker) = (Press::default(), Press::default());
+        let presses = [press.clone(), checker.clone()];
         let is_shutdown = Arc::new(AtomicBool::new(false));
-        let (server_press, server_flag) = (press.clone(), is_shutdown.clone());
+        let server_flag = is_shutdown.clone();
         let (main_loop, _) = MainLoop::new_server(move |socket| {
-            let router = Self::new(&socket, server_press, server_flag).router();
+            let server = Self::new(&socket, (press, checker), server_flag);
+            let router = server.router();
             let router = ConcurrencyBuilder::new(Self::REQUESTS).layer(router);
             LifecycleLayer::default().layer(router)
         });
@@ -115,17 +118,19 @@ impl LanguageServer {
                 ExitCode::Io
             },
         };
-        if let Err(error) = press.close().await {
-            let line = format!("graphfmt lsp: error: {error}\n");
-            console.warn(&line).await?;
-            code = code.then(ExitCode::Io);
+        for press in presses {
+            if let Err(error) = press.close().await {
+                let line = format!("graphfmt lsp: error: {error}\n");
+                console.warn(&line).await?;
+                code = code.then(ExitCode::Io);
+            }
         }
         Ok(code)
     }
 
     fn new(
         socket: &ClientSocket,
-        press: Press,
+        (press, checker): (Press, Press),
         is_shutdown: Arc<AtomicBool>,
     ) -> Self {
         Self {
@@ -134,7 +139,7 @@ impl LanguageServer {
             settings: Ok(Settings::default()),
             press,
             queue: Arc::new(Semaphore::new(Self::QUEUE)),
-            checks: Arc::new(Semaphore::new(1)),
+            checker,
             conversions: Arc::new(Semaphore::new(Self::CONVERSIONS)),
             is_shutdown,
         }
