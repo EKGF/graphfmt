@@ -17,7 +17,10 @@ use {
         PreparedDocument,
         ProjectPrefixes,
         Syntax,
-        formats::n3::{N3Formatter, N3Options},
+        formats::{
+            jsonld::JsonLdFormatter,
+            n3::{N3Formatter, N3Options},
+        },
     },
     async_fs_io::AsyncFile,
     sort_governor::SorterHandle,
@@ -38,6 +41,12 @@ pub(crate) enum Layout {
     },
     /// Notation3, in the order of the author.
     N3(N3Options),
+    /// JSON-LD, in the shape of the author.
+    JsonLd {
+        /// Whether only its name says so, and most files with such a name are
+        /// something else.
+        needs_keyword: bool,
+    },
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -63,6 +72,7 @@ pub(crate) struct Formatters {
     fibo:                 FiboFormatter,
     pub(crate) canonical: CanonicalFormatter,
     n3:                   N3Formatter,
+    json_ld:              JsonLdFormatter,
 }
 
 impl Formatters {
@@ -74,6 +84,11 @@ impl Formatters {
         let scratch = scratch.to_owned();
         Self {
             n3:        N3Formatter::new(scratch.clone(), budget),
+            json_ld:   JsonLdFormatter::new(
+                sorter.clone(),
+                scratch.clone(),
+                budget,
+            ),
             fibo:      FiboFormatter::new(sorter.clone(), budget),
             canonical: CanonicalFormatter::new(sorter.clone(), scratch, budget),
         }
@@ -126,13 +141,14 @@ impl Layout {
             Self::Fibo => Syntax::RdfXml,
             Self::Canonical { syntaxes: (from, _), .. } => *from,
             Self::N3(_) => Syntax::N3,
+            Self::JsonLd { .. } => Syntax::JsonLd,
         }
     }
 
     /// What to say if a document needs its address.
     const fn base_advice(&self) -> BaseAdvice {
         match self {
-            Self::Fibo | Self::N3(_) => BaseAdvice::None,
+            Self::Fibo | Self::N3(_) | Self::JsonLd { .. } => BaseAdvice::None,
             Self::Canonical { .. } => BaseAdvice::Option,
         }
     }
@@ -143,18 +159,22 @@ impl Layout {
         syntaxes: (Syntax, Syntax),
         options: CanonicalOptions,
     ) -> Result<Self, FormatError> {
-        if syntaxes == (Syntax::N3, Syntax::N3) {
+        let (from, to) = syntaxes;
+        if from == to && !from.format().is_convertible() {
             if options.base.is_some() {
-                return Err(FormatError::UnusedBase(Syntax::N3));
+                return Err(FormatError::UnusedBase(from));
+            }
+            if from == Syntax::JsonLd {
+                return Ok(Self::JsonLd { needs_keyword: false });
             }
             return Ok(Self::N3(N3Options {
                 keeps_comments: options.comments != Comments::Remove,
                 precedence:     options.precedence,
             }));
         }
-        for syntax in [syntaxes.0, syntaxes.1] {
+        for syntax in [from, to] {
             if !syntax.format().is_convertible() {
-                return Err(FormatError::NoGraph(syntax));
+                return Err(FormatError::unconvertible(syntax));
             }
         }
         Ok(Self::Canonical { syntaxes, options })
@@ -189,6 +209,11 @@ impl Layout {
                 let work =
                     formatter.format(source, project, options, reporter, sink);
                 return Ok(Findings::of(Box::pin(work).await?));
+            },
+            Self::JsonLd { needs_keyword } => {
+                let formatter = &formatters.json_ld;
+                Box::pin(formatter.format(source, needs_keyword, sink)).await?;
+                return Ok(Findings::None);
             },
         };
         let comments = options.comments;

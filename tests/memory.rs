@@ -231,3 +231,33 @@ async fn many_lines_are_sorted_on_disk() {
     let peak = peak("large.nq", &quads, &to).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
+
+/// The nodes of the graph are in the opposite order, and one of them has more
+/// members than fit in memory, so two sorts work at the same time.
+///
+/// Measured on Linux for such documents of 200 to 1550 MB: about 130 MiB while
+/// one sort takes its rows, 160 to 206 MiB with the second one, and no more
+/// while the text is written and compared. macOS keeps more of the memory that
+/// was freed: 370 MiB for the document here.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_json_ld_graph_is_sorted_on_disk() {
+    const CEILING_KIB: u64 =
+        if cfg!(target_os = "macos") { 384 } else { 256 } * 1024;
+    let mut text = String::from("{\"@graph\": [\n");
+    for id in (0..4 * SUBJECTS).rev() {
+        writeln!(
+            text,
+            "{{\"name\": \"Number {id}\", \"knows\": [{{\"b\": {id}, \"a\": \
+             1}}], \"@id\": \"urn:n:{id:09}\"}},",
+        )
+        .unwrap();
+    }
+    text.push_str("{\"@id\": \"urn:n:long\"");
+    for id in (0..4 * SUBJECTS).rev() {
+        write!(text, ",\n\"urn:p:{id:09}\": {id}").unwrap();
+    }
+    text.push_str("}], \"@context\": {\"@vocab\": \"urn:v:\"}}");
+    let peak = peak("large.jsonld", &text, &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}

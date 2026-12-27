@@ -157,6 +157,12 @@ async fn it_agrees_with_the_command_for_notation3() {
 }
 
 #[tokio::test]
+async fn it_agrees_with_the_command_for_json_ld() {
+    let root = "tests/fixtures/jsonld/in";
+    all_agree(root, Value::Null, &[], Units::Utf16).await;
+}
+
+#[tokio::test]
 async fn it_agrees_with_the_command_for_rdf_xml() {
     let root = "tests/fixtures/in";
     all_agree(root, Value::Null, &[], Units::Utf16).await;

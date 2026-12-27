@@ -1,0 +1,30 @@
+[
+  {
+    "@id": "http://example.com/shop#teapot",
+    "@type": ["http://schema.org/Product"],
+    "http://schema.org/keywords": [
+      {
+        "@list": [
+          { "@value": "tea" },
+          { "@value": "kitchen" }
+        ]
+      }
+    ],
+    "http://schema.org/name": [
+      { "@value": "Teapot", "@language": "en" },
+      { "@value": "Theepot", "@language": "nl" }
+    ],
+    "http://schema.org/price": [
+      { "@value": "40.50", "@type": "http://www.w3.org/2001/XMLSchema#decimal" }
+    ]
+  },
+  {
+    "@id": "http://example.com/shop#cup",
+    "http://schema.org/isRelatedTo": [
+      { "@id": "http://example.com/shop#teapot" }
+    ],
+    "http://schema.org/weight": [
+      { "@value": 0.25 }
+    ]
+  }
+]

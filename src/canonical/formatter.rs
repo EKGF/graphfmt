@@ -81,7 +81,7 @@ impl CanonicalFormatter {
         }
         for syntax in [from, to] {
             if !syntax.format().is_convertible() {
-                return Err(FormatError::NoGraph(syntax));
+                return Err(FormatError::unconvertible(syntax));
             }
         }
         let budget = &self.budget;

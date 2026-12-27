@@ -49,7 +49,8 @@ pub struct Arguments {
     pub fibo:              bool,
     /// The syntax of the input. Without this option, the file name tells:
     /// `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq` is
-    /// N-Quads, `.n3` is Notation3, `.rdf`, `.owl` and `.xml` are RDF/XML, and
+    /// N-Quads, `.n3` is Notation3, `.jsonld` and `.json` are JSON-LD,
+    /// `.rdf`, `.owl` and `.xml` are RDF/XML, and
     /// `.html`, `.htm` and `.xhtml` are web pages with RDFa
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
@@ -63,8 +64,8 @@ pub struct Arguments {
     pub to:                Option<Syntax>,
     /// The address of the file that is read, such as
     /// `https://example.com/file`. Relative IRIs become full ones with it. A
-    /// base in the file wins. Not for Notation3, which
-    /// keeps relative IRIs, nor for N-Triples and N-Quads, which have none
+    /// base in the file wins. Not for Notation3 and JSON-LD, which keep
+    /// relative IRIs, nor for N-Triples and N-Quads, which have none
     #[arg(long, value_name = "IRI", conflicts_with = "fibo")]
     pub base:              Option<DocumentBase>,
     /// Keep every comment as a comment. Without this option a remark above a
@@ -260,9 +261,18 @@ impl Arguments {
         if !to.format().is_writable {
             return Err(Failure::ReadOnly(to));
         }
-        Layout::usual((from, to), options).map_err(|error| {
+        let layout = Layout::usual((from, to), options).map_err(|error| {
             let advice = BaseAdvice::None;
             Failure::Format { error, place: None, advice }
+        })?;
+        Ok(match layout {
+            Layout::JsonLd { .. } => {
+                Layout::JsonLd {
+                    needs_keyword: self.syntax.is_none() &&
+                        Syntax::of_graph(name).is_none(),
+                }
+            },
+            _ => layout,
         })
     }
 }

@@ -5,10 +5,11 @@ use {
         ExitCode,
         Omissions,
         Syntax,
-        formats::{lines, n3, rdf_xml, rdfa, turtle},
+        formats::{jsonld, lines, n3, rdf_xml, rdfa, turtle},
     },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
+    rdf_jsonld_codec::DecodeError as JsonLdReadError,
     rdf_line_codec::{LineError, WriteError},
     rdf_n3_codec::ReadError as N3ReadError,
     rdf_rdfa_codec::Error as RdfaReadError,
@@ -42,6 +43,9 @@ pub enum SourceError {
     /// It is not N-Triples or N-Quads, or reading failed.
     #[error(transparent)]
     Lines(#[from] LineError),
+    /// It is not JSON, or reading failed.
+    #[error(transparent)]
+    JsonLd(#[from] JsonLdReadError),
     /// The page or its RDFa is not valid, or reading failed.
     #[error(transparent)]
     Rdfa(#[from] RdfaReadError),
@@ -56,6 +60,7 @@ impl SourceError {
             Self::RdfXml(error) => rdf_xml::exit_code(error),
             Self::N3(error) => n3::exit_code(error),
             Self::Lines(error) => lines::exit_code(error),
+            Self::JsonLd(error) => jsonld::exit_code(error),
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
@@ -68,7 +73,7 @@ impl SourceError {
             Self::Turtle(error) => turtle::unresolved(error),
             Self::RdfXml(error) => rdf_xml::unresolved(error),
             Self::Rdfa(error) => rdfa::unresolved(error),
-            Self::Lines(_) | Self::N3(_) => None,
+            Self::Lines(_) | Self::N3(_) | Self::JsonLd(_) => None,
         }
     }
 }
@@ -109,6 +114,9 @@ pub enum FormatError {
          graphfmt formats it but does not convert it"
     )]
     NoGraph(Syntax),
+    /// The format is only formatted for now.
+    #[error("graphfmt formats {0} files, but cannot convert them yet")]
+    NoConversion(Syntax),
     /// A base was given for a format that has no use for one.
     #[error(
         "{0} files take no address, because graphfmt leaves the IRIs in them \
@@ -163,9 +171,23 @@ pub enum FormatError {
     /// formatter, and better than changing it silently.
     #[error("the new document would not say the same; please report this")]
     Changed {
-        /// Where the first difference is in the source.
+        /// Where the first difference is in the source, if that is known.
+        position: Option<DocumentPosition>,
+    },
+    /// JSON does not say which of the two values counts.
+    #[error("the name {name:?} is twice in the same object")]
+    RepeatedName {
+        /// The name.
+        name:     String,
+        /// Where it is for the second time.
         position: DocumentPosition,
     },
+    /// Most files with such a name are other JSON, whose order can matter.
+    #[error(
+        "this JSON does not look like JSON-LD: there is no @context, @id or \
+         other keyword at its top. If it is JSON-LD, add --syntax json-ld"
+    )]
+    NoJsonLd,
     /// The comments on the prefixes of the document are too long.
     #[error("the comments on prefixes take more than {limit} bytes")]
     PrefixComments {
@@ -193,6 +215,14 @@ impl From<SorterError> for FormatError {
 }
 
 impl FormatError {
+    /// Why a document in `syntax` does not become one in another format.
+    pub(crate) const fn unconvertible(syntax: Syntax) -> Self {
+        match syntax {
+            Syntax::JsonLd => Self::NoConversion(syntax),
+            _ => Self::NoGraph(syntax),
+        }
+    }
+
     fn graph_name(graph: &GraphName) -> String {
         match graph {
             GraphName::Default => String::from("without a name"),
@@ -206,9 +236,11 @@ impl FormatError {
     #[must_use]
     pub const fn position(&self) -> Option<DocumentPosition> {
         match self {
-            Self::Read { position, .. } => *position,
+            Self::Read { position, .. } | Self::Changed { position } => {
+                *position
+            },
             Self::Omissions { first: position, .. } |
-            Self::Changed { position } => Some(*position),
+            Self::RepeatedName { position, .. } => Some(*position),
             _ => None,
         }
     }
@@ -231,9 +263,11 @@ impl FormatError {
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
-            Self::ReadOnly(_) | Self::NoGraph(_) | Self::UnusedBase(_) => {
-                ExitCode::Usage
-            },
+            Self::RepeatedName { .. } | Self::NoJsonLd => ExitCode::Parse,
+            Self::ReadOnly(_) |
+            Self::NoGraph(_) |
+            Self::NoConversion(_) |
+            Self::UnusedBase(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
                 SorterError::Io(_) |

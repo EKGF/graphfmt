@@ -60,11 +60,14 @@ let any of that through, the same graph would still have many files, and the
 So the order and the labels in your file are not used at all. graphfmt sorts by what
 the statements say. A blank node that needs a label gets one made from its content.
 
-## The exception: Notation3
+## The exceptions: Notation3 and JSON-LD
 
 [Notation3](notation3.md) files can have rules, and people read rules in the order that they
 were written in. So graphfmt keeps that order, and the labels of blank nodes too. The layout
 is the same for all, but two files with the same statements can still differ.
+
+[JSON-LD](json-ld.md) files keep their context and their shape, because programs may read them
+as plain JSON. graphfmt only sorts what has no order in JSON-LD.
 
 ## What else counts
 

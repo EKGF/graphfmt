@@ -1,7 +1,7 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{lines, n3, rdf_xml, rdfa, trig, turtle},
+    super::{jsonld, lines, n3, rdf_xml, rdfa, trig, turtle},
     crate::Syntax,
 };
 
@@ -102,6 +102,7 @@ impl Syntax {
             Self::Turtle => &turtle::FORMAT,
             Self::RdfXml => &rdf_xml::FORMAT,
             Self::N3 => &n3::FORMAT,
+            Self::JsonLd => &jsonld::FORMAT,
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
             Self::TriG => &trig::FORMAT,

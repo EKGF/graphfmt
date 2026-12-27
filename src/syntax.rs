@@ -23,6 +23,12 @@ pub enum Syntax {
     NTriples,
     /// N-Quads, up to RDF 1.2. It can have named graphs.
     NQuads,
+    /// JSON-LD. graphfmt cannot convert it yet.
+    ///
+    /// For now, only the command and the language server format it: this
+    /// library has no function for it.
+    #[value(name = "json-ld", alias = "jsonld")]
+    JsonLd,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -34,7 +40,8 @@ impl Syntax {
     /// The syntax that the extension of `path` stands for, in upper or lower
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML, `.trig`
     /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
-    /// Notation3, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
+    /// Notation3, `.jsonld` and `.json` for JSON-LD, `.html` and `.htm` for
+    /// HTML, and `.xhtml` for XHTML.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -44,7 +51,7 @@ impl Syntax {
     }
 
     /// As [`Self::of_path`], but not for an extension that most files with
-    /// another content have, such as `.xml` and `.html`.
+    /// another content have, such as `.xml`, `.json` and `.html`.
     #[must_use]
     pub fn of_graph(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?;
@@ -91,6 +98,8 @@ mod tests {
             ("a.trig", Some(Syntax::TriG), true),
             ("a.nt", Some(Syntax::NTriples), true),
             ("a.nq", Some(Syntax::NQuads), true),
+            ("a.jsonld", Some(Syntax::JsonLd), true),
+            ("a.json", Some(Syntax::JsonLd), false),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),

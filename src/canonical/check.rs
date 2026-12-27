@@ -6,7 +6,13 @@ use {
         FormatBudget,
         FormatError,
         Syntax,
-        formats::{ReadSettings, Reader, Source, n3::N3Formatter},
+        formats::{
+            ReadSettings,
+            Reader,
+            Source,
+            jsonld::JsonLdFormatter,
+            n3::N3Formatter,
+        },
     },
     tokio::io::AsyncRead,
 };
@@ -21,6 +27,9 @@ impl CanonicalFormatter {
     ) -> Result<(), FormatError> {
         if syntax == Syntax::N3 {
             return N3Formatter::check(source, budget).await;
+        }
+        if syntax == Syntax::JsonLd {
+            return JsonLdFormatter::check(source, budget).await;
         }
         let settings = ReadSettings {
             length: Some(length),

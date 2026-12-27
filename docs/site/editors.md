@@ -54,14 +54,14 @@ vim.filetype.add({
 
 vim.lsp.config('graphfmt', {
   cmd = { 'graphfmt', 'lsp' },
-  filetypes = { 'turtle', 'trig', 'ntriples', 'nquads', 'n3', 'xml' },
+  filetypes = { 'turtle', 'trig', 'ntriples', 'nquads', 'n3', 'jsonld', 'xml' },
   root_markers = { '.git' },
 })
 vim.lsp.enable('graphfmt')
 
 -- Format when you save.
 vim.api.nvim_create_autocmd('BufWritePre', {
-  pattern = { '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.rdf', '*.owl' },
+  pattern = { '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.jsonld', '*.rdf', '*.owl' },
   callback = function()
     vim.lsp.buf.format({ name = 'graphfmt' })
   end,
@@ -202,11 +202,11 @@ config = { comments = "keep" }
 - **A file that is not valid is not changed.** The editor shows why. The same goes for all
   else that the command refuses.
 - **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
-  N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, and `.rdf` and `.owl`
-  files are RDF/XML. A document with another name, or without one, is formatted if your
-  editor says that its language is `turtle`, `trig`, `ntriples`, `nquads` or `n3`. An `.xml`
-  file is left alone, because most of them have no graph. Use the command for those that do.
-  Web pages are never changed.
+  N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, `.jsonld` files are JSON-LD,
+  and `.rdf` and `.owl` files are RDF/XML. A document with another name, or without one, is
+  formatted if your editor says that its language is `turtle`, `trig`, `ntriples`, `nquads`,
+  `n3` or `jsonld`. `.xml` and `.json` files are left alone, because most of them have no
+  graph. Use the command for those that do. Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.
 - **Notes and warnings** that the command prints are in the log of your editor, so that

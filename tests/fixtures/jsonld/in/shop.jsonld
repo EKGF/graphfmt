@@ -1,0 +1,15 @@
+{
+  "@graph": [
+    {"name": "Teapot", "@type": "Product", "@id": "shop:teapot", "price": 40.50,
+     "tags": ["kitchen", "tea"], "label": {"@language": "nl", "@value": "Theepot"}},
+    {"partOf": {"@id": "shop:teapot"}, "@type": ["Part", "Product"], "name": "Lid"},
+    {"name": "Cup", "@type": "Product", "@id": "shop:cup", "price": 6}
+  ],
+  "@context": {
+    "name": "schema:name",
+    "tags": {"@container": "@list", "@id": "schema:keywords"},
+    "@vocab": "http://example.com/shop#",
+    "shop": "http://example.com/shop#",
+    "schema": "http://schema.org/"
+  }
+}

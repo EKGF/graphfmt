@@ -1,7 +1,7 @@
 //! [`Store`] — a document that is read more than once.
 
 use {
-    crate::{DocumentSink, FormatError},
+    crate::{DocumentSink, FormatError, SourceError},
     async_fs_io::{AsyncFile, FsError},
     std::{
         io::{self, SeekFrom},
@@ -13,7 +13,7 @@ use {
 };
 
 /// Keeps a document. A long one is kept on disk, in a file without a name.
-pub(super) struct Store {
+pub(in crate::formats) struct Store {
     scratch: PathBuf,
     // bounded: `IN_MEMORY` bytes and one part.
     end:     Vec<u8>,
@@ -24,7 +24,7 @@ impl Store {
     const IN_MEMORY: usize = 1024 * 1024;
     const PART: usize = 64 * 1024;
 
-    pub(super) fn new(scratch: &Path) -> Self {
+    pub(in crate::formats) fn new(scratch: &Path) -> Self {
         Self {
             scratch: scratch.to_owned(),
             end:     Vec::new(),
@@ -32,19 +32,18 @@ impl Store {
         }
     }
 
-    /// A store with all of `source`.
-    pub(super) async fn filled(
+    /// A store with all of `source`. `failed` tells which error it is when
+    /// `source` cannot be read.
+    pub(in crate::formats) async fn filled(
         scratch: &Path,
         mut source: impl AsyncRead + Unpin + Send,
+        failed: impl Fn(io::Error) -> SourceError + Send,
     ) -> Result<Self, FormatError> {
         let mut store = Self::new(scratch);
         let mut part = vec![0; Self::PART];
         loop {
             let count = source.read(&mut part).await.map_err(|error| {
-                FormatError::Read {
-                    error:    rdf_n3_codec::ReadError::Io(error).into(),
-                    position: None,
-                }
+                FormatError::Read { error: failed(error), position: None }
             })?;
             if count == 0 {
                 return Ok(store);
@@ -53,7 +52,10 @@ impl Store {
         }
     }
 
-    pub(super) async fn push(&mut self, part: &[u8]) -> Result<(), FsError> {
+    pub(in crate::formats) async fn push(
+        &mut self,
+        part: &[u8],
+    ) -> Result<(), FsError> {
         self.end.extend_from_slice(part);
         if self.end.len() < Self::IN_MEMORY {
             return Ok(());
@@ -70,7 +72,9 @@ impl Store {
     }
 
     /// Read it from the start. Nothing may be added after this.
-    pub(super) async fn read(&mut self) -> Result<StoreReader<'_>, FsError> {
+    pub(in crate::formats) async fn read(
+        &mut self,
+    ) -> Result<StoreReader<'_>, FsError> {
         if let Some(file) = &mut self.start {
             file.flush().await?;
             file.seek(SeekFrom::Start(0)).await?;
@@ -83,7 +87,7 @@ impl Store {
     }
 
     /// Send everything to `sink`.
-    pub(super) async fn send(
+    pub(in crate::formats) async fn send(
         mut self,
         sink: &mut impl DocumentSink,
     ) -> Result<(), FormatError> {
@@ -103,7 +107,7 @@ impl Store {
 
 /// Reads a [`Store`]. It lets other tasks run between two parts, so that a
 /// formatter can be stopped.
-pub(super) struct StoreReader<'a> {
+pub(in crate::formats) struct StoreReader<'a> {
     start:      Option<&'a mut AsyncFile>,
     end:        &'a [u8],
     has_waited: bool,

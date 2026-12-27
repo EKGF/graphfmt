@@ -42,8 +42,8 @@ someone has to review it, only to find that there was nothing to review. The nex
 person saves it with the other version, and it all changes back.
 
 With graphfmt, the same graph is the same file. If nothing changed, there is no diff,
-and the file is not in the pull request at all. (Only [Notation3](notation3.md) files
-keep the order that they were written in.)
+and the file is not in the pull request at all. ([Notation3](notation3.md) files
+keep the order that they were written in, and [JSON-LD](json-ld.md) files their shape.)
 
 ## An example
 

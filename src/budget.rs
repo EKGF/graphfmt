@@ -4,6 +4,7 @@ use {
     crate::DocumentBase,
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
+    rdf_jsonld_codec::JsonTokenReader,
     rdf_n3_codec::{N3TokenReader, RelativeIris},
     rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
@@ -148,6 +149,20 @@ impl FormatBudget {
         N3TokenReader::new(source, limits)
             .with_relative_iris(RelativeIris::Kept)
             .with_nesting_limit(Self::MAX_ELEMENT_DEPTH)
+    }
+
+    /// A reader for the tokens of a JSON document.
+    pub(crate) fn json_reader<R: AsyncRead + Unpin>(
+        &self,
+        source: R,
+    ) -> JsonTokenReader<R> {
+        let window = rdf_jsonld_codec::MemoryBudget::new(Self::READER_BYTES);
+        let limits = rdf_jsonld_codec::ReadLimits::default()
+            .with_max_value_bytes(self.event_bytes)
+            .with_max_depth(Self::nonzero(Self::MAX_ELEMENT_DEPTH))
+            .with_memory_budget(window)
+            .expect("the reader's budget is above its minimum");
+        JsonTokenReader::new(source, limits)
     }
 
     /// The configuration of the reader for the RDFa in a web page.
