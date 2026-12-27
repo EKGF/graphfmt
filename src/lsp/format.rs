@@ -10,6 +10,7 @@ use {
         remarks::Remarks,
     },
     crate::{
+        FormatBudget,
         FormatError,
         ProjectLookup,
         ProjectPrefixes,
@@ -109,7 +110,9 @@ impl Press {
             None => false,
         };
         if !is_usable {
-            *place = Some(Workshop::open(&std::env::temp_dir()).await?);
+            let budget = FormatBudget::default().for_text();
+            let root = std::env::temp_dir();
+            *place = Some(Workshop::open(&root, budget).await?);
         }
         Ok(place.as_ref().expect("it was opened just now"))
     }

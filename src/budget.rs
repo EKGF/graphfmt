@@ -15,6 +15,7 @@ use {
     rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
     rdf_xml_codec::{
+        CharacterEncoding,
         Config,
         Form1Writer,
         LengthHint,
@@ -33,6 +34,7 @@ pub struct FormatBudget {
     ordering:    OrderingLimits,
     event_bytes: NonZeroUsize,
     name_bytes:  NonZeroUsize,
+    is_decoded:  bool,
 }
 
 impl FormatBudget {
@@ -70,6 +72,15 @@ impl FormatBudget {
         self
     }
 
+    /// For documents that are text already, as those of an editor. Their XML
+    /// declaration can still name the encoding of the file, and decoding them
+    /// again would give other characters.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn for_text(mut self) -> Self {
+        self.is_decoded = true;
+        self
+    }
+
     pub(crate) const fn ordering(&self) -> OrderingLimits { self.ordering }
 
     pub(crate) const fn name_bytes(&self) -> usize { self.name_bytes.get() }
@@ -100,6 +111,11 @@ impl FormatBudget {
             .with_xml_literals(XmlLiteralMode::ExclusiveCanonical)
             .with_memory_budget(MemoryBudget::new(Self::READER_BYTES))
             .expect("the reader's budget is above its minimum");
+        let config = if self.is_decoded {
+            config.with_encoding(CharacterEncoding::UTF_8)
+        } else {
+            config
+        };
         match length {
             Some(length) => config.with_length_hint(LengthHint::new(length)),
             None => config,
@@ -230,6 +246,7 @@ impl Default for FormatBudget {
             ordering:    OrderingLimits::default(),
             event_bytes: Self::nonzero(16 * 1024 * 1024),
             name_bytes:  Self::nonzero(16 * 1024 * 1024),
+            is_decoded:  false,
         }
     }
 }

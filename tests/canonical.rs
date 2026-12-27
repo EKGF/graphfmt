@@ -38,9 +38,17 @@ macro_rules! fixtures {
     };
 }
 
-const FIXTURES: [Fixture; 9] = fixtures![
-    "axioms", "design", "empty", "lists", "nodes", "order", "prefixes",
-    "rdf12", "width",
+const FIXTURES: [Fixture; 10] = fixtures![
+    "axioms",
+    "design",
+    "empty",
+    "invisible",
+    "lists",
+    "nodes",
+    "order",
+    "prefixes",
+    "rdf12",
+    "width",
 ];
 
 #[tokio::test]

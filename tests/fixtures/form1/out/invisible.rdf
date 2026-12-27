@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:ex="http://example.org/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+
+    <rdf:Description rdf:about="http://example.org/s">
+        <ex:codes>&#x7F;|&#x80;|&#x85;|&#x9F;|&#x200B;|&#x2028;|&#x2029;|&#x202A;|&#x202E;|&#x2060;|&#x2066;|&#x2069;|&#xFEFF;|&#xFFF9;|&#xFFFB;</ex:codes>
+        <ex:lines>a line
+and another</ex:lines>
+        <ex:lines>tab	|return&#xD;</ex:lines>
+        <ex:see rdf:resource="http://example.org/zero&#x200B;width"/>
+        <ex:stay> |­|؜|‌|‍|‎|‏|�</ex:stay>
+    </rdf:Description>
+
+</rdf:RDF>

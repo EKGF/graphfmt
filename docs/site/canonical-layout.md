@@ -55,7 +55,7 @@ file and the labels of blank nodes make no difference.
 - **Prefixes** are declared only if the file uses them. [Namespaces](namespaces.md)
   says where they come from.
 - **Values** never change. Strings always have double quotes, or `"""` if they have a
-  line break.
+  line break. Characters that nobody sees are [written as codes](#invisible-characters).
 - `VERSION "1.2"` appears only if the file uses something that is new in RDF 1.2.
 
 The [full description](https://legra-ai.github.io/rdf-turtle-codec/docs/deterministic-serialization/#form-1-turtle-layout)
@@ -153,6 +153,43 @@ has a few more:
 - An XML literal is written as text, with its datatype.
 
 For the layout that FIBO uses, see [`--fibo`](fibo-layout.md).
+
+## Invisible characters
+
+A label can have a character that nobody sees, often from copied text. Here a zero-width
+space is between the two words. In Turtle and TriG, graphfmt writes:
+
+```turtle
+ex:desk schema:name "Standing\u200Bdesk" ;
+.
+```
+
+And in RDF/XML:
+
+```xml
+<schema:name>Standing&#x200B;desk</schema:name>
+```
+
+The value stays the same, but now you see it in a review, and can remove it. This goes for
+strings and for IRIs. These characters are written as codes:
+
+| Characters | What they are |
+| --- | --- |
+| U+0000 to U+001F, U+007F to U+009F | Control characters |
+| U+200B, U+2060, U+FEFF | Zero-width space, word joiner, byte order mark |
+| U+2028, U+2029 | Line and paragraph separator |
+| U+202A to U+202E, U+2066 to U+2069 | They change the direction of the text around them, so a line can look like another one |
+| U+FFF9 to U+FFFB | Marks around annotations between lines |
+
+- **Tab, line feed and carriage return** have their usual forms. In Turtle they are `\t`, a
+  real line break and `\r`. In RDF/XML, tabs and line breaks stay as they are, and a carriage
+  return is `&#xD;`.
+- **Characters that text needs stay as they are**, although nobody sees them: the soft
+  hyphen, the joiners in Persian, in languages of India and in emoji, and the direction marks
+  next to Arabic or Hebrew.
+- **Comments** have no codes, so their text stays as it is.
+- **N-Triples and N-Quads** follow the canonical form of the W3C, which has a list of its own.
+- **Notation3 and JSON-LD** keep the form that you gave each value.
 
 ## Comments
 
