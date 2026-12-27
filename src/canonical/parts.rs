@@ -37,7 +37,7 @@ impl Parts {
     ) -> Result<(), FormatError> {
         match self {
             Self::Subjects(stage) => Ok(stage.insert_quad(quad).await?),
-            Self::Lines(lines) => Box::pin(lines.insert(quad)).await,
+            Self::Lines(lines) => lines.insert(quad).await,
         }
     }
 
