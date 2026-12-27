@@ -73,10 +73,9 @@ The lines for `"[jsonld]"` change nothing for `package.json` and your other JSON
 ## JSON-LD is a language of its own
 
 VS Code itself takes `.jsonld` files for JSON. With this extension their language is JSON-LD. They
-keep the colours of JSON, and you can still fold them. But what VS Code does only for JSON is gone for
-these files: the outline, the checks with a JSON schema, the warning for a name that is twice in
-one object, and your settings for `"[json]"`. graphfmt marks errors in the syntax, and refuses to format
-an object with the same name twice.
+keep the colours of JSON, and you can still fold them. graphfmt marks errors in the syntax, and a
+name that is twice in one object. But what VS Code does only for JSON is gone for these files: the
+outline, the checks with a JSON schema, and your settings for `"[json]"`.
 
 If the status bar shows another language than JSON-LD for these files, another extension or a
 setting of yours chose it. Add this line to your `settings.json`:
