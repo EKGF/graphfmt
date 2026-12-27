@@ -23,7 +23,10 @@ impl Workshop {
     const SORT_BYTES: u64 = 256 * 1024 * 1024;
 
     /// A workshop with a new folder in `root`. Must run on a Tokio runtime.
-    pub(crate) async fn open(root: &Path) -> Result<Self, FsError> {
+    pub(crate) async fn open(
+        root: &Path,
+        budget: FormatBudget,
+    ) -> Result<Self, FsError> {
         let scratch = TempDir::create_private(root, "graphfmt").await?;
         let sorter = SorterHandle::spawn(
             SorterConfig::from_fd_limit(4 * Self::OPEN_FILES),
@@ -31,7 +34,6 @@ impl Workshop {
             Arc::new(StaticPressure::new(Self::SORT_BYTES, 0)),
             scratch.path().to_owned(),
         );
-        let budget = FormatBudget::default();
         let formatters = Formatters::new(&sorter, scratch.path(), budget);
         Ok(Self { formatters, scratch })
     }

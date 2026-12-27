@@ -12,7 +12,7 @@ use {
         spool::Spool,
         workshop::Workshop,
     },
-    crate::{ProjectLookup, ProjectPrefixes},
+    crate::{FormatBudget, ProjectLookup, ProjectPrefixes},
     std::{
         io,
         path::{Path, PathBuf},
@@ -72,10 +72,11 @@ impl Tool {
             return LanguageServer::serve(self.console).await;
         }
         let root = std::env::temp_dir();
-        let workshop = match Workshop::open(&root).await {
-            Ok(workshop) => workshop,
-            Err(error) => return self.fail(&root, &error.into()).await,
-        };
+        let workshop =
+            match Workshop::open(&root, FormatBudget::default()).await {
+                Ok(workshop) => workshop,
+                Err(error) => return self.fail(&root, &error.into()).await,
+            };
         let formatters = workshop.formatters();
         let code = match work {
             Work::Namespaces(arguments) => {
