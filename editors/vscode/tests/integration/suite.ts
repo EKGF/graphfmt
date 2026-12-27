@@ -289,13 +289,7 @@ const real: Test[] = [
   [
     'the graphfmt in the extension formats each syntax as the command does',
     async () => {
-      for (const name of [
-        'order.ttl',
-        'graphs.trig',
-        'entities.rdf',
-        'entities.owl',
-        'rules.n3',
-      ]) {
+      for (const name of ['order.ttl', 'graphs.trig', 'entities.rdf', 'entities.owl', 'rules.n3']) {
         const formatted = await formatAndSave(name);
         assert.equal(
           formatted.toString(),
