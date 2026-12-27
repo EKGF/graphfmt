@@ -16,6 +16,7 @@ mod format;
 mod formatter;
 mod header;
 mod layout;
+mod meaning;
 mod piece;
 mod proof;
 mod renames;

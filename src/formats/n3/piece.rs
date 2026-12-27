@@ -1,10 +1,9 @@
 //! [`Piece`] — a token that can wait.
 
 use {
-    super::declaration::Declaration,
+    super::{declaration::Declaration, meaning::Meaning},
     rdf_n3_codec::{Bracket, Keyword, LineGap, Token, TokenKind, TokenRole},
     rdf_structural_model::DocumentPosition,
-    std::sync::Arc,
 };
 
 /// A token that can wait for others, or a whole declaration.
@@ -14,7 +13,7 @@ pub(super) struct Piece {
     /// What is written for it.
     pub(super) text:        String,
     /// What the prefix of a name stands for.
-    pub(super) namespace:   Option<Arc<str>>,
+    pub(super) meaning:     Option<Meaning>,
     pub(super) declaration: Option<Box<Declaration>>,
     pub(super) role:        TokenRole,
     /// How many brackets are open around it.
@@ -47,7 +46,7 @@ pub(super) enum PieceKind {
     Name(usize),
     /// A name without a colon.
     BareName,
-    /// A whole declaration of a prefix or a base, with its period.
+    /// A whole declaration of a version, a base or a prefix, with its period.
     Declaration,
     /// Any other term.
     Term,
@@ -76,7 +75,7 @@ impl PieceKind {
             TokenKind::LanguageTag { .. } => Self::Tag,
             TokenKind::Keyword(keyword) => Self::Keyword(keyword),
             TokenKind::PrefixedName { prefix, .. } => Self::Name(prefix.len()),
-            TokenKind::BareName { .. } => Self::BareName,
+            TokenKind::BareName => Self::BareName,
             _ => Self::Term,
         }
     }
@@ -113,7 +112,7 @@ impl Piece {
             self.kind == other.kind && self.text == other.text
         };
         is_same_text &&
-            self.namespace == other.namespace &&
+            self.meaning == other.meaning &&
             self.declaration == other.declaration &&
             self.depth == other.depth
     }

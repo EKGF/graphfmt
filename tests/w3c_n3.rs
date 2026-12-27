@@ -76,17 +76,13 @@ impl Suite {
     }
 }
 
-/// The tests say that these are not valid. The codec reads them: most have
-/// older syntax that is still in use.
-const READ_ANYWAY: [&str; 8] = [
-    "graph/empty_graph.n3",
+/// The manifest has these as not valid, and also says that the group rejected
+/// each of these tests. The codec reads them: `@keywords` is older syntax that
+/// is still in use, and a prefix may be declared again.
+const READ_ANYWAY: [&str; 3] = [
     "cwm_syntax/keywords1.n3",
     "cwm_syntax/keywords2.n3",
-    "cwm_syntax/qual-after-user.n3",
-    "cwm_syntax/this-quantifiers-ref.n3",
-    "cwm_syntax/trailing-semicolon-ref.nt",
     "extra/bad_prefix2.n3",
-    "new_syntax/caret_pos.n3",
 ];
 
 /// What is valid is formatted, says the same, and does not change again. What

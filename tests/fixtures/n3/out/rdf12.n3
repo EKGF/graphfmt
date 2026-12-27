@@ -1,0 +1,37 @@
+@version "1.2" .
+@prefix ex: <http://example.org/> .
+
+ex:s ex:p <<( ex:a ex:b "c"@ar--rtl )>> .
+<< ex:s ex:p ex:o >> ex:q 1 .
+<< ex:s ex:p ex:o ~ ex:name >>
+    ex:q 1 ;
+    ex:r 2 ;
+.
+<< ex:s ex:p ex:o ~ >> .
+ex:s ex:p ex:o ~ ex:name {| ex:since 2020 |} .
+ex:s ex:p ex:o {|
+    ex:since 2020 ;
+    ex:until 2021
+|} .
+ex:s
+    ex:p
+        ex:o ~ ex:one {|
+            ex:since 2020 ;
+            ex:source << ex:a ex:b ex:c >>
+        |} ~ ex:two ,
+        ex:o2 ~ {| ex:since 2021 |} ;
+    ex:q ex:z ;
+.
+ex:s ex:p <<( ex:a ex:b <<( ex:c ex:d "e"@en--ltr )>> )>> .
+{
+    ?s ?p ?o ~ ?r .
+    ?r ex:since ?y .
+} => {
+    <<( ?s ?p ?o )>> ex:in ?y .
+} .
+ex:a-subject-with-a-very-long-name
+    ex:a-property-with-a-very-long-name <<( ex:another-subject-with-a-long-name ex:another-property ex:another-object-with-a-long-name )>> ;
+.
+<< ex:another-subject-with-a-very-long-name-indeed ex:another-property-with-a-long-name ex:another-object-with-a-long-name ~ ex:the-name >>
+    ex:q 1 ;
+.

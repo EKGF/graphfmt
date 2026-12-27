@@ -70,8 +70,9 @@ nothing, and the place and the notation of prefixes.
 
 ## The rules
 
-- **A line has at most 120 characters.** What does not fit is broken into lines that are
-  indented by four spaces.
+- **A line has at most 120 characters**, if the names in it allow that. What does not fit is
+  broken into lines that are indented by four spaces. A property and its value stay together,
+  also if both have very long names.
 - **Several statements in braces** get a line each, also if they would fit on one. If one
   side of a rule is broken into lines, so is the other.
 - **Several properties** with `;` get a line each. The full stop then has a line of its own,
@@ -81,6 +82,39 @@ nothing, and the place and the notation of prefixes.
   `PREFIX` in N3 files.
 - **Prefixes stay where they are** if a file declares one twice, or uses one before its
   declaration, or if the move would change an address in another way.
+
+### Triples about triples
+
+N3 files can use the new terms of RDF 1.2. These two statements say since when `:teapot` is
+on sale, and who says so:
+
+```n3
+VERSION "1.2"
+PREFIX : <http://example.com/shop#>
+:teapot :status :OnSale ~:sale {|:since 2026; :source :catalogue|}.
+<<:teapot :status :OnSale ~:sale>> :approvedBy :manager.
+```
+
+graphfmt makes this of them:
+
+```n3
+@version "1.2" .
+@prefix : <http://example.com/shop#> .
+
+:teapot :status :OnSale ~ :sale {|
+    :since 2026 ;
+    :source :catalogue
+|} .
+<< :teapot :status :OnSale ~ :sale >> :approvedBy :manager .
+```
+
+- **A triple in brackets**, `<<( … )>>` or `<< … >>`, always stays on one line, unless there
+  is a comment in it.
+- **An annotation**, `{| … |}`, follows the rules of `[ … ]`: several properties get a line
+  each.
+- **A version** goes to the top, before the prefixes, as `@version`. It is about what comes
+  after it. So it stays where it is if a statement or another version comes before it, or if
+  the prefixes stay.
 
 [Your prefixes](namespaces.md) work as for Turtle: the one in the file wins, unless you
 pass `--override-prefixes`.
@@ -97,5 +131,5 @@ We format every valid document of the [W3C tests for N3](https://github.com/w3c/
 - **Converting.** Turtle and RDF/XML cannot say what a rule says, so `--output` and `--to`
   only work from N3 to N3.
 - **`graphfmt namespaces`** does not read `.n3` files.
-- **Triple terms** (`<<( … )>>`) and annotations (`{| … |}`) of RDF 1.2 are not read in N3
-  files. Such a file is an error, and stays as it was.
+- **Lists, formulas and paths in a triple in brackets**, such as `<< :a :b ( 1 2 ) >>`, are
+  errors, because RDF 1.2 does not have them. The file stays as it was.

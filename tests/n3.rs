@@ -45,7 +45,7 @@ async fn the_fixtures_have_their_layout() {
         assert_eq!(formatted(&input).await, expected, "{name:?}");
         count += 1;
     }
-    assert!(count >= 9, "{count}");
+    assert!(count >= 14, "{count}");
 }
 
 #[tokio::test]
@@ -172,4 +172,77 @@ async fn a_document_that_nests_too_deep_is_refused() {
     let deep = "( ".repeat(10_000);
     let ran = format(&format!("<a> <b> {deep}")).await;
     assert_eq!((ran.code, ran.output.as_str()), (6, ""));
+}
+
+#[tokio::test]
+async fn a_triple_in_brackets_stays_on_a_line() {
+    let name = "n".repeat(40);
+    let long = format!("<urn:{name}> <urn:{name}> <urn:{name}>");
+    for (open, close) in [("<<(", ")>>"), ("<<", ">>")] {
+        let short = format!("<a> <b> {open} <c> <d> <e> {close} .\n");
+        assert_eq!(formatted(&short).await, short);
+        assert_eq!(
+            formatted(&format!("<a> <b> {open}{long}{close} .")).await,
+            format!("<a>\n    <b> {open} {long} {close} ;\n.\n")
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_version_only_moves_if_nothing_comes_before_it() {
+    let prefix = "@prefix ex: <http://example.org/> .\n";
+    let one = "@version \"1.2\" .\n";
+    let fact = "ex:a ex:b ex:c .\n";
+    for (text, expected) in [
+        (
+            format!("{prefix}VERSION \"1.2\" {fact}"),
+            format!("{one}{prefix}\n{fact}"),
+        ),
+        // Only what comes behind it has this version.
+        (
+            format!("{prefix}{fact}VERSION \"1.2\" {fact}"),
+            format!("{prefix}\n{fact}{one}{fact}"),
+        ),
+        // The second one holds for the statement.
+        (
+            format!("{one}@version \"1.1\" .\n{prefix}{fact}"),
+            format!("{one}{prefix}\n@version \"1.1\" .\n{fact}"),
+        ),
+        // Here the prefixes do not move, and so neither does the version.
+        (
+            format!("{prefix}VERSION \"1.2\"\n{fact}{prefix}{fact}"),
+            format!("{prefix}{one}{fact}{prefix}{fact}"),
+        ),
+    ] {
+        assert_eq!(formatted(&text).await, expected, "{text}");
+    }
+}
+
+#[tokio::test]
+async fn names_in_triples_get_the_prefixes_of_the_project() {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    folder
+        .write(".namespaces", "ex http://example.org/\n")
+        .await;
+    let text = "@prefix e: <http://example.org/> .\n<< e:a e:b e:c ~ e:d >> \
+                e:p <<( e:a e:b \"c\"^^e:t )>> ~ e:r {| e:q e:z |} .\n";
+    let ran = folder
+        .run(&["--syntax", "n3", "--override-prefixes"], text)
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.errors);
+    assert_eq!(
+        ran.output,
+        text.replace(" e:", " ex:")
+            .replace("^^e:", "^^ex:")
+            .replace("\n<<", "\n\n<<")
+    );
+}
+
+#[tokio::test]
+async fn a_relative_namespace_depends_on_the_base_before_it() {
+    // The second declaration stands for something else than the first one.
+    let text = "@prefix a: <x#> .\n@base <data/> .\n@prefix b: <x#> .\na:one \
+                b:two <three> .\n";
+    assert_eq!(formatted(text).await, text);
 }

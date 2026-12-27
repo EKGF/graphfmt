@@ -50,6 +50,8 @@ pub(super) struct Level {
     pub(super) is_list:         bool,
     /// Whether any property of the statement had such values.
     pub(super) had_list:        bool,
+    /// Whether a property has a line of its own, not that of the subject.
+    pub(super) is_apart:        bool,
     /// Whether the statement is a list of names, such as `@forAll`.
     pub(super) is_directive:    bool,
     /// Whether the formulas of the statement never stay on a line. Both sides
@@ -75,6 +77,7 @@ impl Level {
             verbs: 0,
             is_list: false,
             had_list: false,
+            is_apart: false,
             is_directive: false,
             breaks_formulas: false,
             is_subject_open: false,
@@ -88,6 +91,19 @@ impl Level {
 
     pub(super) const fn is_member_list(&self) -> bool {
         matches!(self.bracket, Some(Bracket::List))
+    }
+
+    /// Whether it is one triple, such as `<< … >>`.
+    pub(super) const fn is_triple(&self) -> bool {
+        matches!(self.bracket, Some(it) if Self::is_triple_in(it))
+    }
+
+    /// Whether `bracket` is around one triple.
+    pub(super) const fn is_triple_in(bracket: Bracket) -> bool {
+        matches!(
+            bracket,
+            Bracket::TripleTerm | Bracket::ReifiedTriple
+        )
     }
 
     /// Whether separators can come next.
@@ -107,7 +123,7 @@ impl Level {
         self.stage == Stage::Semicolon ||
             (self.style != Style::Flat &&
                 !self.is_directive &&
-                (self.verbs > 1 || self.had_list))
+                (self.verbs > 1 || self.had_list || self.is_apart))
     }
 
     /// Where a line starts that is not the first of a property.

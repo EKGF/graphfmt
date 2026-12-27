@@ -1,0 +1,13 @@
+# Our shop.
+
+# For the names of triples.
+@version '1.2' . # not yet everywhere
+@base <http://example.org/shop> .
+@prefix a: <http://example.org/a#> .
+@prefix ex: <http://example.org/> .
+
+@version "1.2-basic" .
+ex:s ex:p <a> .
+
+@version "1.2" .
+ex:s ex:p a:b ~ ex:r .

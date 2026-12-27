@@ -2,10 +2,12 @@
 
 use {
     super::{
+        declaration::Topic,
+        meaning::Meaning,
         piece::{Piece, PieceKind},
         renames::Renames,
     },
-    crate::{FormatBudget, FormatError, PrefixRename, ProjectPrefixes},
+    crate::{FormatError, PrefixRename, ProjectPrefixes},
     iri_namespace::{
         BuiltInPrefixes,
         PrefixBinding,
@@ -30,11 +32,13 @@ use {
 )]
 #[derive(Debug)]
 pub(super) struct Survey {
-    // bounded: by `left` bytes, as is `pinned`.
+    // bounded: by `left` bytes, as are the other sets.
     bindings:  BTreeMap<(Arc<str>, String), PrefixBinding>,
     labels:    BTreeSet<String>,
+    /// The prefixes for relative IRIs. Nothing else can get them.
+    reserved:  BTreeSet<String>,
     /// The namespaces of names that have no declared prefix to change.
-    pinned:    BTreeSet<Arc<str>>,
+    pinned:    BTreeSet<Meaning>,
     left:      usize,
     limit:     usize,
     can_move:  bool,
@@ -65,6 +69,7 @@ impl Survey {
         Self {
             bindings: BTreeMap::new(),
             labels: BTreeSet::new(),
+            reserved: BTreeSet::new(),
             pinned: BTreeSet::new(),
             left: limit,
             limit,
@@ -102,11 +107,11 @@ impl Survey {
     /// is not written.
     fn pin(&mut self, piece: &Piece) -> Result<(), FormatError> {
         self.is_empty |= !self.labels.contains("");
-        if let Some(namespace) = &piece.namespace &&
-            !self.pinned.contains(namespace)
+        if let Some(meaning) = &piece.meaning &&
+            !self.pinned.contains(meaning)
         {
-            self.spend(namespace.len())?;
-            self.pinned.insert(Arc::clone(namespace));
+            self.spend(meaning.len())?;
+            self.pinned.insert(meaning.clone());
         }
         Ok(())
     }
@@ -122,21 +127,40 @@ impl Survey {
         let Some(declaration) = &piece.declaration else {
             return Ok(());
         };
-        self.can_move &= piece.depth == 0;
         let is_relative = declaration.is_relative();
-        let Some(label) = declaration.label() else {
-            // Whatever is relative has another meaning behind another base.
-            self.can_move &=
-                !self.has_base && !self.has_other && !self.relative;
-            self.has_base = true;
-            return Ok(());
+        let label = match declaration.topic() {
+            // `Split` knows whether it moves, whatever the others do.
+            Topic::Version => return Ok(()),
+            Topic::Base => {
+                // Whatever is relative has another meaning behind another
+                // base.
+                self.can_move &= piece.depth == 0 &&
+                    !self.has_base &&
+                    !self.has_other &&
+                    !self.relative;
+                self.has_base = true;
+                return Ok(());
+            },
+            Topic::Prefix(label) => label,
         };
+        self.can_move &= piece.depth == 0;
         self.relative |= is_relative;
         let is_new = !self.labels.contains(label.as_str());
         self.can_move &=
             is_new && !(self.is_empty && label.as_str().is_empty());
-        let namespace = declaration.namespace();
-        let key = (Arc::clone(namespace), label.as_str().to_owned());
+        let Some(meaning) = declaration.meaning() else {
+            return Ok(());
+        };
+        let label_text = label.as_str().to_owned();
+        let Some(namespace) = meaning.absolute() else {
+            if !self.reserved.contains(&label_text) {
+                self.spend(2 * label_text.len())?;
+                self.labels.insert(label_text.clone());
+                self.reserved.insert(label_text);
+            }
+            return Ok(());
+        };
+        let key = (Arc::clone(namespace), label_text);
         if self.bindings.contains_key(&key) {
             return Ok(());
         }
@@ -158,13 +182,8 @@ impl Survey {
         precedence: PrefixPrecedence,
     ) -> Choice {
         let mut resolver = PrefixResolver::new().with_precedence(precedence);
-        // What the document does not know in full is of no use to anybody.
-        let document: Vec<PrefixBinding> = self
-            .bindings
-            .values()
-            .filter(|it| !FormatBudget::is_unknown(it.namespace().as_str()))
-            .cloned()
-            .collect();
+        let document: Vec<PrefixBinding> =
+            self.bindings.values().cloned().collect();
         resolver.declare_all(PrefixSource::Document, document.iter().cloned());
         let mut distance = TableDistance::NEAREST;
         for table in project.tables() {
@@ -207,8 +226,10 @@ impl Survey {
 
     /// Whether a prefix of another source can be used in the document.
     fn can_get(&self, binding: &PrefixBinding) -> bool {
-        let is_taken =
-            !self.pinned.is_empty() && binding.label().as_str().is_empty();
-        !is_taken && !self.pinned.contains(binding.namespace().as_str())
+        let label = binding.label().as_str();
+        let is_taken = self.reserved.contains(label) ||
+            (!self.pinned.is_empty() && label.is_empty());
+        let namespace = Arc::from(binding.namespace().as_str());
+        !is_taken && !self.pinned.contains(&Meaning::Absolute(namespace))
     }
 }

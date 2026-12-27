@@ -82,6 +82,9 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
         let is_flat = is_empty ||
             level.is_flat ||
             (level.style == Style::Flat && !level.is_member_list()) ||
+            // As in Turtle, one triple is never broken into lines.
+            (Level::is_triple_in(bracket) &&
+                !self.ahead.has_comment_inside().await?) ||
             (!is_side &&
                 self.ahead
                     .measure(Unit::Term, self.page.room())
@@ -115,6 +118,16 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
             (Stage::Start, _) if self.level.has_statements() => {
                 self.statement(kind, role, is_apart).await?;
             },
+            (Stage::Start, _) if self.level.is_triple() => {
+                if self.level.is_flat {
+                    self.page.push(" ");
+                } else {
+                    self.page.line(self.level.indent, false);
+                }
+                self.level.stage = Stage::Subject;
+            },
+            // The name of a triple, and what is said about it.
+            (_, TokenRole::Reifier) => self.page.space(self.level.hanging()),
             // `id` and the IRI after it.
             (Stage::Start | Stage::Subject, TokenRole::Subject) => {
                 self.page.space(self.level.hanging());
@@ -159,7 +172,9 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
         let measure = self.ahead.measure(Unit::Statement, room).await?;
         self.level.style = if measure.fits {
             Style::Flat
-        } else if measure.is_many {
+        } else if measure.is_many ||
+            (measure.is_wide && !self.level.is_directive)
+        {
             Style::Broken
         } else {
             Style::Run
@@ -174,6 +189,7 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
         let level = self.level;
         let goes_on = match level.style {
             Style::Flat => true,
+            _ if level.is_triple() => true,
             _ if !level.has_statements() => false,
             _ if level.stage == Stage::Semicolon => false,
             Style::Run => true,
@@ -185,6 +201,7 @@ impl<R: AsyncRead + Unpin + Send> Printer<'_, R> {
             self.page.space(level.hanging());
         } else {
             self.page.line(level.properties(), is_apart);
+            self.level.is_apart = true;
         }
         self.level.verbs += 1;
         self.level.stage = Stage::Verb;
