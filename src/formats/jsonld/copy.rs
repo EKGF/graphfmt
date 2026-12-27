@@ -72,7 +72,8 @@ impl<'a> LocalCopy<'a> {
     }
 
     pub(super) fn refused(self, problem: ContextProblem) -> ContextError {
-        ContextError { iri: self.iri.as_str().to_owned(), problem }
+        let iri = self.iri.as_str().to_owned();
+        ContextError { iri, problem: Box::new(problem) }
     }
 
     /// An error in the copy itself says so. One in a copy that it leads to

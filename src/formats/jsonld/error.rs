@@ -69,10 +69,14 @@ pub(crate) fn unresolved(error: &DecodeError) -> Option<&str> {
 pub struct ContextError {
     /// The address of the context.
     pub iri:     String,
-    /// What is wrong.
+    /// What is wrong. It is in a box because an error of the reader and a path
+    /// take much room, on Windows more than elsewhere.
     #[source]
-    pub problem: ContextProblem,
+    pub problem: Box<ContextProblem>,
 }
+
+/// Clippy allows less than 128 bytes, and sees only the size on its own system.
+const _: () = assert!(size_of::<ContextError>() <= 64);
 
 /// What is wrong with a context, or with its local copy.
 #[derive(Debug, thiserror::Error)]
@@ -130,13 +134,14 @@ impl ContextError {
             name
         };
         let example = format!("{iri} contexts/{name}.jsonld");
-        Self { iri, problem: ContextProblem::NoCopy { example } }
+        let problem = Box::new(ContextProblem::NoCopy { example });
+        Self { iri, problem }
     }
 
     /// The exit code for this failure.
     #[must_use]
     pub const fn exit_code(&self) -> ExitCode {
-        match &self.problem {
+        match &*self.problem {
             ContextProblem::File(_) => ExitCode::Io,
             ContextProblem::Json { error, .. } => exit_code(error),
             ContextProblem::NoCopy { .. } |

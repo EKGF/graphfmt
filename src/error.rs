@@ -203,7 +203,7 @@ pub enum FormatError {
     Context {
         /// Why.
         #[source]
-        error:    Box<ContextError>,
+        error:    ContextError,
         /// Where the document has its address.
         position: Option<DocumentPosition>,
     },
@@ -257,7 +257,7 @@ impl From<SorterError> for FormatError {
 
 impl From<ContextError> for FormatError {
     fn from(error: ContextError) -> Self {
-        Self::Context { error: Box::new(error), position: None }
+        Self::Context { error, position: None }
     }
 }
 

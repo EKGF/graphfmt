@@ -165,7 +165,7 @@ impl JsonLdSource {
                 let look = self.second_look();
                 let place = look.context(&refused.iri).await?.or(position);
                 Ok(Some(FormatError::Context {
-                    error:    Box::new(refused),
+                    error:    refused,
                     position: place,
                 }))
             },
