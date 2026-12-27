@@ -2,10 +2,19 @@
 
 use {
     super::SourceRemark,
-    crate::{Comments, DocumentBase, FormatBudget, FormatError, Omissions},
+    crate::{
+        Comments,
+        DocumentBase,
+        FormatBudget,
+        FormatError,
+        Omissions,
+        ProjectPrefixes,
+    },
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::DatasetItem,
+    sort_governor::SorterHandle,
+    std::path::Path,
 };
 
 /// Reads the statements of a document in one format.
@@ -43,11 +52,18 @@ pub(crate) trait Reader {
 #[derive(Clone, Copy)]
 pub(crate) struct ReadSettings<'a> {
     /// The bytes of the document, if known.
-    pub(crate) length:   Option<u64>,
-    pub(crate) budget:   &'a FormatBudget,
-    pub(crate) comments: Comments,
+    pub(crate) length:        Option<u64>,
+    pub(crate) budget:        &'a FormatBudget,
+    pub(crate) comments:      Comments,
     /// The address of the document, if known.
-    pub(crate) base:     Option<&'a DocumentBase>,
+    pub(crate) base:          Option<&'a DocumentBase>,
+    /// Knows the local copies of JSON-LD contexts.
+    pub(crate) project:       &'a ProjectPrefixes,
+    pub(crate) sorter:        &'a SorterHandle,
+    /// The folder for a document that is read more than once.
+    pub(crate) scratch:       &'a Path,
+    /// Whether JSON without a keyword of JSON-LD is refused.
+    pub(crate) needs_keyword: bool,
 }
 
 impl ReadSettings<'_> {

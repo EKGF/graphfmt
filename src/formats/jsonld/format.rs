@@ -10,10 +10,12 @@ pub(in crate::formats) const FORMAT: Format = Format {
     comments:            None,
     has_prefix_comments: false,
     prefixes:            None,
-    base_example:        None,
+    base_example:        Some(
+        "\"@base\": \"https://example.com/shop\" in its @context",
+    ),
     has_named_graphs:    true,
     // Not used: its own layout keeps the shape of the author.
     unit:                Unit::Subject,
     is_writable:         true,
-    conversions:         Conversions::None,
+    conversions:         Conversions::From,
 };

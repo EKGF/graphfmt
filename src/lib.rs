@@ -30,7 +30,7 @@ pub use {
         PreparedDocument,
     },
     error::{FormatError, SourceError},
-    formats::{ContextError, ContextProblem, SourceRemark},
+    formats::{ContextError, ContextProblem, SourceRemark, UnmappedNames},
     formatter::FiboFormatter,
     iri_namespace::{NamespacesTable, PrefixPrecedence},
     literal::{ChangeObserver, LiteralChange, LiteralChanges},

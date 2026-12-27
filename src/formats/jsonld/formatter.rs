@@ -140,7 +140,6 @@ impl JsonLdFormatter {
     /// Find the first error for which [`Self::format`] refuses the document in
     /// `source`, and write nothing. The names of keywords make no difference
     /// for that.
-    #[cfg(feature = "lsp")]
     pub(crate) async fn check(
         &self,
         source: impl AsyncRead + Unpin + Send,

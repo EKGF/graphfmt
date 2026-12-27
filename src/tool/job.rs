@@ -175,23 +175,20 @@ impl Layout {
         options: CanonicalOptions,
     ) -> Result<Self, FormatError> {
         let (from, to) = syntaxes;
-        if from == to && !from.format().is_convertible() {
+        if from == to && from.format().has_own_layout() {
             if options.base.is_some() {
                 return Err(FormatError::UnusedBase(from));
             }
             if from == Syntax::JsonLd {
-                return Ok(Self::JsonLd { needs_keyword: false });
+                let needs_keyword = options.needs_keyword;
+                return Ok(Self::JsonLd { needs_keyword });
             }
             return Ok(Self::N3(N3Options {
                 keeps_comments: options.comments != Comments::Remove,
                 precedence:     options.precedence,
             }));
         }
-        for syntax in [from, to] {
-            if !syntax.format().is_convertible() {
-                return Err(FormatError::unconvertible(syntax));
-            }
-        }
+        Syntax::refuse_conversion(syntaxes)?;
         Ok(Self::Canonical { syntaxes, options })
     }
 

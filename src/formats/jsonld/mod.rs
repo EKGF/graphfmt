@@ -13,10 +13,14 @@
 //!    the one of the codec;
 //! 4. [`Digest`](digest::Digest) reads the result again and compares it with
 //!    the source.
+//!
+//! [`JsonLdSource`] reads the same documents as graphs, for the other formats.
 
 mod aliases;
 mod arranger;
 mod contexts;
+mod convert;
+mod copy;
 mod digest;
 mod error;
 mod format;
@@ -28,11 +32,19 @@ mod reading;
 mod record;
 mod role;
 mod tokens;
+mod unmapped;
 mod walk;
 
-pub use error::{ContextError, ContextProblem};
 pub(super) use format::FORMAT;
-pub(crate) use {error::exit_code, formatter::JsonLdFormatter};
+pub(crate) use {
+    convert::JsonLdSource,
+    error::{exit_code, unresolved},
+    formatter::JsonLdFormatter,
+};
+pub use {
+    error::{ContextError, ContextProblem},
+    unmapped::UnmappedNames,
+};
 
 #[cfg(test)]
 mod tests;

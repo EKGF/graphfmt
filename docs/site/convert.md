@@ -1,6 +1,6 @@
 ---
 title: "Convert a file"
-description: "Turn a Turtle, TriG, N-Triples, N-Quads or RDF/XML file into another of these formats, with the comments. Get the RDFa of a web page as Turtle."
+description: "Turn a Turtle, TriG, N-Triples, N-Quads or RDF/XML file into another of these formats, with the comments. Get the graph of a JSON-LD file or a web page as Turtle."
 permalink: /convert/
 nav_order: 9
 grapharch:
@@ -24,7 +24,10 @@ Every format that graphfmt writes can become every other one. The new file is in
 [the canonical layout](canonical-layout.md), so formatting it again changes nothing.
 
 [Notation3](notation3.md) files are formatted but not converted, because the other formats
-cannot say what a rule says. [JSON-LD](json-ld.md) files are not converted yet.
+cannot say what a rule says.
+
+[JSON-LD](json-ld.md#convert-json-ld) files can become every other format, but not the other way
+yet.
 
 ## Standard input and output
 

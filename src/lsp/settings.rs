@@ -139,6 +139,7 @@ impl Settings {
                 PrefixPrecedence::DocumentFirst
             },
             base,
+            needs_keyword: false,
         }
     }
 }

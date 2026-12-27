@@ -189,10 +189,8 @@ async fn a_copy_that_cannot_be_used_is_an_error() {
         let text = format!(r#"{{"b": 1, "@context": "{context}"}}"#);
         folder.write("a.jsonld", &text).await;
         let ran = folder.run(&["a.jsonld"], "").await;
-        let start = format!(
-            "a.jsonld: error: cannot use the local copy of the context \
-             <{iri}>: "
-        );
+        let start =
+            format!("a.jsonld:1:22: error: cannot use the context <{iri}>: ");
         assert_eq!(ran.code, code, "{}", ran.errors);
         assert!(ran.errors.starts_with(&start), "{}", ran.errors);
         assert!(ran.errors.contains(reason), "{}", ran.errors);

@@ -81,7 +81,7 @@
       "explorer/context": [
         {
           "command": "graphfmt.convertTo",
-          "when": "resourceExtname =~ /^\\.(ttl|trig|nt|nq|rdf|owl|html|htm|xhtml)$/i",
+          "when": "resourceExtname =~ /^\\.(ttl|trig|nt|nq|rdf|owl|jsonld|html|htm|xhtml)$/i",
           "group": "graphfmt"
         }
       ]

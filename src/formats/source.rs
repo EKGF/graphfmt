@@ -5,6 +5,7 @@ use {
         ReadSettings,
         Reader,
         SourceRemark,
+        jsonld::JsonLdSource,
         lines::LinesReader,
         rdf_xml,
         rdfa::{Host, RdfaReader},
@@ -26,6 +27,7 @@ pub(crate) enum Source<R> {
     RdfXml(Box<RdfXmlReader<R>>),
     Lines(Box<LinesReader<R>>),
     Rdfa(Box<RdfaReader<R>>),
+    JsonLd(Box<JsonLdSource>),
 }
 
 /// The same for the reader of each format.
@@ -36,12 +38,13 @@ macro_rules! each {
             Source::RdfXml($reader) => $do,
             Source::Lines($reader) => $do,
             Source::Rdfa($reader) => $do,
+            Source::JsonLd($reader) => $do,
         }
     };
 }
 
 impl<R: AsyncRead + Unpin + Send> Source<R> {
-    pub(crate) fn open(
+    pub(crate) async fn open(
         source: R,
         syntax: Syntax,
         settings: ReadSettings<'_>,
@@ -65,9 +68,11 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
             },
             Syntax::Html => Self::rdfa(source, Host::Html, settings),
             Syntax::Xhtml => Self::rdfa(source, Host::Xhtml, settings),
-            Syntax::N3 | Syntax::JsonLd => {
-                return Err(FormatError::unconvertible(syntax))
+            Syntax::JsonLd => {
+                let opened = JsonLdSource::open(source, settings);
+                Self::JsonLd(Box::new(Box::pin(opened).await?))
             },
+            Syntax::N3 => return Err(FormatError::unconvertible(syntax)),
         })
     }
 

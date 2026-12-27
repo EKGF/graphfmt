@@ -2,7 +2,8 @@
 
 use {
     crate::{FormatBudget, FormatError},
-    rdf_jsonld_codec::{JsonTokenReader, PlacedToken},
+    rdf_jsonld_codec::{DecodeError, JsonTokenReader, PlacedToken},
+    rdf_structural_model::DocumentPosition,
     tokio::io::AsyncRead,
 };
 
@@ -18,11 +19,22 @@ impl<R: AsyncRead + Unpin> Tokens<R> {
     pub(super) async fn next(
         &mut self,
     ) -> Result<Option<PlacedToken>, FormatError> {
-        self.0.next_token().await.map_err(|error| {
+        self.decode().await.map_err(|error| {
             FormatError::Read {
-                position: self.0.error_position(),
+                position: self.error_position(),
                 error:    error.into(),
             }
         })
+    }
+
+    /// The same with the error of the codec.
+    pub(super) async fn decode(
+        &mut self,
+    ) -> Result<Option<PlacedToken>, DecodeError> {
+        self.0.next_token().await
+    }
+
+    pub(super) const fn error_position(&self) -> Option<DocumentPosition> {
+        self.0.error_position()
     }
 }

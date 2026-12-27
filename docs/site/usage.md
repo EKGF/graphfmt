@@ -109,8 +109,9 @@ file has no base, because it does not need one.
   `--base`.
 - `--base` is for one file at a time. `--fibo` does not take it: put `xml:base` in the file.
 - [Notation3](notation3.md#what-stays-and-what-changes) and [JSON-LD](json-ld.md) files keep
-  their relative IRIs, and N-Triples and N-Quads files cannot have any, so graphfmt refuses
-  `--base` for them.
+  their relative IRIs when you format them, and N-Triples and N-Quads files cannot have any, so
+  graphfmt refuses `--base` for them. To [convert JSON-LD](json-ld.md#convert-json-ld), you can
+  use it.
 - In [an editor](editors.md), add the base to the file.
 - [Web pages](convert.md#tell-the-address-of-the-page) need their address more often.
 
@@ -164,7 +165,7 @@ name can have 16 MiB.
 | `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
 | `--to <SYNTAX>` | The syntax of the output, `turtle`, `trig`, `n-triples`, `n-quads`, `rdf-xml`, `json-ld` or `n3`, if its name does not tell |
 | `--syntax <SYNTAX>` | Read `turtle`, `trig`, `n-triples`, `n-quads`, `rdf-xml`, `json-ld` or `n3`, whatever the name of the file. Not with `--fibo` |
-| `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo`, and not for N-Triples, N-Quads, Notation3 and JSON-LD |
+| `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo`, not for N-Triples, N-Quads and Notation3, and for JSON-LD only to [convert it](json-ld.md#convert-json-ld) |
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |
 | `--override-prefixes` | Use [the prefixes of the `.namespaces` files](namespaces.md#use-the-same-prefixes-everywhere) also where a file declares others. Not with `--fibo` |

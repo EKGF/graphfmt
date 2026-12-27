@@ -238,6 +238,10 @@ impl Arguments {
         } else {
             Comments::ToNotes
         };
+        let from = self
+            .syntax
+            .or_else(|| Syntax::of_path(name))
+            .ok_or(Failure::UnknownSyntax)?;
         let options = CanonicalOptions {
             comments,
             precedence: if self.override_prefixes {
@@ -246,11 +250,11 @@ impl Arguments {
                 PrefixPrecedence::DocumentFirst
             },
             base: self.base.clone(),
+            // Only the name says that it is JSON-LD.
+            needs_keyword: self.syntax.is_none() &&
+                from == Syntax::JsonLd &&
+                Syntax::of_graph(name).is_none(),
         };
-        let from = self
-            .syntax
-            .or_else(|| Syntax::of_path(name))
-            .ok_or(Failure::UnknownSyntax)?;
         let to = match (self.to, output) {
             (Some(to), _) => to,
             (None, Some(output)) => {
@@ -261,18 +265,9 @@ impl Arguments {
         if !to.format().is_writable {
             return Err(Failure::ReadOnly(to));
         }
-        let layout = Layout::usual((from, to), options).map_err(|error| {
+        Layout::usual((from, to), options).map_err(|error| {
             let advice = BaseAdvice::None;
             Failure::Format { error, place: None, advice }
-        })?;
-        Ok(match layout {
-            Layout::JsonLd { .. } => {
-                Layout::JsonLd {
-                    needs_keyword: self.syntax.is_none() &&
-                        Syntax::of_graph(name).is_none(),
-                }
-            },
-            _ => layout,
         })
     }
 }

@@ -83,9 +83,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `Syntax::Html` and `Syntax::Xhtml` can only be read. `remarks` then tells whether the page
   has no statements, or [has JSON-LD that is not
   read](convert.md#get-the-graph-of-a-web-page).
-- `Syntax::N3` is refused with `FormatError::NoGraph`, and `Syntax::JsonLd` with
-  `FormatError::NoConversion`. For now, only the command and the language server format
-  [Notation3](notation3.md) and [JSON-LD](json-ld.md).
+- `Syntax::JsonLd` can be read, but not written: that is refused with
+  `FormatError::NoConversion`. The `ProjectPrefixes` know the local copies of
+  [contexts](json-ld.md#contexts-that-are-not-in-the-file). `needs_keyword` refuses JSON that
+  does not [look like JSON-LD](json-ld.md#files-that-end-in-json).
+- `Syntax::N3` is refused with `FormatError::NoGraph`. For now, only the command and the
+  language server format [Notation3](notation3.md), and [JSON-LD](json-ld.md) in its own shape.
 - `base` is the address of the document, for its
   [relative IRIs](usage.md#relative-iris): `Some("https://example.com/file".parse()?)`. A
   base in the document wins. If an address is needed and there is none, `SourceError::unresolved`

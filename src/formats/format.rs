@@ -2,7 +2,7 @@
 
 use {
     super::{jsonld, lines, n3, rdf_xml, rdfa, trig, turtle},
-    crate::Syntax,
+    crate::{FormatError, Syntax},
 };
 
 /// The facts about a format on which the rest of the crate depends.
@@ -45,6 +45,8 @@ pub(crate) struct Format {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Conversions {
     Offered,
+    /// For now only to another format.
+    From,
     /// The format holds more than RDF, and is only formatted.
     None,
 }
@@ -80,13 +82,18 @@ pub(crate) enum PrefixUse {
 impl Format {
     /// Whether it can become another format. If not, it is more than a graph.
     pub(crate) const fn is_convertible(&self) -> bool {
-        matches!(self.conversions, Conversions::Offered)
+        !matches!(self.conversions, Conversions::None)
     }
 
-    /// Whether an editor offers to convert another format to it.
-    #[cfg(feature = "lsp")]
+    /// Whether another format can become this one.
     pub(crate) const fn is_target(&self) -> bool {
-        self.is_convertible() && self.is_writable
+        matches!(self.conversions, Conversions::Offered) && self.is_writable
+    }
+
+    /// Whether it has a layout of its own, in the order of the author, and not
+    /// canonical form 1.
+    pub(crate) const fn has_own_layout(&self) -> bool {
+        !matches!(self.conversions, Conversions::Offered)
     }
 
     /// Whether the address of the document counts.
@@ -109,6 +116,20 @@ impl Syntax {
             Self::NTriples => &lines::N_TRIPLES,
             Self::NQuads => &lines::N_QUADS,
         }
+    }
+
+    /// Refuse to make a document in the second format from one in the first,
+    /// if that cannot be done.
+    pub(crate) fn refuse_conversion(
+        (from, to): (Self, Self),
+    ) -> Result<(), FormatError> {
+        if !from.format().is_convertible() {
+            return Err(FormatError::unconvertible(from));
+        }
+        if !to.format().is_target() {
+            return Err(FormatError::unconvertible(to));
+        }
+        Ok(())
     }
 
     /// Whether each statement has a line of its own.

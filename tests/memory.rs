@@ -84,6 +84,17 @@ async fn resident_kib(id: u32) -> Option<u64> {
 /// Format `document` in place, and return the largest memory in KiB.
 async fn peak(name: &str, document: &str, arguments: &[&str]) -> u64 {
     let folder = Folder::new().await;
+    let peak = peak_in(&folder, name, document, arguments).await;
+    assert_eq!(folder.names().await, [name]);
+    peak
+}
+
+async fn peak_in(
+    folder: &Folder,
+    name: &str,
+    document: &str,
+    arguments: &[&str],
+) -> u64 {
     let path = folder.write(name, document).await;
     let mut child = Command::new(env!("CARGO_BIN_EXE_graphfmt"))
         .args(arguments)
@@ -106,7 +117,6 @@ async fn peak(name: &str, document: &str, arguments: &[&str]) -> u64 {
         peak / 1024
     );
     assert!(status.success());
-    assert_eq!(folder.names().await, [name]);
     peak
 }
 
@@ -260,4 +270,35 @@ async fn a_large_json_ld_graph_is_sorted_on_disk() {
     text.push_str("}], \"@context\": {\"@vocab\": \"urn:v:\"}}");
     let peak = peak("large.jsonld", &text, &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+/// The context comes after the graph, so the reader needs help to read the
+/// graph in parts.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_json_ld_document_is_converted_on_disk() {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::from("{\"@graph\": [{}");
+    for id in ids {
+        write!(
+            text,
+            ",\n{{\"@id\": \"x:c{id}\", \"label\": \"class number {id}\", \
+             \"up\": {{\"@id\": \"x:c{}\"}}, \"p\": [{{\"q\": {}, \"r\": \
+             {{\"q\": {id}}}}}, {{\"@list\": [1, \"x\"]}}]}}",
+            id / 2,
+            id % 50,
+        )
+        .unwrap();
+    }
+    text.push_str(
+        "],\n\"@context\": {\"x\": \"http://e.x/\", \"@vocab\": \"x:\"}}\n",
+    );
+    let folder = Folder::new().await;
+    let output = folder.path("large.ttl");
+    let output = ["--output", output.to_str().unwrap()];
+    let peak = peak_in(&folder, "large.jsonld", &text, &output).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+    let made = folder.read("large.ttl").await;
+    assert_eq!(made.matches("x:label").count(), SUBJECTS);
 }
