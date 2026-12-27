@@ -4,7 +4,7 @@
 use {
     super::{
         aliases::Aliases,
-        error::{ContextError, ContextProblem},
+        copy::LocalCopy,
         reading::{Imports, Known, Reading, Step},
         tokens::Tokens,
     },
@@ -12,16 +12,11 @@ use {
         FormatBudget,
         FormatError,
         ProjectPrefixes,
-        SourceError,
         formats::store::Store,
     },
-    async_fs_io::AsyncFile,
     iri_rfc3987::{Iri, IriRef},
     rdf_jsonld_codec::JsonToken,
-    std::{
-        path::{Path, PathBuf},
-        pin::Pin,
-    },
+    std::pin::Pin,
     tokio::io::AsyncRead,
 };
 
@@ -102,7 +97,13 @@ impl<'a> Contexts<'a> {
             if is_context {
                 if let Step::Follow(iri) = reading.add(token) {
                     let known = std::mem::take(&mut reading.known);
-                    reading.known = self.follow(&iri, known, trail).await?;
+                    let known = self.follow(&iri, known, trail).await;
+                    reading.known = known.map_err(|error| {
+                        match trail {
+                            Some(_) => error,
+                            None => error.at(placed.start),
+                        }
+                    })?;
                 }
                 if reading.is_done() {
                     return Ok(Some(reading));
@@ -145,9 +146,9 @@ impl<'a> Contexts<'a> {
             }
             self.left -= 1;
             let trail = Trail { iri: &iri, before: trail };
-            self.copy(&path, known, &trail)
-                .await
-                .map_err(|error| Self::explain(error, &iri, path))
+            let copy = LocalCopy::new(&iri, &path);
+            let read = self.copy(copy, known, &trail).await;
+            read.map_err(|error| copy.explain(error))
         })
     }
 
@@ -165,61 +166,25 @@ impl<'a> Contexts<'a> {
         }
     }
 
-    /// Read the copy at `path`.
+    /// Read the `copy`.
     async fn copy(
         &mut self,
-        path: &Path,
+        copy: LocalCopy<'_>,
         known: Known,
         trail: &Trail<'_>,
     ) -> Result<Known, FormatError> {
         let reading = Reading::new(known.clone(), Imports::default());
-        let tokens = Tokens::new(Self::open(path).await?, self.budget);
+        let tokens = Tokens::new(copy.open().await?, self.budget);
         let reading = self.read(tokens, reading, Some(trail)).await?;
         let Some(mut reading) = reading else {
-            let problem = ContextProblem::NoContext { file: path.to_owned() };
-            return Err(Self::unusable(
-                trail.iri,
-                path.to_owned(),
-                problem,
-            ));
+            return Err(copy.without_context().into());
         };
         if let Some(imports) = reading.missed() {
-            let tokens = Tokens::new(Self::open(path).await?, self.budget);
+            let tokens = Tokens::new(copy.open().await?, self.budget);
             let again = Reading::new(known, imports);
             let again = self.read(tokens, again, Some(trail)).await?;
             reading = again.unwrap_or_default();
         }
         Ok(reading.known)
-    }
-
-    async fn open(path: &Path) -> Result<AsyncFile, FormatError> {
-        Ok(AsyncFile::open(path).await?)
-    }
-
-    /// An error in the copy itself says so. One in a copy that it leads to
-    /// says that already.
-    fn explain(
-        error: FormatError,
-        iri: &Iri<String>,
-        path: PathBuf,
-    ) -> FormatError {
-        let problem = match error {
-            FormatError::Read {
-                error: SourceError::JsonLd(error),
-                position,
-            } => ContextProblem::Json { file: path.clone(), error, position },
-            FormatError::Scratch(error) => ContextProblem::File(error),
-            other => return other,
-        };
-        Self::unusable(iri, path, problem)
-    }
-
-    fn unusable(
-        iri: &Iri<String>,
-        file: PathBuf,
-        problem: ContextProblem,
-    ) -> FormatError {
-        let iri = iri.as_str().to_owned();
-        Box::new(ContextError { iri, file, problem }).into()
     }
 }

@@ -40,9 +40,9 @@ use {
 /// labels of blank nodes, and no literal is changed.
 #[derive(Clone)]
 pub struct CanonicalFormatter {
-    sorter:            SorterHandle,
-    scratch:           PathBuf,
-    pub(super) budget: FormatBudget,
+    pub(super) sorter:  SorterHandle,
+    pub(super) scratch: PathBuf,
+    pub(super) budget:  FormatBudget,
 }
 
 impl CanonicalFormatter {
@@ -71,23 +71,29 @@ impl CanonicalFormatter {
         length: Option<u64>,
         (from, to): (Syntax, Syntax),
         project: &ProjectPrefixes,
-        CanonicalOptions { precedence, comments, base }: CanonicalOptions,
+        options: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
+        let CanonicalOptions { precedence, comments, base, needs_keyword } =
+            options;
         if !to.format().is_writable {
             return Err(FormatError::ReadOnly(to));
         }
         if base.is_some() && !from.format().takes_base() {
             return Err(FormatError::UnusedBase(from));
         }
-        for syntax in [from, to] {
-            if !syntax.format().is_convertible() {
-                return Err(FormatError::unconvertible(syntax));
-            }
-        }
+        Syntax::refuse_conversion((from, to))?;
         let budget = &self.budget;
-        let settings =
-            ReadSettings { length, budget, comments, base: base.as_ref() };
-        let mut source = Source::open(source, from, settings)?;
+        let settings = ReadSettings {
+            length,
+            budget,
+            comments,
+            base: base.as_ref(),
+            project,
+            sorter: &self.sorter,
+            scratch: &self.scratch,
+            needs_keyword,
+        };
+        let mut source = Source::open(source, from, settings).await?;
         let intake = self.intake((from, to), comments);
         let mut intake = Box::pin(intake).await?;
         let read = Self::read(&mut source, &mut intake);
@@ -225,8 +231,12 @@ impl CanonicalFormatter {
             budget: &self.budget,
             comments: Comments::Remove,
             base: None,
+            project,
+            sorter: &self.sorter,
+            scratch: &self.scratch,
+            needs_keyword: false,
         };
-        let mut source = Source::open(source, syntax, settings)?;
+        let mut source = Source::open(source, syntax, settings).await?;
         let limit = self.budget.name_bytes();
         let mut prefixes =
             PrefixCollector::open(&self.sorter, limit, Syntax::Turtle).await?;

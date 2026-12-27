@@ -87,8 +87,7 @@ pub(crate) trait Reporter: Send {
         }
     }
 
-    /// What the reader found. Statements can be missing, so these are
-    /// warnings.
+    /// What the reader found. It is a warning if statements can be missing.
     fn source(
         &mut self,
         remarks: &[SourceRemark],
@@ -96,8 +95,13 @@ pub(crate) trait Reporter: Send {
         async move {
             for remark in remarks {
                 let line = remark.position().map(DocumentPosition::line);
-                self.report(Remark::warning(line, remark.to_string()))
-                    .await?;
+                let text = remark.to_string();
+                let remark = if remark.is_warning() {
+                    Remark::warning(line, text)
+                } else {
+                    Remark::note(line, text)
+                };
+                self.report(remark).await?;
             }
             Ok(())
         }

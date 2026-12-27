@@ -4,7 +4,13 @@ use {
     crate::DocumentBase,
     iri_rfc3987::Iri,
     rdf_canonical_form::OrderingLimits,
-    rdf_jsonld_codec::JsonTokenReader,
+    rdf_jsonld_codec::{
+        DataLoss,
+        IntegerForm,
+        JsonTokenReader,
+        RdfDirection,
+        ReadOptions,
+    },
     rdf_n3_codec::{N3TokenReader, RelativeIris},
     rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
@@ -156,13 +162,34 @@ impl FormatBudget {
         &self,
         source: R,
     ) -> JsonTokenReader<R> {
+        JsonTokenReader::new(source, self.json_limits())
+    }
+
+    /// The options of the reader for a document in JSON-LD.
+    pub(crate) fn json_ld_reader(
+        &self,
+        base: Option<&DocumentBase>,
+        data_loss: DataLoss,
+    ) -> ReadOptions {
+        ReadOptions {
+            base: base.map(|base| base.as_iri().clone()),
+            // Nothing is rounded, and a direction is not dropped.
+            integers: IntegerForm::Digits,
+            rdf_direction: Some(RdfDirection::DirLangString),
+            data_loss,
+            ignored_indexes: true,
+            limits: self.json_limits(),
+            ..ReadOptions::new(Self::scope())
+        }
+    }
+
+    fn json_limits(&self) -> rdf_jsonld_codec::ReadLimits {
         let window = rdf_jsonld_codec::MemoryBudget::new(Self::READER_BYTES);
-        let limits = rdf_jsonld_codec::ReadLimits::default()
+        rdf_jsonld_codec::ReadLimits::default()
             .with_max_value_bytes(self.event_bytes)
             .with_max_depth(Self::nonzero(Self::MAX_ELEMENT_DEPTH))
             .with_memory_budget(window)
-            .expect("the reader's budget is above its minimum");
-        JsonTokenReader::new(source, limits)
+            .expect("the reader's budget is above its minimum")
     }
 
     /// The configuration of the reader for the RDFa in a web page.

@@ -16,6 +16,14 @@ pub enum SourceRemark {
         /// Where the first one starts.
         first: DocumentPosition,
     },
+    /// The document has indexes. JSON-LD says that they mean nothing, so no
+    /// statement has them.
+    IgnoredIndexes {
+        /// How many there are.
+        count: u64,
+        /// Where the first one is.
+        first: DocumentPosition,
+    },
 }
 
 impl SourceRemark {
@@ -24,8 +32,14 @@ impl SourceRemark {
     pub const fn position(&self) -> Option<DocumentPosition> {
         match self {
             Self::NoStatements => None,
-            Self::JsonLdScripts { first, .. } => Some(*first),
+            Self::JsonLdScripts { first, .. } |
+            Self::IgnoredIndexes { first, .. } => Some(*first),
         }
+    }
+
+    /// Whether statements can be missing.
+    pub(crate) const fn is_warning(&self) -> bool {
+        !matches!(self, Self::IgnoredIndexes { .. })
     }
 }
 
@@ -39,6 +53,19 @@ impl fmt::Display for SourceRemark {
                 f.write_str(
                     "the JSON-LD in this script is not read; graphfmt reads \
                      only the RDFa of a page",
+                )
+            },
+            Self::IgnoredIndexes { count: 1, .. } => {
+                f.write_str(
+                    "this index is left out, because it is no part of the \
+                     graph",
+                )
+            },
+            Self::IgnoredIndexes { count, .. } => {
+                write!(
+                    f,
+                    "{count} indexes are left out, of which this is the \
+                     first, because they are no part of the graph"
                 )
             },
             Self::JsonLdScripts { count, .. } => {

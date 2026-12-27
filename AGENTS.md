@@ -29,7 +29,8 @@ JSON-LD (`src/formats/jsonld`) is formatted as JSON: `JsonTokenReader`
 (rdf-jsonld-codec) → `Arranger`, which sorts the members of each object and the top
 `@graph` in a `Log` → `Walk` → `JsonLayout` (rdf-jsonld-codec) → `Digest`, which
 compares the new text with the source → `DocumentSink`. The log and long sorts are
-on disk.
+on disk. To convert it (`src/formats/jsonld/convert`), `JsonLdSource` is a reader like those
+of the other formats, on the `JsonLdReader` of the codec.
 
 `--fibo` (`src/formatter.rs`): `RdfXmlReader` (rdf-xml-codec) → `LiteralNormaliser` → `OrderingStage`
 (rdf-canonical-form, sorted on disk when large) → `DocumentWriter`
@@ -108,7 +109,7 @@ VS Code, as CI does.
 
 Some tests are slow and need a release build. The first formats all of FIBO at
 a pinned commit in both layouts, also with its statements in random orders; the
-second measures memory. The third and the fourth format the documents of
+second measures memory. The others format or convert the documents of
 the W3C tests.
 
 ```sh
@@ -120,6 +121,8 @@ cargo test --release --test memory -- --ignored --nocapture
 GRAPHFMT_W3C_DIR=target/w3c cargo test --test w3c -- --ignored --nocapture
 ./.scripts/fetch-n3.sh target/n3
 GRAPHFMT_N3_DIR=target/n3 cargo test --test w3c_n3 -- --ignored --nocapture
+./.scripts/fetch-jsonld.sh target/jsonld
+GRAPHFMT_JSONLD_DIR=target/jsonld cargo test --test w3c_jsonld -- --ignored --nocapture
 ```
 
 `tests/fixtures/form1/out` is the canonical form of `tests/fixtures/form1/in`.

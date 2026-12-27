@@ -15,6 +15,9 @@ use {
 
 const TURTLE: &str = include_str!("fixtures/form1/in/design.ttl");
 const TURTLE_FORMATTED: &str = include_str!("fixtures/form1/out/design.ttl");
+const JSON_LD: &str = r#"{"@id": "http://e.x/a#a",
+"http://e.x/a#b": 1, "@index": "1"}"#;
+const RELATIVE_JSON: &str = r#"{"@id": "a", "http://e.x/a#b": 1}"#;
 const TURTLE_IN_XML: &str = include_str!("fixtures/convert/shop.rdf");
 const RELATIVE_XML: &str = r#"<rdf:RDF xmlns:e="http://e.x/"
     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -763,6 +766,7 @@ async fn a_conversion_agrees_with_the_command() {
         ("b.ttl", unnamed, "rdf-xml", "b-new.rdf"),
         ("c.xml", TURTLE_IN_XML, "turtle", "c-new.ttl"),
         ("d.html", page, "turtle", "d-new.ttl"),
+        ("e.jsonld", JSON_LD, "turtle", "e-new.ttl"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let made = editor.ask("graphfmt/convert", params).await.unwrap();
@@ -817,6 +821,21 @@ async fn a_conversion_that_fails_says_why() {
             "address",
         ),
         ("b.rdf", RELATIVE_XML, "turtle", -32803, "address"),
+        (
+            "a.jsonld",
+            RELATIVE_JSON,
+            "turtle",
+            -32803,
+            "address",
+        ),
+        (
+            "a.jsonld",
+            "{\"@id\": \"urn:a\", \"b\": 1}",
+            "turtle",
+            -32803,
+            "\"b\"",
+        ),
+        ("a.ttl", "", "json-ld", -32602, "'json-ld'"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let error = editor.ask("graphfmt/convert", params).await.unwrap_err();

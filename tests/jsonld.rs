@@ -300,18 +300,16 @@ async fn a_json_file_with_a_keyword_at_its_top_is_json_ld() {
 }
 
 #[tokio::test]
-async fn conversion_and_an_address_are_refused() {
+async fn what_makes_no_json_ld_is_refused() {
     let folder = repository(&[
         ("a.jsonld", "{\"@id\": \"urn:a\"}"),
         ("a.ttl", "<urn:a> <urn:b> <urn:c> .\n"),
     ])
     .await;
+    let refused = folder.run(&["a.ttl", "--output", "b.jsonld"], "").await;
     let message =
-        "error: graphfmt formats JSON-LD files, but cannot convert them yet\n";
-    for (from, to) in [("a.jsonld", "b.ttl"), ("a.ttl", "b.jsonld")] {
-        let refused = folder.run(&[from, "--output", to], "").await;
-        assert_eq!(refused, ran(2, "", &format!("{from}: {message}")));
-    }
+        "a.ttl: error: graphfmt cannot convert other formats to JSON-LD yet\n";
+    assert_eq!(refused, ran(2, "", message));
     let base = ["--base", "https://example.com/a", "a.jsonld"];
     let refused = folder.run(&base, "").await;
     assert_eq!(refused.code, 2, "{refused:?}");

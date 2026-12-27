@@ -101,6 +101,15 @@ impl Failure {
                     "page",
                 )
             },
+            SourceError::JsonLd(_) => {
+                (
+                    format!(
+                        "\"{iri}\" is only a part of an address, and the \
+                         address of the file is not known; if you know it"
+                    ),
+                    "file",
+                )
+            },
             SourceError::Rdfa(_) => {
                 (
                     format!(

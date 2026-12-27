@@ -66,7 +66,12 @@ impl Canonical {
 
     const fn options(comments: Comments) -> CanonicalOptions {
         let precedence = PrefixPrecedence::DocumentFirst;
-        CanonicalOptions { comments, precedence, base: None }
+        CanonicalOptions {
+            comments,
+            precedence,
+            base: None,
+            needs_keyword: false,
+        }
     }
 
     /// Format a document as the command does by default. Returns the comments

@@ -4,6 +4,7 @@ use {
     crate::{DocumentSink, FormatError, SourceError},
     async_fs_io::{AsyncFile, FsError},
     std::{
+        borrow::BorrowMut,
         io::{self, SeekFrom},
         path::{Path, PathBuf},
         pin::Pin,
@@ -18,6 +19,7 @@ pub(in crate::formats) struct Store {
     // bounded: `IN_MEMORY` bytes and one part.
     end:     Vec<u8>,
     start:   Option<AsyncFile>,
+    length:  u64,
 }
 
 impl Store {
@@ -29,8 +31,12 @@ impl Store {
             scratch: scratch.to_owned(),
             end:     Vec::new(),
             start:   None,
+            length:  0,
         }
     }
+
+    /// Its bytes.
+    pub(in crate::formats) const fn len(&self) -> u64 { self.length }
 
     /// A store with all of `source`. `failed` tells which error it is when
     /// `source` cannot be read.
@@ -57,6 +63,7 @@ impl Store {
         part: &[u8],
     ) -> Result<(), FsError> {
         self.end.extend_from_slice(part);
+        self.length += part.len() as u64;
         if self.end.len() < Self::IN_MEMORY {
             return Ok(());
         }
@@ -74,16 +81,25 @@ impl Store {
     /// Read it from the start. Nothing may be added after this.
     pub(in crate::formats) async fn read(
         &mut self,
-    ) -> Result<StoreReader<'_>, FsError> {
+    ) -> Result<StoreReader<&mut Self>, FsError> {
+        self.rewind().await?;
+        Ok(StoreReader::new(self))
+    }
+
+    /// The same for a reader that owns the store.
+    pub(in crate::formats) async fn into_reader(
+        mut self,
+    ) -> Result<StoreReader<Self>, FsError> {
+        self.rewind().await?;
+        Ok(StoreReader::new(self))
+    }
+
+    async fn rewind(&mut self) -> Result<(), FsError> {
         if let Some(file) = &mut self.start {
             file.flush().await?;
             file.seek(SeekFrom::Start(0)).await?;
         }
-        Ok(StoreReader {
-            start:      self.start.as_mut(),
-            end:        &self.end,
-            has_waited: false,
-        })
+        Ok(())
     }
 
     /// Send everything to `sink`.
@@ -107,38 +123,57 @@ impl Store {
 
 /// Reads a [`Store`]. It lets other tasks run between two parts, so that a
 /// formatter can be stopped.
-pub(in crate::formats) struct StoreReader<'a> {
-    start:      Option<&'a mut AsyncFile>,
-    end:        &'a [u8],
+pub(in crate::formats) struct StoreReader<S> {
+    store:      S,
+    is_at_end:  bool,
+    /// What was read of the end.
+    count:      usize,
     has_waited: bool,
 }
 
-impl AsyncRead for StoreReader<'_> {
+impl<S> StoreReader<S> {
+    const fn new(store: S) -> Self {
+        Self {
+            store,
+            is_at_end: false,
+            count: 0,
+            has_waited: false,
+        }
+    }
+
+    pub(in crate::formats) fn into_store(self) -> S { self.store }
+}
+
+impl<S: BorrowMut<Store> + Unpin> AsyncRead for StoreReader<S> {
     fn poll_read(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
         buffer: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
-        if let Some(file) = &mut self.start {
+        let this = &mut *self;
+        let store = this.store.borrow_mut();
+        if !this.is_at_end &&
+            let Some(file) = &mut store.start
+        {
             let before = buffer.filled().len();
-            let read = Pin::new(&mut **file).poll_read(context, buffer);
+            let read = Pin::new(file).poll_read(context, buffer);
             let is_done = matches!(read, Poll::Ready(Ok(()))) &&
                 buffer.filled().len() == before &&
                 buffer.remaining() > 0;
             if !is_done {
                 return read;
             }
-            self.start = None;
         }
-        if !std::mem::replace(&mut self.has_waited, true) {
+        this.is_at_end = true;
+        if !std::mem::replace(&mut this.has_waited, true) {
             context.waker().wake_by_ref();
             return Poll::Pending;
         }
-        self.has_waited = false;
-        let size = self.end.len().min(buffer.remaining()).min(Store::PART / 2);
-        let (part, rest) = self.end.split_at(size);
-        buffer.put_slice(part);
-        self.end = rest;
+        this.has_waited = false;
+        let rest = &store.end[this.count..];
+        let size = rest.len().min(buffer.remaining()).min(Store::PART / 2);
+        buffer.put_slice(&rest[..size]);
+        this.count += size;
         Poll::Ready(Ok(()))
     }
 }

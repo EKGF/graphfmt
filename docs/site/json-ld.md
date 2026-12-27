@@ -1,6 +1,6 @@
 ---
 title: "JSON-LD"
-description: "How graphfmt formats JSON-LD files: your context, names and values stay, in one order and one layout."
+description: "How graphfmt formats JSON-LD files, with your context, names and values, and converts them to Turtle, TriG, N-Triples, N-Quads and RDF/XML."
 permalink: /json-ld/
 nav_order: 8
 grapharch:
@@ -61,6 +61,8 @@ You have this in `shop.jsonld`:
 [JSON-LD](https://www.w3.org/TR/json-ld11/) is a graph written as JSON. Its context says what
 the names mean.
 
+You can also [convert it](#convert-json-ld) to Turtle and the other formats.
+
 ## What stays
 
 graphfmt keeps **the shape that you gave the document**, because programs may read the file as
@@ -111,7 +113,7 @@ for the same address, the nearest one counts. A copy can name other contexts, wh
 line of their own. If graphfmt needs a copy that is not there, or is not a context, it stops:
 
 ```text
-shop.jsonld: error: cannot use the local copy of the context <https://example.com/shop/v1>: /home/ada/shop/contexts/shop-v1.jsonld has no @context at its top
+shop.jsonld:1:15: error: cannot use the context <https://example.com/shop/v1>: /home/ada/shop/contexts/shop-v1.jsonld has no @context at its top
 ```
 
 The document itself does not change: it keeps the address.
@@ -155,7 +157,74 @@ namespaces`](namespaces.md) leave `.json` files alone.
 Before graphfmt writes a file, it reads the new text again and compares it with yours. Only the
 two orders above may differ. If anything else does, it stops, and the file stays as it was.
 
+## Convert JSON-LD
+
+```sh
+graphfmt shop.jsonld --output shop.ttl
+```
+
+`shop.ttl` then has the graph of [the example above](#json-ld):
+
+```turtle
+PREFIX shop: <http://example.com/shop#>
+PREFIX schema: <http://schema.org/>
+
+shop:cup a shop:Product ;
+    shop:price 6 ;
+    schema:name "Cup" ;
+.
+
+shop:teapot a shop:Product ;
+    shop:label "Theepot"@nl ;
+    shop:price 4.05E1 ;
+    schema:keywords ( "kitchen" "tea" ) ;
+    schema:name "Teapot" ;
+.
+```
+
+The new file can be Turtle, TriG, N-Triples, N-Quads or RDF/XML, and `shop.jsonld` stays as it
+is. All that is on the page [Convert a file](convert.md) goes for JSON-LD too.
+
+- **Named graphs** need TriG or N-Quads.
+- **Numbers** are what JSON-LD says that they are. A number with a point or an exponent is a
+  floating-point number: `40.50` becomes `4.05E1`. If you want a decimal number, say so in the
+  context, `"price": {"@type": "xsd:decimal"}`, and write the value as a string, `"40.50"`. Whole
+  numbers keep all their digits.
+- **`@direction`** becomes the base direction of RDF 1.2. Many programs do not know that yet.
+- **`@index`** has no place in a graph. JSON-LD says so, and graphfmt tells you in a note how
+  many indexes it left out.
+- **Relative IRIs** need the address of the document. If it has no `@base`, give the address with
+  [`--base`](usage.md#relative-iris).
+
+### Contexts that are not in the file
+
+To convert a file, graphfmt has to know every context. For one that is only an address, it needs
+[your copy](#contexts-with-an-address). If there is none, the error has the line for your
+`.namespaces` file:
+
+```text
+shop.jsonld:2:15: error: cannot use the context <https://example.com/shop/v1>: graphfmt does not fetch it; save it as a file, and name that in a .namespaces file, as in: @context https://example.com/shop/v1 contexts/v1.jsonld
+```
+
+### What is not converted
+
+JSON-LD programs silently leave out what they cannot use. graphfmt stops instead, tells you the
+line, and writes no file:
+
+- **A name that the context does not know**, often a typing error:
+
+  ```text
+  shop.jsonld:9:7: error: the context gives no meaning to "pirce", so this would be lost; give each name an IRI in the context, or null if it is no data
+  ```
+
+- **Triple terms**, `@triple`. JSON-LD 1.1 has none.
+- **A graph without statements**, `"@graph": []` beside an `@id`.
+- **A blank node as a property**, such as `"_:size": 3`. RDF does not allow it.
+- **IRIs and language tags that are not valid**, and the same name twice in one object.
+- **One node longer than 16 MiB**, with all that is nested in it. The file itself can have any
+  length.
+
 ## What does not work
 
-- **Converting** from or to JSON-LD. We [plan that](planned.md).
+- **Converting** other formats to JSON-LD. We [plan that](planned.md).
 - **`graphfmt namespaces`** does not read `.jsonld` files.

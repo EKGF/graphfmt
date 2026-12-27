@@ -81,6 +81,9 @@ jobs:
       - run: ./.scripts/fetch-n3.sh "$RUNNER_TEMP/n3"
       - name: Format the documents of the W3C tests for Notation3
         run: GRAPHFMT_N3_DIR="$RUNNER_TEMP/n3" cargo test --locked --release --test w3c_n3 -- --ignored --nocapture
+      - run: ./.scripts/fetch-jsonld.sh "$RUNNER_TEMP/jsonld"
+      - name: Convert the documents of the W3C tests for JSON-LD
+        run: GRAPHFMT_JSONLD_DIR="$RUNNER_TEMP/jsonld" cargo test --locked --release --test w3c_jsonld -- --ignored --nocapture
       - name: Measure the memory for large documents
         run: cargo test --locked --release --test memory -- --ignored --nocapture
 

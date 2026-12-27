@@ -54,6 +54,6 @@ pub(crate) use {
     writer::Writer,
 };
 pub use {
-    jsonld::{ContextError, ContextProblem},
+    jsonld::{ContextError, ContextProblem, UnmappedNames},
     remark::SourceRemark,
 };

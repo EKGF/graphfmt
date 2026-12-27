@@ -221,6 +221,8 @@ mod tests {
         );
         assert!(!Syntax::N3.format().is_target());
         assert!(!Syntax::N3.format().is_convertible());
+        assert!(!Syntax::JsonLd.format().is_target());
+        assert!(Syntax::JsonLd.format().is_convertible());
         assert!(!Format { is_writable: false, ..format }.is_target());
     }
 

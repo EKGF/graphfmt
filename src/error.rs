@@ -5,7 +5,16 @@ use {
         ExitCode,
         Omissions,
         Syntax,
-        formats::{ContextError, jsonld, lines, n3, rdf_xml, rdfa, turtle},
+        formats::{
+            ContextError,
+            UnmappedNames,
+            jsonld,
+            lines,
+            n3,
+            rdf_xml,
+            rdfa,
+            turtle,
+        },
     },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
@@ -73,7 +82,8 @@ impl SourceError {
             Self::Turtle(error) => turtle::unresolved(error),
             Self::RdfXml(error) => rdf_xml::unresolved(error),
             Self::Rdfa(error) => rdfa::unresolved(error),
-            Self::Lines(_) | Self::N3(_) | Self::JsonLd(_) => None,
+            Self::JsonLd(error) => jsonld::unresolved(error),
+            Self::Lines(_) | Self::N3(_) => None,
         }
     }
 }
@@ -114,8 +124,8 @@ pub enum FormatError {
          graphfmt formats it but does not convert it"
     )]
     NoGraph(Syntax),
-    /// The format is only formatted for now.
-    #[error("graphfmt formats {0} files, but cannot convert them yet")]
+    /// The format cannot be made from another one for now.
+    #[error("graphfmt cannot convert other formats to {0} yet")]
     NoConversion(Syntax),
     /// A base was given for a format that has no use for one.
     #[error(
@@ -188,9 +198,37 @@ pub enum FormatError {
          other keyword at its top. If it is JSON-LD, add --syntax json-ld"
     )]
     NoJsonLd,
-    /// The local copy of a context that the document names is not usable.
-    #[error(transparent)]
-    Context(#[from] Box<ContextError>),
+    /// A context that the document has only the address of is not usable.
+    #[error("{error}")]
+    Context {
+        /// Why.
+        #[source]
+        error:    ContextError,
+        /// Where the document has its address.
+        position: Option<DocumentPosition>,
+    },
+    /// A JSON-LD document has no base here, although it was given one.
+    #[error(
+        "\"{iri}\" is only a part of an address, and \"@base\": null in the \
+         document says that it has none; write the full IRI"
+    )]
+    NoBase {
+        /// The relative IRI.
+        iri:      String,
+        /// Where it is.
+        position: Option<DocumentPosition>,
+    },
+    /// JSON-LD drops a member with a name that the context does not know.
+    #[error(
+        "the context gives no meaning to {names}, so this would be lost; give \
+         each name an IRI in the context, or null if it is no data"
+    )]
+    UnmappedNames {
+        /// The names.
+        names:    UnmappedNames,
+        /// Where the first one is.
+        position: Option<DocumentPosition>,
+    },
     /// The comments on the prefixes of the document are too long.
     #[error("the comments on prefixes take more than {limit} bytes")]
     PrefixComments {
@@ -217,8 +255,25 @@ impl From<SorterError> for FormatError {
     }
 }
 
+impl From<ContextError> for FormatError {
+    fn from(error: ContextError) -> Self {
+        Self::Context { error, position: None }
+    }
+}
+
 impl FormatError {
-    /// Why a document in `syntax` does not become one in another format.
+    /// The error with the place of the context in the document.
+    pub(crate) fn at(self, position: DocumentPosition) -> Self {
+        match self {
+            Self::Context { error, .. } => {
+                Self::Context { error, position: Some(position) }
+            },
+            other => other,
+        }
+    }
+
+    /// Why a document in `syntax` does not become one in another format, or
+    /// another format does not become `syntax`.
     pub(crate) const fn unconvertible(syntax: Syntax) -> Self {
         match syntax {
             Syntax::JsonLd => Self::NoConversion(syntax),
@@ -239,9 +294,11 @@ impl FormatError {
     #[must_use]
     pub const fn position(&self) -> Option<DocumentPosition> {
         match self {
-            Self::Read { position, .. } | Self::Changed { position } => {
-                *position
-            },
+            Self::Read { position, .. } |
+            Self::Changed { position } |
+            Self::Context { position, .. } |
+            Self::NoBase { position, .. } |
+            Self::UnmappedNames { position, .. } => *position,
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } => Some(*position),
             _ => None,
@@ -266,8 +323,10 @@ impl FormatError {
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
-            Self::Context(error) => error.exit_code(),
-            Self::RepeatedName { .. } | Self::NoJsonLd => ExitCode::Parse,
+            Self::Context { error, .. } => error.exit_code(),
+            Self::RepeatedName { .. } |
+            Self::NoBase { .. } |
+            Self::NoJsonLd => ExitCode::Parse,
             Self::ReadOnly(_) |
             Self::NoGraph(_) |
             Self::NoConversion(_) |
@@ -298,6 +357,7 @@ impl FormatError {
             Self::EmptyGraph { .. } |
             Self::LostComments { .. } |
             Self::Changed { .. } |
+            Self::UnmappedNames { .. } |
             Self::Omissions { .. } => ExitCode::Form,
         }
     }
