@@ -118,7 +118,9 @@ impl PreparedDocument {
                 let top = Top::new(self.syntax)
                     .ok_or(FormatError::ReadOnly(self.syntax))?;
                 let count = self.kept;
-                Self::write_lines(*lines, comments, top, count, sink).await?;
+                let written =
+                    Self::write_lines(*lines, comments, top, count, sink);
+                Box::pin(written).await?;
                 return Ok(Vec::new());
             },
         };

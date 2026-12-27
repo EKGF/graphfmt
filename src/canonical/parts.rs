@@ -14,6 +14,9 @@ use {
 };
 
 /// The parts of a document, in no order yet.
+///
+/// What the lines wait for is boxed, so that the other formats need no stack
+/// for it.
 pub(super) enum Parts {
     /// For a format in which the statements of a subject stand together.
     Subjects(Box<OrderingStage>),
@@ -34,7 +37,7 @@ impl Parts {
     ) -> Result<(), FormatError> {
         match self {
             Self::Subjects(stage) => Ok(stage.insert_quad(quad).await?),
-            Self::Lines(lines) => lines.insert(quad).await,
+            Self::Lines(lines) => Box::pin(lines.insert(quad)).await,
         }
     }
 
@@ -44,7 +47,7 @@ impl Parts {
     ) -> Result<(), FormatError> {
         match self {
             Self::Subjects(stage) => Ok(stage.declare_graph(graph).await?),
-            Self::Lines(lines) => lines.declare_graph(&graph).await,
+            Self::Lines(lines) => Box::pin(lines.declare_graph(&graph)).await,
         }
     }
 
@@ -58,7 +61,9 @@ impl Parts {
             Self::Subjects(stage) => {
                 Ok(stage.comment_in(graph, place, comment).await?)
             },
-            Self::Lines(lines) => lines.comment(graph, place, comment).await,
+            Self::Lines(lines) => {
+                Box::pin(lines.comment(graph, place, comment)).await
+            },
         }
     }
 

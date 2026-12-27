@@ -107,7 +107,7 @@ impl CanonicalFormatter {
             .resolve(source.prefixes(), project, precedence)
             .await?;
         Ok(PreparedDocument {
-            parts: stage.finish().await?,
+            parts: Box::pin(stage.finish()).await?,
             prefixes: resolution,
             renames,
             version,
@@ -163,7 +163,7 @@ impl CanonicalFormatter {
         let (sorter, limits) = (self.sorter.clone(), self.budget.ordering());
         if to.has_lines() {
             let lines = LineSorter::open(&sorter, limits, (from, to));
-            return Ok(Parts::Lines(Box::new(lines.await?)));
+            return Ok(Parts::Lines(Box::new(Box::pin(lines).await?)));
         }
         let stage = if to.format().has_named_graphs {
             OrderingStage::open_dataset(sorter, limits).await?
