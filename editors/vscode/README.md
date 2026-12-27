@@ -63,11 +63,27 @@ graphfmt does not switch this on for you. For Turtle, add these lines to your `s
 }
 ```
 
-For the other formats, add the same lines for `"[trig]"`, `"[ntriples]"`, `"[nquads]"` or `"[n3]"`. For RDF/XML, add them for `"[xml]"`, the language that VS Code gives to `.rdf` and
+For the other formats, add the same lines for `"[trig]"`, `"[ntriples]"`, `"[nquads]"`, `"[n3]"` or `"[jsonld]"`. For RDF/XML, add them for `"[xml]"`, the language that VS Code gives to `.rdf` and
 `.owl` files. graphfmt never touches other XML files.
-For JSON-LD, add them for `"[json]"`, the language that VS Code gives to `.jsonld` files, without
-`editor.defaultFormatter`: graphfmt does not format other JSON files. If you have another formatter for those,
-leave out `editor.defaultFormatter`; VS Code then asks which one to use.
+If you have another formatter for those, leave out `editor.defaultFormatter`; VS Code then asks
+which one to use.
+
+The lines for `"[jsonld]"` change nothing for `package.json` and your other JSON files.
+
+## JSON-LD is a language of its own
+
+VS Code itself takes `.jsonld` files for JSON. With this extension their language is JSON-LD. They
+keep the colours of JSON, and you can still fold them. But what VS Code does only for JSON is gone for
+these files: the outline, the checks with a JSON schema, the warning for a name that is twice in
+one object, and your settings for `"[json]"`. graphfmt marks errors in the syntax, and refuses to format
+an object with the same name twice.
+
+If the status bar shows another language than JSON-LD for these files, another extension or a
+setting of yours chose it. Add this line to your `settings.json`:
+
+```json
+"files.associations": { "*.jsonld": "jsonld" }
+```
 
 ## Settings
 
@@ -87,7 +103,7 @@ The version of the extension is the version of the graphfmt in it. If your team 
 ## Good to know
 
 - **Other extensions.** graphfmt works beside the extensions that colour Turtle or complete terms.
-  It has no colours of its own.
+  It has no colours of its own; JSON-LD has those of JSON.
 - **Line ends.** graphfmt ends lines with LF on every system, so the extension changes a file with
   CRLF. If Git brings CRLF back on Windows (`core.autocrlf`), add
   `*.ttl text eol=lf` to your `.gitattributes`, and the same for `*.n3`, `*.rdf` and `*.owl`.
