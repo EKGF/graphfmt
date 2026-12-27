@@ -124,6 +124,7 @@ impl PreparedDocument {
                 writer.comment_at_end(&comment)?;
             }
             writer.end_graph(&block)?;
+            Self::drain(&mut writer, &mut body).await?;
         }
         for comment in strays {
             writer.comment_at_end(&comment)?;
@@ -182,9 +183,18 @@ impl PreparedDocument {
     ) -> Result<(), FormatError> {
         while let Some(subject) = graph.next_subject().await? {
             writer.subject(&subject)?;
-            if writer.is_full() {
-                body.push(&writer.take()).await?;
-            }
+            Self::drain(writer, body).await?;
+        }
+        Ok(())
+    }
+
+    /// Move the text to `body` when the writer is full.
+    async fn drain(
+        writer: &mut Output<'_>,
+        body: &mut Body<'_>,
+    ) -> Result<(), FormatError> {
+        if writer.is_full() {
+            body.push(&writer.take()).await?;
         }
         Ok(())
     }
@@ -220,9 +230,7 @@ impl PreparedDocument {
         if let Some(mut end) = comments.sorted().await? {
             while let Some(comment) = end.next().await? {
                 writer.comment_at_end(&comment)?;
-                if writer.is_full() {
-                    body.push(&writer.take()).await?;
-                }
+                Self::drain(writer, body).await?;
             }
             end.close().await?;
         }

@@ -173,3 +173,18 @@ async fn a_large_dataset_is_sorted_on_disk() {
     let peak = peak("large.trig", &trig(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
+
+/// No subject comes between the graphs, so the text has to go to disk after
+/// each graph too. The long names make much text of few graphs.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn many_empty_graphs_are_not_kept_in_memory() {
+    const CEILING_KIB: u64 = 512 * 1024;
+    let long = "long".repeat(500);
+    let mut text = String::new();
+    for id in 0..SUBJECTS {
+        writeln!(text, "<http://e.x/{long}/{id}/> {{}}").unwrap();
+    }
+    let peak = peak("graphs.trig", &text, &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
