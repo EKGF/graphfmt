@@ -13,11 +13,16 @@
   back. A file with named graphs has no place in those two, so that is an error with exit
   code 4, and no graph is ever dropped. See
   [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#trig).
+- **N-Triples and N-Quads.** graphfmt formats `.nt` and `.nq` files, and converts them to
+  every other format and back. Every line has the canonical form that RDF 1.2 defines, and
+  the lines are sorted. See
+  [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#n-triples-and-n-quads).
+- `graphfmt namespaces` reads `.trig`, `.nt` and `.nq` files too.
 - **Comments stay with their node.** If shared blank nodes said exactly the same and
   only their comments differed, each run could swap those comments, and `--check` kept
   failing. For such nodes the numbers behind the labels, `-2` and up, can change once.
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
-  an HTML or XHTML page as Turtle or RDF/XML. The page stays as it is. `--base` tells the
+  an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
   it does not read, or no RDFa. See
   [Convert a file](https://ekgf.org/graphfmt/convert/#get-the-graph-of-a-web-page).
@@ -36,10 +41,11 @@
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
 - **Long strings and many comments.** Turtle and TriG files with a string of a megabyte or
   more, and then very many comments, are formatted much faster.
-- **An extension for VS Code** formats Turtle, TriG, RDF/XML and Notation3 files and marks
-  errors while you type. graphfmt is inside, and it has an icon: a semicolon made of
-  two connected nodes. See [Editors](https://ekgf.org/graphfmt/editors/).
-- **Convert in VS Code.** *graphfmt: Convert to…* shows a Turtle, TriG or RDF/XML file or
+- **An extension for VS Code** formats Turtle, TriG, N-Triples, N-Quads, RDF/XML and
+  Notation3 files and marks errors while you type. graphfmt is inside, and it has an
+  icon: a semicolon made of two connected nodes. See
+  [Editors](https://ekgf.org/graphfmt/editors/).
+- **Convert in VS Code.** *graphfmt: Convert to…* shows a graph file or
   the RDFa of a web page in another format, as a new document. Other editors can do the
   same with two requests of `graphfmt lsp`. See
   [Editors](https://ekgf.org/graphfmt/editors/#convert-in-an-editor).

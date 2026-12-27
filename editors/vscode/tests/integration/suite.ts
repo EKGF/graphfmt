@@ -157,7 +157,7 @@ const fake: Test[] = [
     },
   ],
   [
-    'Turtle, TriG, RDF/XML and Notation3 are formatted, saved or not, with the default settings',
+    'the files of each format are formatted, saved or not, with the default settings',
     async () => {
       const languageIds = {
         'a.ttl': 'turtle',
@@ -165,13 +165,15 @@ const fake: Test[] = [
         'c.owl': 'turtle',
         'd.n3': 'n3',
         'e.trig': 'trig',
+        'f.nt': 'ntriples',
+        'g.nq': 'nquads',
       };
       for (const [name, languageId] of Object.entries(languageIds)) {
         const document = await open(name);
         assert.equal(document.languageId, languageId, name);
         assert.deepEqual(await told(document), { initial: DEFAULTS, languageId });
       }
-      for (const language of ['turtle', 'trig', 'n3']) {
+      for (const language of ['turtle', 'trig', 'ntriples', 'nquads', 'n3']) {
         const unsaved = await workspace.openTextDocument({ language, content: 'x' });
         assert.equal((await told(unsaved))['languageId'], language);
       }
@@ -289,7 +291,14 @@ const real: Test[] = [
   [
     'the graphfmt in the extension formats each syntax as the command does',
     async () => {
-      for (const name of ['order.ttl', 'graphs.trig', 'entities.rdf', 'entities.owl', 'rules.n3']) {
+      for (const name of [
+        'order.ttl',
+        'graphs.trig',
+        'orders.nq',
+        'entities.rdf',
+        'entities.owl',
+        'rules.n3',
+      ]) {
         const formatted = await formatAndSave(name);
         assert.equal(
           formatted.toString(),

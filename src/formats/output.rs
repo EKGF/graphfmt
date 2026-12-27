@@ -9,7 +9,7 @@ use {
     rdf_xml_codec::Form1Writer,
 };
 
-/// The writer of any format.
+/// The writer of any format in which subjects stand together.
 pub(crate) enum Output<'a> {
     /// Turtle or TriG.
     Turtle(DocumentWriter<'a>),
@@ -40,6 +40,9 @@ impl<'a> Output<'a> {
             },
             Syntax::RdfXml => Self::RdfXml(Form1Writer::new(prefixes)?),
             Syntax::N3 => return Err(FormatError::NoGraph(syntax)),
+            Syntax::NTriples | Syntax::NQuads => {
+                unreachable!("`LinesWriter` writes lines")
+            },
             Syntax::Html | Syntax::Xhtml => {
                 return Err(FormatError::ReadOnly(syntax));
             },

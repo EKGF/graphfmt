@@ -50,7 +50,8 @@ otherwise: the reader of the format → PrefixCollector → OrderingStage
 A document goes from any reader through one stream of statements to any writer, so a
 conversion gives the same bytes as formatting the same graph in the new format. The
 folder `src/formats` has a folder for each format, with its reader, its writer and the
-facts on which the rest depends, such as its file extensions and what it cannot hold.
+facts on which the rest depends, such as its file extensions and what it cannot hold. In a
+format with one statement on each line, the lines are sorted, and `OrderingStage` has no part.
 `src/formats/mod.rs` says how to add one.
 
 Most of the work is done in libraries of their own. Change them there:
@@ -60,7 +61,9 @@ Most of the work is done in libraries of their own. Change them there:
 - [rdf-xml-codec](https://github.com/legra-ai/rdf-xml-codec) reads RDF/XML, and
   writes the FIBO layout and the canonical layout;
 - [rdf-turtle-codec](https://github.com/legra-ai/rdf-turtle-codec) reads Turtle, and
-  writes the canonical layout;
+  writes the canonical layout, as it does for TriG;
+- [rdf-line-codec](https://github.com/legra-ai/rdf-line-codec) reads N-Triples and N-Quads,
+  and writes their lines;
 - [rdf-n3-codec](https://github.com/legra-ai/rdf-n3-codec) reads Notation3. Its layout is
   in `src/formats/n3` here;
 - [rdf-rdfa-codec](https://github.com/legra-ai/rdf-rdfa-codec) reads the RDFa in web
@@ -88,7 +91,8 @@ node --test npm/tests/launcher.test.cjs
 Five slow tests are left out by default. The first formats all of FIBO, also with its
 statements in random orders. The second does that with five ontologies of the
 [OBO Foundry](https://obofoundry.org/). The third formats the files of the W3C tests for
-Turtle, TriG and RDF/XML, and the fourth those for Notation3. The fifth measures memory.
+Turtle, TriG, N-Triples, N-Quads and RDF/XML, and the fourth those for Notation3. The
+fifth measures memory.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo

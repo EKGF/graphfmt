@@ -19,6 +19,10 @@ pub enum Syntax {
     // The value, like the extension, has no hyphen.
     #[value(name = "trig")]
     TriG,
+    /// N-Triples, up to RDF 1.2: one statement on each line.
+    NTriples,
+    /// N-Quads, up to RDF 1.2. It can have named graphs.
+    NQuads,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -29,8 +33,8 @@ pub enum Syntax {
 impl Syntax {
     /// The syntax that the extension of `path` stands for, in upper or lower
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML, `.trig`
-    /// for TriG, `.n3` for Notation3, `.html` and `.htm` for HTML, and
-    /// `.xhtml` for XHTML.
+    /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
+    /// Notation3, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -85,6 +89,8 @@ mod tests {
             ("a.xml", Some(Syntax::RdfXml), false),
             ("a.n3", Some(Syntax::N3), true),
             ("a.trig", Some(Syntax::TriG), true),
+            ("a.nt", Some(Syntax::NTriples), true),
+            ("a.nq", Some(Syntax::NQuads), true),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),

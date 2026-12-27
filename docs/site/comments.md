@@ -110,6 +110,7 @@ each line that starts with `#` counts as one comment.
 
 These stay too, whatever they say:
 
+- a comment in an N-Triples or N-Quads file, because it is about one statement;
 - a comment with an empty line below it, because it can be about more than one subject;
 - a comment on a property, a value or a prefix, or inside `[ ]` or `( )`;
 - a comment at the end of a line, or at the end of the file;

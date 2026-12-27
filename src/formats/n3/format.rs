@@ -1,6 +1,6 @@
 //! The facts about Notation3.
 
-use crate::formats::{CommentMarks, Conversions, Format, PrefixUse};
+use crate::formats::{CommentMarks, Conversions, Format, PrefixUse, Unit};
 
 pub(in crate::formats) const FORMAT: Format = Format {
     name:                "Notation3",
@@ -12,6 +12,8 @@ pub(in crate::formats) const FORMAT: Format = Format {
     prefixes:            Some(PrefixUse::Terms),
     base_example:        None,
     has_named_graphs:    false,
+    // Not used: its own layout keeps the order of the author.
+    unit:                Unit::Subject,
     is_writable:         true,
     conversions:         Conversions::None,
 };

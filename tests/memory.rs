@@ -89,6 +89,7 @@ async fn peak(name: &str, document: &str, arguments: &[&str]) -> u64 {
         .args(arguments)
         .arg(&path)
         .stdin(Stdio::null())
+        .stdout(Stdio::null())
         .spawn()
         .unwrap();
     let id = child.id().unwrap();
@@ -186,5 +187,47 @@ async fn many_empty_graphs_are_not_kept_in_memory() {
         writeln!(text, "<http://e.x/{long}/{id}/> {{}}").unwrap();
     }
     let peak = peak("graphs.trig", &text, &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+/// The same statements in N-Quads, in a thousand graphs, with a comment on
+/// each subject. Every blank node needs a label.
+fn quads() -> String {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::new();
+    for id in ids {
+        let (one, graph) = (format!("<http://e.x/c{id}>"), id % 1000);
+        let graph = format!("<http://e.x/g{graph}> .");
+        let half = id / 2;
+        writeln!(
+            text,
+            "# about number {id}\n\
+             {one} <http://e.x/label> \"class number {id}\" {graph}\n\
+             {one} <http://e.x/below> <http://e.x/c{half}> {graph} # below\n\
+             {one} <http://e.x/see> <http://l.x/{id}/doc> {graph}\n\
+             {one} <http://e.x/p> _:a{id} {graph}\n\
+             _:a{id} <http://e.x/q> \"{}\" {graph}\n\
+             _:a{id} <http://e.x/r> _:b{id} {graph}\n\
+             _:b{id} <http://e.x/q> \"{id}\" {graph}\n\
+             {one} <http://e.x/s> _:s{} {graph}\n\
+             _:s{} <http://e.x/t> \"{id}\" .",
+            id % 50,
+            id / 3,
+            id / 3,
+        )
+        .unwrap();
+    }
+    text
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn many_lines_are_sorted_on_disk() {
+    let quads = quads();
+    let peak_of_quads = peak("large.nq", &quads, &[]).await;
+    assert!(peak_of_quads < CEILING_KIB, "{peak_of_quads} KiB");
+    let to = ["--to", "trig", "--output", "-"];
+    let peak = peak("large.nq", &quads, &to).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }

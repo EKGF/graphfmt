@@ -1,9 +1,14 @@
 //! [`DocumentComments`] — the comments that are not on a statement.
 
 use {
-    super::{carrier::CommentCarrier, loose_comments::LooseComments},
+    super::{
+        carrier::CommentCarrier,
+        loose_comments::LooseComments,
+        parts::Parts,
+    },
     crate::{FormatError, Syntax, graph_name::ToGraphName},
-    rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
+    rdf_canonical_form::{Comment, DocumentPlace},
+    rdf_structural_model::GraphName,
     rdf_turtle_codec::PrefixComments,
     sort_governor::SorterHandle,
 };
@@ -47,7 +52,7 @@ impl DocumentComments {
     pub(super) async fn attach(
         &mut self,
         comments: Vec<(DocumentPlace, Comment)>,
-        stage: &mut OrderingStage,
+        stage: &mut Parts,
     ) -> Result<(), FormatError> {
         let is_above =
             comments.last().is_some_and(|(_, last)| !last.is_detached());
@@ -67,26 +72,32 @@ impl DocumentComments {
     pub(super) async fn add(
         &mut self,
         (place, comment): (DocumentPlace, Comment),
-        stage: &mut OrderingStage,
+        stage: &mut Parts,
     ) -> Result<(), FormatError> {
         let Some(comment) = self.carrier.carry(comment) else {
             return Ok(());
         };
         match place {
             DocumentPlace::Graph(place) => {
-                stage.comment(*place, comment).await?;
+                let graph = GraphName::Default;
+                stage.comment(graph, *place, comment).await?;
             },
             DocumentPlace::InGraph(name, place) => {
                 let graph = name.to_graph_name();
-                stage.comment_in(graph, *place, comment).await?;
+                stage.comment(graph, *place, comment).await?;
             },
-            DocumentPlace::OfGraph(name, place) => {
-                stage.graph_comment(*name, place, comment).await?;
+            place @ DocumentPlace::OfGraph(..) => {
+                // N-Quads has no place for a graph as a whole.
+                let left = stage.graph_comment(place, comment).await?;
+                if let Some(comment) = left {
+                    self.end.add(&comment).await?;
+                }
             },
             DocumentPlace::Start => self.start.add(&comment).await?,
             DocumentPlace::End => self.end.add(&comment).await?,
-            // In RDF/XML a prefix is an attribute, which has no comments. At
-            // the top they would seem to be about the document.
+            // In RDF/XML a prefix is an attribute, which has no comments, and
+            // N-Triples has no prefixes. At the top they would seem to be
+            // about the document.
             DocumentPlace::Prefix(_) | DocumentPlace::PrefixLine(_)
                 if !self.carrier.keeps_prefixes() =>
             {

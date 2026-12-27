@@ -20,12 +20,23 @@ use {
 struct Suite {
     folder:    PathBuf,
     documents: Vec<String>,
+    /// What the tests ask for, if it has a file.
+    results:   Vec<String>,
 }
 
 impl Suite {
     const ACTION: &str =
         "http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#action";
+    const ALL: [Syntax; 5] = [
+        Syntax::Turtle,
+        Syntax::RdfXml,
+        Syntax::TriG,
+        Syntax::NTriples,
+        Syntax::NQuads,
+    ];
     const BASE: &str = "http://manifest.example/";
+    const RESULT: &str =
+        "http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#result";
     const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
     /// The documents of the tests of `kinds` in the folder `name`.
@@ -49,19 +60,24 @@ impl Suite {
             })
             .map(rdf_structural_model::Triple::subject)
             .collect();
-        let documents = graph
-            .iter()
-            .filter(|triple| triple.predicate().as_str() == Self::ACTION)
-            .filter(|triple| tests.contains(&triple.subject()))
-            .filter_map(|triple| {
-                match triple.object() {
-                    Term::Iri(file) => file.as_str().strip_prefix(Self::BASE),
-                    _ => None,
-                }
-            })
-            .map(str::to_owned)
-            .collect();
-        Self { folder, documents }
+        let files = |property: &str| -> Vec<String> {
+            graph
+                .iter()
+                .filter(|triple| triple.predicate().as_str() == property)
+                .filter(|triple| tests.contains(&triple.subject()))
+                .filter_map(|triple| {
+                    match triple.object() {
+                        Term::Iri(file) => {
+                            file.as_str().strip_prefix(Self::BASE)
+                        },
+                        _ => None,
+                    }
+                })
+                .map(str::to_owned)
+                .collect()
+        };
+        let (documents, results) = (files(Self::ACTION), files(Self::RESULT));
+        Self { folder, documents, results }
     }
 
     /// Format every document in both syntaxes, starting from `syntax`.
@@ -79,11 +95,11 @@ impl Suite {
             let before = Graph::read_as(&source, syntax).await;
             let before = before.with_notes(&notes).await;
             assert_eq!(
-                after.fingerprint(),
-                before.fingerprint(),
+                after.lowered().fingerprint(),
+                before.lowered().fingerprint(),
                 "{name}"
             );
-            for to in [Syntax::Turtle, Syntax::RdfXml, Syntax::TriG] {
+            for to in Self::ALL {
                 let converted = formatter.convert(&source, syntax, to).await;
                 let output = match converted {
                     Ok(output) => output,
@@ -91,15 +107,24 @@ impl Suite {
                     // write some characters.
                     Err(FormatError::RdfXml(_)) if syntax != to => continue,
                     Err(FormatError::NamedGraph { .. })
-                        if syntax == Syntax::TriG =>
+                        if [Syntax::TriG, Syntax::NQuads].contains(&syntax) =>
                     {
-                        assert!(source.contains('{'), "{name}");
+                        assert!(![syntax, Syntax::TriG].contains(&to));
+                        continue;
+                    },
+                    Err(FormatError::EmptyGraph { .. })
+                        if (syntax, to) == (Syntax::TriG, Syntax::NQuads) =>
+                    {
                         continue;
                     },
                     Err(error) => panic!("{name} to {to}: {error}"),
                 };
                 let after = Graph::read_as(&output, to).await;
-                assert_eq!(after.fingerprint(), graph.fingerprint(), "{name}");
+                assert_eq!(
+                    after.lowered().fingerprint(),
+                    graph.lowered().fingerprint(),
+                    "{name}"
+                );
                 let again = formatter.convert(&output, to, to).await.unwrap();
                 assert_eq!(again, output, "{name}: a second run changes it");
             }
@@ -134,8 +159,43 @@ impl Suite {
                 }
                 format!("{before}{name} xml:base=\"{base}\"{rest}")
             },
-            other => panic!("no W3C tests for {other}"),
+            // They have no relative IRIs.
+            _ => source.to_owned(),
         }
+    }
+
+    /// The lines in order, with one label for every blank node.
+    fn without_labels(text: &str) -> Vec<String> {
+        let mut lines: Vec<_> = text
+            .lines()
+            .map(|line| {
+                let words = line.split(' ').map(|word| {
+                    if word.starts_with("_:") { "_:x" } else { word }
+                });
+                words.collect::<Vec<_>>().join(" ")
+            })
+            .collect();
+        lines.sort_unstable();
+        lines
+    }
+
+    /// Compare with the canonical lines that the tests ask for.
+    async fn check_lines(&self, syntax: Syntax) -> usize {
+        let formatter = Canonical::new();
+        for (name, result) in self.documents.iter().zip(&self.results) {
+            let source = read(&self.folder.join(name)).await;
+            let expected = read(&self.folder.join(result)).await;
+            let output = formatter.without_comments(&source, syntax).await;
+            assert!(output.lines().is_sorted(), "{name}");
+            // The canonical form has no order, and no labels of its own.
+            assert_eq!(
+                Self::without_labels(&output),
+                Self::without_labels(&expected),
+                "{name}"
+            );
+        }
+        assert_eq!(self.results.len(), self.documents.len());
+        self.documents.len()
     }
 
     async fn check_all(
@@ -187,4 +247,38 @@ async fn trig_documents_keep_their_dataset() {
     let kinds = ["#TestTrigEval", "#TestTrigPositiveSyntax"];
     let count = Suite::check_all(&folders, &kinds, Syntax::TriG).await;
     assert!(count >= 290, "{count}");
+}
+
+#[tokio::test]
+#[ignore = "needs a checkout of the W3C tests"]
+async fn lines_keep_their_dataset() {
+    for (name, kind, syntax, least) in [
+        ("n-triples", "NTriples", Syntax::NTriples, 45),
+        ("n-quads", "NQuads", Syntax::NQuads, 45),
+    ] {
+        let folders = [
+            format!("rdf11/rdf-{name}"),
+            format!("rdf12/rdf-{name}/syntax"),
+        ];
+        let folders = [&*folders[0], &*folders[1]];
+        let kind = format!("#Test{kind}PositiveSyntax");
+        let count = Suite::check_all(&folders, &[&kind], syntax).await;
+        assert!(count >= least, "{count}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs a checkout of the W3C tests"]
+async fn lines_have_the_canonical_form() {
+    for (name, kind, syntax) in [
+        ("n-triples", "NTriples", Syntax::NTriples),
+        ("n-quads", "NQuads", Syntax::NQuads),
+    ] {
+        let folder = format!("rdf12/rdf-{name}/c14n");
+        let kind = format!("#Test{kind}PositiveC14N");
+        let suite = Suite::open(&folder, &[&kind]).await;
+        let count = suite.check_lines(syntax).await;
+        println!("{folder}: {count} documents");
+        assert!(count >= 20, "{count}");
+    }
 }

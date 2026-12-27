@@ -524,6 +524,7 @@ dependencies = [
  "iri-namespace",
  "iri-rfc3987",
  "rdf-canonical-form",
+ "rdf-line-codec",
  "rdf-n3-codec",
  "rdf-rdfa-codec",
  "rdf-structural-model",
@@ -1029,6 +1030,23 @@ dependencies = [
  "sha2",
  "sort-governor",
  "thiserror",
+]
+
+[[package]]
+name = "rdf-line-codec"
+version = "0.0.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85d0e181321b37afe0e8ab24355c2326282b7e9362e4791d7a0dccbf850f4b15"
+dependencies = [
+ "borrow-or-share",
+ "iri-rfc3987",
+ "memchr",
+ "memory-budget",
+ "rdf-structural-model",
+ "rdf-winnow",
+ "thiserror",
+ "tokio",
+ "winnow",
 ]
 
 [[package]]

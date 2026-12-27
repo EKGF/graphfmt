@@ -106,7 +106,8 @@ It checks the files as they are on disk, which can differ from what you added.
 
 ## In GitHub Actions
 
-Save this as `.github/workflows/graphfmt.yml`. It checks Turtle, TriG and RDF/XML files:
+Save this as `.github/workflows/graphfmt.yml`. It checks Turtle and RDF/XML files; add the
+other endings that you use:
 
 ```yaml
 name: RDF format

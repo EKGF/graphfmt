@@ -1,6 +1,6 @@
 //! The facts about TriG.
 
-use crate::formats::{CommentMarks, Conversions, Format, PrefixUse};
+use crate::formats::{CommentMarks, Conversions, Format, PrefixUse, Unit};
 
 pub(in crate::formats) const FORMAT: Format = Format {
     name:                "TriG",
@@ -12,6 +12,7 @@ pub(in crate::formats) const FORMAT: Format = Format {
     prefixes:            Some(PrefixUse::Terms),
     base_example:        Some("BASE <https://example.com/file>"),
     has_named_graphs:    true,
+    unit:                Unit::Subject,
     is_writable:         true,
     conversions:         Conversions::Offered,
 };

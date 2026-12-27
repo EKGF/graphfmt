@@ -1,6 +1,6 @@
 ---
 title: "Editors"
-description: "How to format Turtle, TriG and RDF/XML files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
+description: "How to format Turtle, TriG, N-Triples, N-Quads and RDF/XML files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
 permalink: /editors/
 nav_order: 12
 grapharch:
@@ -46,19 +46,22 @@ With Neovim 0.11 or later, add this to your `init.lua`:
 
 ```lua
 vim.filetype.add({
-  extension = { ttl = 'turtle', trig = 'trig', n3 = 'n3', rdf = 'xml', owl = 'xml' },
+  extension = {
+    ttl = 'turtle', trig = 'trig', nt = 'ntriples', nq = 'nquads', n3 = 'n3',
+    rdf = 'xml', owl = 'xml',
+  },
 })
 
 vim.lsp.config('graphfmt', {
   cmd = { 'graphfmt', 'lsp' },
-  filetypes = { 'turtle', 'trig', 'n3', 'xml' },
+  filetypes = { 'turtle', 'trig', 'ntriples', 'nquads', 'n3', 'xml' },
   root_markers = { '.git' },
 })
 vim.lsp.enable('graphfmt')
 
 -- Format when you save.
 vim.api.nvim_create_autocmd('BufWritePre', {
-  pattern = { '*.ttl', '*.trig', '*.n3', '*.rdf', '*.owl' },
+  pattern = { '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.rdf', '*.owl' },
   callback = function()
     vim.lsp.buf.format({ name = 'graphfmt' })
   end,
@@ -198,11 +201,12 @@ config = { comments = "keep" }
   command](comments.md). Finish the remark first, or set `comments` to `"keep"`.
 - **A file that is not valid is not changed.** The editor shows why. The same goes for all
   else that the command refuses.
-- **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.n3` files are
-  Notation3, and `.rdf` and `.owl` files are RDF/XML. A document with another name, or
-  without one, is formatted if your editor says that its language is `turtle`, `trig` or
-  `n3`. An `.xml` file is left alone, because most of them have no graph. Use the command
-  for those that do. Web pages are never changed.
+- **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
+  N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, and `.rdf` and `.owl`
+  files are RDF/XML. A document with another name, or without one, is formatted if your
+  editor says that its language is `turtle`, `trig`, `ntriples`, `nquads` or `n3`. An `.xml`
+  file is left alone, because most of them have no graph. Use the command for those that do.
+  Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.
 - **Notes and warnings** that the command prints are in the log of your editor, so that

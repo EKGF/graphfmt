@@ -4,6 +4,7 @@ use {
     super::{
         document_comments::DocumentComments,
         loose_comments::LooseComments,
+        parts::Parts,
     },
     crate::{
         FormatError,
@@ -11,7 +12,7 @@ use {
         notes::{NoteTaker, Taken},
         prefixes::PrefixCollector,
     },
-    rdf_canonical_form::{Comment, DocumentPlace, OrderingStage},
+    rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::{DatasetItem, GraphName, Quad},
 };
 
@@ -20,7 +21,7 @@ pub(super) struct Intake {
     pub(super) held:     DocumentComments,
     /// The format to write.
     pub(super) syntax:   Syntax,
-    pub(super) stage:    OrderingStage,
+    pub(super) stage:    Parts,
     pub(super) prefixes: PrefixCollector,
     /// Those at the top. They wait until it is known whether the document
     /// has an ontology.
@@ -45,7 +46,7 @@ impl Intake {
             },
             DatasetItem::Graph(graph) => {
                 self.prefixes.observe_graph(&graph).await?;
-                Ok(self.stage.declare_graph(graph).await?)
+                self.stage.declare_graph(graph).await
             },
         }
     }
@@ -53,7 +54,7 @@ impl Intake {
     async fn insert(&mut self, quad: Quad) -> Result<(), FormatError> {
         self.prefixes.observe(quad.triple()).await?;
         self.prefixes.observe_graph(quad.graph()).await?;
-        Ok(self.stage.insert_quad(quad).await?)
+        self.stage.insert(quad).await
     }
 
     pub(super) async fn comment(

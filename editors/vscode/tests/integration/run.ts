@@ -68,7 +68,7 @@ class TestRun {
   }
 
   async #prepareFake(): Promise<void> {
-    for (const name of ['a.ttl', 'b.rdf', 'c.owl', 'd.n3', 'e.trig', 'other.xml']) {
+    for (const name of ['a.ttl', 'b.rdf', 'c.owl', 'd.n3', 'e.trig', 'f.nt', 'g.nq', 'other.xml']) {
       await writeFile(join(this.#workspace, name), 'text\n');
     }
     await writeFile(join(this.#workspace, 'crlf.ttl'), 'one\r\ntwo\r\n');
@@ -88,6 +88,7 @@ class TestRun {
     const files = {
       'order.ttl': 'order.ttl',
       'graphs.trig': 'graphs.trig',
+      'orders.nq': 'orders.nq',
       'entities.rdf': 'entities.rdf',
       'entities.owl': 'entities.rdf',
     };

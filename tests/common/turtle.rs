@@ -17,11 +17,15 @@ use {
         WriterSink,
     },
     iri_rfc3987::Iri,
+    rdf_line_codec::{LineSyntax, RdfVersion as LineVersion, RecordReader},
     rdf_structural_model::{
         BlankNodeId,
         DatasetItem,
         GraphName,
+        LanguageTag,
+        Literal,
         LiteralFacets,
+        LiteralMetadata,
         Subject,
         Term,
         Triple,
@@ -107,10 +111,28 @@ impl Canonical {
         from: Language,
         to: Language,
     ) -> Result<String, FormatError> {
+        self.make(text, (from, to), Comments::Keep).await
+    }
+
+    /// Format a document as with `--remove-comments`.
+    pub async fn without_comments(
+        &self,
+        text: &str,
+        syntax: Language,
+    ) -> String {
+        let made = self.make(text, (syntax, syntax), Comments::Remove).await;
+        made.unwrap()
+    }
+
+    async fn make(
+        &self,
+        text: &str,
+        syntaxes: (Language, Language),
+        comments: Comments,
+    ) -> Result<String, FormatError> {
         let project = ProjectPrefixes::default();
         let text = text.as_bytes();
-        let options = Self::options(Comments::Keep);
-        let syntaxes = (from, to);
+        let options = Self::options(comments);
         let document = self.0.prepare(text, None, syntaxes, &project, options);
         let mut sink = WriterSink(Vec::new());
         Box::pin(document).await?.write(&mut sink).await?;
@@ -150,9 +172,11 @@ impl Graph {
 
     pub async fn read_as(text: &str, language: Language) -> Self {
         match language {
-            Language::Turtle => Self::read(text).await,
+            // Every N-Triples document is one in Turtle.
+            Language::Turtle | Language::NTriples => Self::read(text).await,
             Language::RdfXml => Self::new(statements(text).await),
             Language::TriG => Self::of_dataset(text).await,
+            Language::NQuads => Self::of_items(Self::lines_of(text).await),
             other => panic!("the tests cannot read {other}"),
         }
     }
@@ -171,6 +195,24 @@ impl Graph {
     /// it is a triple term about that subject. So nothing that a dataset says
     /// is lost, and graphs can be compared as statements are.
     pub async fn of_dataset(text: &str) -> Self {
+        Self::of_items(Self::items(text, Syntax::TriG).await)
+    }
+
+    async fn lines_of(text: &str) -> Vec<DatasetItem> {
+        let scope = Iri::parse_owned("urn:test".to_owned()).unwrap();
+        let syntax = LineSyntax::new(scope, LineVersion::V12, 255);
+        let mut records = RecordReader::new(
+            text.as_bytes(),
+            NonZeroUsize::new(1 << 24).unwrap(),
+        );
+        let mut items = Vec::new();
+        while let Some(quad) = syntax.next_nquad(&mut records).await.unwrap() {
+            items.push(DatasetItem::Quad(quad));
+        }
+        items
+    }
+
+    fn of_items(items: Vec<DatasetItem>) -> Self {
         let iri = |text: &str| Iri::parse_owned(text.to_owned()).unwrap();
         let name = |graph: &GraphName| {
             match graph.clone() {
@@ -185,7 +227,7 @@ impl Graph {
             Triple::new(graph, iri("urn:test:is"), kind)
         };
         let mut triples = Vec::new();
-        for item in Self::items(text, Syntax::TriG).await {
+        for item in items {
             triples.extend(name(item.graph()).map(is_graph));
             if let DatasetItem::Quad(quad) = item {
                 let (triple, graph) = quad.into_parts();
@@ -228,6 +270,10 @@ impl Graph {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Triple> { self.0.iter() }
+
+    /// The graph with its languages in lower case, as N-Triples and N-Quads
+    /// have them. It is the same graph in RDF.
+    pub fn lowered(&self) -> Self { Self::new(self.0.iter().map(lowered)) }
 
     pub fn len(&self) -> usize { self.0.len() }
 
@@ -304,6 +350,38 @@ impl Graph {
         hashes.sort_unstable();
         hashes
     }
+}
+
+fn lowered(triple: &Triple) -> Triple {
+    let object = match triple.object() {
+        Term::Triple(nested) => Term::Triple(Box::new(lowered(nested))),
+        Term::Literal(literal) => {
+            let metadata = literal.metadata();
+            let lower = |tag: &LanguageTag| {
+                let tag = tag.as_str().to_ascii_lowercase();
+                LanguageTag::try_new(tag).unwrap()
+            };
+            let facets = match metadata.facets() {
+                LiteralFacets::None => LiteralFacets::None,
+                LiteralFacets::Language(tag) => {
+                    LiteralFacets::Language(lower(tag))
+                },
+                LiteralFacets::Directional { language, direction } => {
+                    LiteralFacets::Directional {
+                        language:  lower(language),
+                        direction: *direction,
+                    }
+                },
+            };
+            let datatype = metadata.datatype().clone();
+            let metadata = LiteralMetadata::new(datatype, facets);
+            let text = literal.lexical().to_owned();
+            Term::Literal(Literal::try_new(text, metadata).unwrap())
+        },
+        other => other.clone(),
+    };
+    let subject = triple.subject().clone();
+    Triple::new(subject, triple.predicate().clone(), object)
 }
 
 fn of(value: &impl Hash) -> u64 {

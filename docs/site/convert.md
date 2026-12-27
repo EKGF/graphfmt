@@ -1,6 +1,6 @@
 ---
 title: "Convert a file"
-description: "Turn a Turtle, TriG or RDF/XML file into another of these formats, with the comments. Get the RDFa of a web page as Turtle."
+description: "Turn a Turtle, TriG, N-Triples, N-Quads or RDF/XML file into another of these formats, with the comments. Get the RDFa of a web page as Turtle."
 permalink: /convert/
 nav_order: 9
 grapharch:
@@ -20,8 +20,8 @@ stays as it is; `shop.ttl` is new, or replaced if it exists. The other way works
 graphfmt shop.ttl --output shop.rdf
 ```
 
-The new file is in [the canonical layout](canonical-layout.md), so formatting it again
-changes nothing.
+Every format that graphfmt writes can become every other one. The new file is in
+[the canonical layout](canonical-layout.md), so formatting it again changes nothing.
 
 [Notation3](notation3.md) files are formatted but not converted, because the other formats
 cannot say what a rule says.
@@ -96,12 +96,17 @@ out of date.
 The graph is the same in both files, apart from [remarks that become
 notes](comments.md). Some things do not fit in every format.
 
-**Turtle and RDF/XML have no named graphs.** If a TriG file has one, even an empty one,
+**Turtle, N-Triples and RDF/XML have no named graphs.** If a TriG or N-Quads file has one,
 graphfmt stops with an error and writes no file:
 
 ```text
 orders.trig: error: the document has the graph <http://example.com/shop#week-52>, and Turtle has no named graphs
 ```
+
+**N-Quads has no empty graphs.** If a TriG file has one, that is an error too.
+
+**N-Triples and N-Quads have one statement on each line.** A comment on a property goes above
+the first line with that property. A comment on a prefix goes to the end.
 
 RDF/XML has more limits:
 
@@ -118,10 +123,12 @@ shop.ttl:8: warning: this comment is left out, because XML allows no `--` and no
 Comments on prefixes go to the end of an RDF/XML file, because XML has no place for them.
 A comment on the type of a subject goes above the subject, where a remark becomes a note.
 
-RDF/XML can have processing instructions, such as `<?xml-stylesheet …?>`. Turtle and TriG have
-nothing like them, so graphfmt refuses the file, unless you pass `--remove-comments`.
+RDF/XML can have processing instructions, such as `<?xml-stylesheet …?>`. The other
+formats have nothing like them, so graphfmt refuses the file, unless you pass
+`--remove-comments`.
 
 ## Which prefixes
 
 The `.namespaces` file for the place of the *new* file counts. See
-[Namespaces](namespaces.md#where-a-prefix-comes-from).
+[Namespaces](namespaces.md#where-a-prefix-comes-from). That matters most for N-Triples and
+N-Quads, which have no prefixes of their own.

@@ -48,9 +48,9 @@ pub struct Arguments {
     #[arg(long)]
     pub fibo:              bool,
     /// The syntax of the input. Without this option, the file name tells:
-    /// `.ttl` is Turtle, `.trig` is TriG, `.n3` is Notation3, `.rdf`, `.owl`
-    /// and `.xml` are RDF/XML, and `.html`, `.htm` and `.xhtml` are web pages
-    /// with RDFa
+    /// `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq` is
+    /// N-Quads, `.n3` is Notation3, `.rdf`, `.owl` and `.xml` are RDF/XML, and
+    /// `.html`, `.htm` and `.xhtml` are web pages with RDFa
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
     /// Write the result to this file, or with `-` to standard output, and
@@ -63,7 +63,8 @@ pub struct Arguments {
     pub to:                Option<Syntax>,
     /// The address of the file that is read, such as
     /// `https://example.com/file`. Relative IRIs become full ones with it. A
-    /// base in the file wins. Not for Notation3, which keeps relative IRIs
+    /// base in the file wins. Not for Notation3, which
+    /// keeps relative IRIs, nor for N-Triples and N-Quads, which have none
     #[arg(long, value_name = "IRI", conflicts_with = "fibo")]
     pub base:              Option<DocumentBase>,
     /// Keep every comment as a comment. Without this option a remark above a
@@ -93,10 +94,11 @@ pub struct Arguments {
 pub enum Command {
     /// Create or update a `.namespaces` file
     ///
-    /// Reads the `.ttl`, `.rdf` and `.owl` files in a folder and the folders in
-    /// it, and adds a line for each namespace that they use and that no
-    /// `.namespaces` file has yet. All other lines stay as they are. A prefix
-    /// that the files do not agree on is reported and not added.
+    /// Reads the `.ttl`, `.trig`, `.nt`, `.nq`, `.rdf` and `.owl` files in a
+    /// folder and the folders in it, and adds a line for each namespace that
+    /// they use and that no `.namespaces` file has yet. All other lines stay as
+    /// they are. A prefix that the files do not agree on is reported and not
+    /// added.
     Namespaces(NamespacesArguments),
     /// Format documents in an editor, as a language server
     ///

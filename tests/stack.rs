@@ -4,7 +4,7 @@ mod common;
 
 use {
     common::{Formatter, turtle::Canonical},
-    graphfmt::ExitCode,
+    graphfmt::{ExitCode, Syntax},
     std::fmt::Write as _,
 };
 
@@ -74,6 +74,31 @@ fn turtle_in_form_1() {
         let error = formatter.format(&ring(300)).await.unwrap_err();
         assert_eq!(error.exit_code(), ExitCode::Budget, "{error}");
     });
+}
+
+/// Lines, and every other format to lines and back. Each format has readers
+/// and writers of its own.
+#[test]
+fn from_and_to_lines() {
+    for syntax in [
+        Syntax::Turtle,
+        Syntax::TriG,
+        Syntax::RdfXml,
+        Syntax::NTriples,
+    ] {
+        let text = turtle("[ <http://e.x/b> 1 ; <http://e.x/c> ", " ]", 100)
+            .replace("urn:", "http://e.x/");
+        on_a_small_stack(async move {
+            let formatter = Canonical::new();
+            let (turtle, lines) = (Syntax::Turtle, Syntax::NQuads);
+            let text = formatter.convert(&text, turtle, syntax).await.unwrap();
+            let made = formatter.convert(&text, syntax, lines).await.unwrap();
+            let again = formatter.convert(&made, lines, lines).await.unwrap();
+            assert_eq!(made, again);
+            let back = formatter.convert(&made, lines, syntax).await.unwrap();
+            assert_eq!(back, text);
+        });
+    }
 }
 
 #[test]

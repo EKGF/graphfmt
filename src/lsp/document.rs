@@ -248,6 +248,18 @@ mod tests {
             ("file:///a/b.xhtml", "html", None),
             ("untitled:Untitled-1", "html", None),
             ("file:///a/b.txt", "turtle", Some(Syntax::Turtle)),
+            (
+                "file:///a/b.nt",
+                "plaintext",
+                Some(Syntax::NTriples),
+            ),
+            (
+                "file:///a/b.nq",
+                "plaintext",
+                Some(Syntax::NQuads),
+            ),
+            ("untitled:1", "ntriples", Some(Syntax::NTriples)),
+            ("untitled:1", "nquads", Some(Syntax::NQuads)),
             ("file:///a/b.txt", "plaintext", None),
             (
                 "untitled:Untitled-1",
