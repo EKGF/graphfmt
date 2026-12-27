@@ -18,9 +18,16 @@
   the lines are sorted. See
   [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#n-triples-and-n-quads).
 - `graphfmt namespaces` reads `.trig`, `.nt` and `.nq` files too.
-- **Comments stay with their node.** If shared blank nodes said exactly the same and
-  only their comments differed, each run could swap those comments, and `--check` kept
-  failing. For such nodes the numbers behind the labels, `-2` and up, can change once.
+- **Labels of blank nodes that are nearly the same** no longer depend on the order in the
+  file. If shared blank nodes said the same, and only their comments or what refers to them
+  differed, each run could swap their labels or comments, and `--check` kept failing. For
+  such nodes the numbers behind the labels, `-2` and up, can change once.
+- **Invisible characters are written as codes.** Text copied from a web page can have a
+  zero-width space, or a character that shows a line in another order than it is written. In
+  RDF/XML it is now `Standing&#x200B;desk`, and in Turtle and TriG `Standing\u200Bdesk`, in
+  strings and in IRIs. The value stays the same. In strings, control characters, line
+  separators and the byte order mark were written that way already. See
+  [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#invisible-characters).
 - **JSON-LD files, in the shape that you gave them.** `graphfmt shop.jsonld` keeps your
   context, names, values and nesting. It sorts the members of objects, and the nodes in the
   `@graph` of the document. `.json` files work too; one without a keyword such as `@context` is

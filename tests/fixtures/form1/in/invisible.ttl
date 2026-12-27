@@ -1,0 +1,7 @@
+@prefix ex: <http://example.org/> .
+
+ex:s ex:codes "\u007F|\u0080|\u0085|\u009F|\u200B|\u2028|\u2029|\u202A|\u202E|\u2060|\u2066|\u2069|\uFEFF|\uFFF9|\uFFFB" ;
+  ex:stay "\u00A0|\u00AD|\u061C|\u200C|\u200D|\u200E|\u200F|\uFFFD" ;
+  ex:lines "tab\t|return\r" , """a line
+and another""" ;
+  ex:see <http://example.org/zero\u200Bwidth> .
