@@ -25,7 +25,7 @@ pub struct PrefixRename {
 impl PrefixRename {
     /// The renames in `resolution`, given what the `document` declares. A
     /// prefix that another namespace took is a finding, and not repeated.
-    pub(super) fn all(
+    pub(crate) fn all(
         document: &[PrefixBinding],
         resolution: &PrefixResolution,
     ) -> Vec<Self> {

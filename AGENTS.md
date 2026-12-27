@@ -4,6 +4,7 @@
 
 One graph, one document. The output depends on the statements of the input and
 on the prefixes it declares, never on their order or on blank node labels.
+Notation3 is the exception: it keeps the order of the author.
 In canonical form 1 it also depends on the `.namespaces` files of the project.
 What the layout cannot say is an error that names the statement. Never drop,
 change or repeat a statement; the three changes of literals under `--fibo` are
@@ -16,6 +17,12 @@ Canonical form 1 (`src/canonical`): `TurtleReader` (rdf-turtle-codec) →
 `Body` → `DocumentSink`. The body is kept, on disk when long, until the header
 is known. `src/project` finds the `.namespaces` files. Which namespaces get a
 generated prefix is decided in `src/prefixes/vocabulary.rs` alone.
+
+Notation3 (`src/formats/n3`) is formatted as syntax, in the order of the author:
+`N3TokenReader` (rdf-n3-codec) → `Tokens` → `Split`, which takes the declarations
+out → `Printer` (`layout`) → `Proof`, which reads the new text beside the source and
+compares them token by token → `DocumentSink`. The layout looks at most 64 KiB
+ahead.
 
 `--fibo` (`src/formatter.rs`): `RdfXmlReader` (rdf-xml-codec) → `LiteralNormaliser` → `OrderingStage`
 (rdf-canonical-form, sorted on disk when large) → `DocumentWriter`
@@ -94,7 +101,8 @@ VS Code, as CI does.
 
 Some tests are slow and need a release build. The first formats all of FIBO at
 a pinned commit in both layouts, also with its statements in random orders; the
-second measures memory. The third formats the documents of the W3C tests.
+second measures memory. The third and the fourth format the documents of
+the W3C tests.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo
@@ -103,9 +111,12 @@ GRAPHFMT_FIBO_DIR=target/fibo \
 cargo test --release --test memory -- --ignored --nocapture
 ./.scripts/fetch-w3c.sh target/w3c
 GRAPHFMT_W3C_DIR=target/w3c cargo test --test w3c -- --ignored --nocapture
+./.scripts/fetch-n3.sh target/n3
+GRAPHFMT_N3_DIR=target/n3 cargo test --test w3c_n3 -- --ignored --nocapture
 ```
 
 `tests/fixtures/form1/out` is the canonical form of `tests/fixtures/form1/in`.
+`tests/fixtures/n3` is the same for Notation3.
 Look at every changed line before you replace a file there.
 
 `tests/fixtures/out` is the output of rdf-toolkit 2.0 for `tests/fixtures/in`:

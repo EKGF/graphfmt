@@ -21,6 +21,7 @@ type Scenario = 'fake' | 'real';
 const HERE = import.meta.dirname;
 const EXTENSION = resolve(HERE, '../..');
 const FIXTURES = resolve(EXTENSION, '../../tests/fixtures/form1');
+const N3_FIXTURES = resolve(FIXTURES, '../n3');
 const TIMEOUT_MS = 180_000;
 const PAGE = '<p about="http://e.x/a" property="http://e.x/b">x</p>\n';
 
@@ -67,7 +68,7 @@ class TestRun {
   }
 
   async #prepareFake(): Promise<void> {
-    for (const name of ['a.ttl', 'b.rdf', 'c.owl', 'other.xml']) {
+    for (const name of ['a.ttl', 'b.rdf', 'c.owl', 'd.n3', 'other.xml']) {
       await writeFile(join(this.#workspace, name), 'text\n');
     }
     await writeFile(join(this.#workspace, 'crlf.ttl'), 'one\r\ntwo\r\n');
@@ -93,6 +94,9 @@ class TestRun {
       await copyFile(join(FIXTURES, 'in', fixture), join(this.#workspace, name));
       await copyFile(join(FIXTURES, 'out', fixture), join(this.#workspace, 'expected', name));
     }
+    const rules = join(this.#workspace, 'rules.n3');
+    await copyFile(join(N3_FIXTURES, 'in/rules.n3'), rules);
+    await copyFile(join(N3_FIXTURES, 'out/rules.n3'), join(this.#workspace, 'expected/rules.n3'));
     await writeFile(join(this.#workspace, 'broken.ttl'), '<http://example.com/a> .\n');
     await writeFile(join(this.#workspace, 'page.html'), PAGE);
     await writeFile(join(this.#workspace, 'no-name.ttl'), '<urn:a> <http://e.x/1> 1 .\n');

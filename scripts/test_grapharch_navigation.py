@@ -63,7 +63,7 @@ def verify(site):
     guide = Navigation(site / "usage/index.html").sections
     links = guide["sidebar-navigation"]
     for page in (
-        "install", "usage", "why", "fibo-layout", "canonical-layout", "namespaces",
+        "install", "usage", "why", "fibo-layout", "canonical-layout", "notation3", "namespaces",
         "automation", "exit-codes", "library", "planned", "contributing",
         *PRINCIPLES,
     ):

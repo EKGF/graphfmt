@@ -1,0 +1,6 @@
+@prefix b: <http://example.com/1#> .
+@prefix a: <http://example.com/a#> .
+a:x b:y a:z .
+# another meaning from here on
+PREFIX b: <http://example.com/2#>
+a:x b:y a:z .

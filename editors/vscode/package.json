@@ -1,7 +1,7 @@
 {
   "name": "graphfmt",
   "displayName": "graphfmt: formatter and converter for graph files",
-  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review.",
+  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review. Also formats Notation3 (N3) rules, in the order that you wrote.",
   "version": "0.0.0",
   "publisher": "EKGF",
   "license": "MIT",
@@ -22,6 +22,8 @@
   "keywords": [
     "rdf",
     "turtle",
+    "n3",
+    "notation3",
     "rdf-xml",
     "owl",
     "shacl",
@@ -87,6 +89,17 @@
           ".ttl"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "n3",
+        "aliases": [
+          "Notation3",
+          "N3"
+        ],
+        "extensions": [
+          ".n3"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "configuration": {
@@ -99,7 +112,7 @@
             "fibo"
           ],
           "enumDescriptions": [
-            "The canonical layout, for Turtle and RDF/XML.",
+            "The canonical layout, for Turtle and RDF/XML. Notation3 files have a layout that keeps your order.",
             "For RDF/XML files: the layout that rdf-toolkit 2.0 writes for FIBO."
           ],
           "default": "canonical",

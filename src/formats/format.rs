@@ -1,7 +1,7 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{rdf_xml, rdfa, turtle},
+    super::{n3, rdf_xml, rdfa, turtle},
     crate::Syntax,
 };
 
@@ -26,14 +26,15 @@ pub(crate) struct Format {
     /// Where names have a prefix, if there are prefixes.
     pub(crate) prefixes:            Option<PrefixUse>,
     /// How a document tells the base of its relative IRIs, as an example for
-    /// messages.
-    pub(crate) base_example:        &'static str,
+    /// messages. Without one, relative IRIs stay as they are, and the address
+    /// of the document has no use.
+    pub(crate) base_example:        Option<&'static str>,
     /// Whether it can hold graphs beside the default graph. No format says
     /// so yet: the ordering stage does not keep graphs apart.
     pub(crate) has_named_graphs:    bool,
     /// Whether graphfmt can write it, and not only read it.
     pub(crate) is_writable:         bool,
-    /// Whether an editor offers to convert it, and to convert to it if it is
+    /// Whether it can become another format, and come from one if it is
     /// writable.
     pub(crate) conversions:         Conversions,
 }
@@ -42,9 +43,7 @@ pub(crate) struct Format {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Conversions {
     Offered,
-    /// The format holds more than RDF, and is only formatted. No format says
-    /// so yet.
-    #[cfg_attr(not(test), expect(dead_code, reason = "Notation3 comes"))]
+    /// The format holds more than RDF, and is only formatted.
     None,
 }
 
@@ -68,8 +67,7 @@ pub(crate) enum PrefixUse {
 }
 
 impl Format {
-    /// Whether an editor offers to convert it to another format.
-    #[cfg(feature = "lsp")]
+    /// Whether it can become another format. If not, it is more than a graph.
     pub(crate) const fn is_convertible(&self) -> bool {
         matches!(self.conversions, Conversions::Offered)
     }
@@ -79,6 +77,11 @@ impl Format {
     pub(crate) const fn is_target(&self) -> bool {
         self.is_convertible() && self.is_writable
     }
+
+    /// Whether the address of the document counts.
+    pub(crate) const fn takes_base(&self) -> bool {
+        self.base_example.is_some()
+    }
 }
 
 impl Syntax {
@@ -87,6 +90,7 @@ impl Syntax {
         match self {
             Self::Turtle => &turtle::FORMAT,
             Self::RdfXml => &rdf_xml::FORMAT,
+            Self::N3 => &n3::FORMAT,
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
         }

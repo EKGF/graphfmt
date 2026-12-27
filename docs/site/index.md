@@ -76,7 +76,8 @@ To [convert a file](convert.md), name the new one: `graphfmt shop.rdf --output s
 
 ### [One graph, one document](principle-one-graph-one-document.md)
 
-The same statements give the same file, whatever their order was.
+The same statements give the same file, whatever their order was. Only
+[Notation3](notation3.md) files, with their rules, keep your order.
 
 ### [Nothing is lost](principle-nothing-is-lost.md)
 

@@ -2,7 +2,7 @@
 title: "Contributing"
 description: "How to report a problem, build and test graphfmt, and send a change."
 permalink: /contributing/
-nav_order: 15
+nav_order: 16
 grapharch:
   subject: urn:graphfmt:website:page:contributing
 ---
@@ -33,10 +33,11 @@ cargo build --release --locked
 ## Principle
 
 One graph, one document. The output depends on the statements of the input and on the
-prefixes that it declares, never on their order or on blank node labels. What the
+prefixes that it declares, never on their order or on blank node labels.
+[Notation3](notation3.md) is the exception: it keeps the order of the author. What the
 layout cannot say is an error that names the statement. The
 [three changes of literals](fibo-layout.md#three-changes-to-literals) under `--fibo`
-are the only exception, and each one is reported.
+are the only changes of a statement, and each one is reported.
 
 ## Architecture
 
@@ -60,6 +61,8 @@ Most of the work is done in libraries of their own. Change them there:
   writes the FIBO layout and the canonical layout;
 - [rdf-turtle-codec](https://github.com/legra-ai/rdf-turtle-codec) reads Turtle, and
   writes the canonical layout;
+- [rdf-n3-codec](https://github.com/legra-ai/rdf-n3-codec) reads Notation3. Its layout is
+  in `src/formats/n3` here;
 - [rdf-rdfa-codec](https://github.com/legra-ai/rdf-rdfa-codec) reads the RDFa in web
   pages;
 - [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI
@@ -82,10 +85,10 @@ python3 -m unittest discover -s packaging/tests
 node --test npm/tests/launcher.test.cjs
 ```
 
-Four slow tests are left out by default. The first formats all of FIBO, also with its
+Five slow tests are left out by default. The first formats all of FIBO, also with its
 statements in random orders. The second does that with five ontologies of the
 [OBO Foundry](https://obofoundry.org/). The third formats the files of the W3C tests for
-Turtle and RDF/XML. The fourth measures memory.
+Turtle and RDF/XML, and the fourth those for Notation3. The fifth measures memory.
 
 ```sh
 ./.scripts/fetch-fibo.sh target/fibo
@@ -97,6 +100,9 @@ GRAPHFMT_OBO_DIR=target/obo \
 ./.scripts/fetch-w3c.sh target/w3c
 GRAPHFMT_W3C_DIR=target/w3c \
   cargo test --release --test w3c -- --ignored --nocapture
+./.scripts/fetch-n3.sh target/n3
+GRAPHFMT_N3_DIR=target/n3 \
+  cargo test --release --test w3c_n3 -- --ignored --nocapture
 cargo test --release --test memory -- --ignored --nocapture
 ```
 

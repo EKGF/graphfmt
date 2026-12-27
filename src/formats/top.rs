@@ -44,7 +44,7 @@ impl Top {
         match syntax {
             Syntax::Turtle => Some(Self::Turtle(StartComments::new())),
             Syntax::RdfXml => Some(Self::RdfXml(Form1StartComments::new())),
-            Syntax::Html | Syntax::Xhtml => None,
+            Syntax::N3 | Syntax::Html | Syntax::Xhtml => None,
         }
     }
 }

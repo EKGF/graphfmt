@@ -2,7 +2,7 @@
 title: "Use as a library"
 description: "How to format Turtle and RDF/XML from a Rust program with the graphfmt crate."
 permalink: /library/
-nav_order: 13
+nav_order: 14
 grapharch:
   subject: urn:graphfmt:website:page:library
 ---
@@ -82,6 +82,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `Syntax::Html` and `Syntax::Xhtml` can only be read. `remarks` then tells whether the page
   has no statements, or [has JSON-LD that is not
   read](convert.md#get-the-graph-of-a-web-page).
+- `Syntax::N3` is refused with `FormatError::NoGraph`. For now, only the command and the
+  language server format [Notation3](notation3.md).
 - `base` is the address of the document, for its
   [relative IRIs](usage.md#relative-iris): `Some("https://example.com/file".parse()?)`. A
   base in the document wins. If an address is needed and there is none, `SourceError::unresolved`

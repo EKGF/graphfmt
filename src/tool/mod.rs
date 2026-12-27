@@ -14,6 +14,7 @@ mod run;
 mod spool;
 mod workshop;
 
+pub(crate) use remark::Reporter;
 pub use {
     arguments::{Arguments, Command, NamespacesArguments},
     exit_code::ExitCode,
@@ -22,7 +23,7 @@ pub use {
 #[cfg(feature = "lsp")]
 pub(crate) use {
     job::Layout,
-    remark::{Remark, Reporter, Severity},
+    remark::{Remark, Severity},
     report::Console,
     workshop::Workshop,
 };

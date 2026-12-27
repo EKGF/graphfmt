@@ -112,8 +112,8 @@ impl Settings {
                 _ => Err(Failure::OnlyRdfXml(syntax)),
             };
         }
-        let options = self.options(None);
-        Ok(Layout::Canonical { syntaxes: (syntax, syntax), options })
+        Layout::usual((syntax, syntax), self.options(None))
+            .map_err(|error| Failure::format(error, "", syntax))
     }
 
     /// What to write for a document in another syntax. That is always the

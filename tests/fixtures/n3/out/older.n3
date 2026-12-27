@@ -1,0 +1,26 @@
+@prefix : <http://example.com/#> .
+@prefix log: <http://www.w3.org/2000/10/swap/log#> .
+@prefix late: <urn:late:> .
+
+@forAll :x , :y .
+@forSome
+    :aVariableWithALongName1 ,
+    :aVariableWithALongName2 ,
+    :aVariableWithALongName3 ,
+    :aVariableWithALongName4 ,
+    :five .
+{
+    @forAll :z .
+    :x :p :z .
+} log:implies {
+    :x @a :Known .
+} .
+:q :r {
+    @forSome :one .
+} .
+@keywords a , is , of .
+x p y .
+x
+    is good of z ;
+    a Known ;
+.
