@@ -8,10 +8,11 @@ use {
     std::fmt::Write as _,
 };
 
-/// Less than the smallest main thread has, the 1 MiB of Windows. A debug build
-/// needs most of this for a file with three statements as well, for the frames
-/// of its asynchronous functions.
-const STACK: usize = if cfg!(debug_assertions) { 960 } else { 320 } * 1024;
+/// Below the smallest main thread, the 1 MiB of Windows. The tests need up to
+/// 517 KiB in a debug build and 141 KiB in a release build, measured on Linux,
+/// macOS and Windows. A debug build needs most of it for a file with three
+/// statements as well, for the frames of its asynchronous functions.
+const STACK: usize = if cfg!(debug_assertions) { 640 } else { 192 } * 1024;
 
 fn on_a_small_stack<T: Send + 'static>(
     work: impl Future<Output = T> + Send + 'static,
