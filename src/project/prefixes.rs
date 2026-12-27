@@ -3,7 +3,10 @@
 use {
     super::NamespacesFile,
     iri_namespace::NamespacesTable,
-    std::{path::Path, sync::Arc},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// The `.namespaces` files that count for a document, the nearest first.
@@ -33,6 +36,13 @@ impl ProjectPrefixes {
         self.tables()
             .flat_map(NamespacesTable::bindings)
             .any(|line| line.namespace().as_str() == namespace)
+    }
+
+    /// The file with the local copy of the JSON-LD context `iri`. The nearest
+    /// `.namespaces` file that has a line for it counts.
+    #[must_use]
+    pub fn context(&self, iri: &str) -> Option<PathBuf> {
+        self.files().find_map(|file| file.context(iri))
     }
 
     /// The file that says that the document at `path`, an absolute path, is

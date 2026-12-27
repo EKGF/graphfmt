@@ -5,7 +5,7 @@ use {
         ExitCode,
         Omissions,
         Syntax,
-        formats::{jsonld, lines, n3, rdf_xml, rdfa, turtle},
+        formats::{ContextError, jsonld, lines, n3, rdf_xml, rdfa, turtle},
     },
     async_fs_io::FsError,
     rdf_canonical_form::OrderingError,
@@ -188,6 +188,9 @@ pub enum FormatError {
          other keyword at its top. If it is JSON-LD, add --syntax json-ld"
     )]
     NoJsonLd,
+    /// The local copy of a context that the document names is not usable.
+    #[error(transparent)]
+    Context(#[from] Box<ContextError>),
     /// The comments on the prefixes of the document are too long.
     #[error("the comments on prefixes take more than {limit} bytes")]
     PrefixComments {
@@ -263,6 +266,7 @@ impl FormatError {
     pub const fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
+            Self::Context(error) => error.exit_code(),
             Self::RepeatedName { .. } | Self::NoJsonLd => ExitCode::Parse,
             Self::ReadOnly(_) |
             Self::NoGraph(_) |

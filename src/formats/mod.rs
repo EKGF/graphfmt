@@ -44,7 +44,6 @@ mod trig;
 pub(crate) mod turtle;
 mod writer;
 
-pub use remark::SourceRemark;
 pub(crate) use {
     format::{CommentMarks, Conversions, Format, PrefixUse, Unit},
     lines::{LineText, LinesWriter},
@@ -53,4 +52,8 @@ pub(crate) use {
     source::Source,
     top::{Top, TopWriter},
     writer::Writer,
+};
+pub use {
+    jsonld::{ContextError, ContextProblem},
+    remark::SourceRemark,
 };

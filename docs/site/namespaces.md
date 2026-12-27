@@ -120,6 +120,18 @@ vendor/stock.ttl: note: excluded by /home/ada/shop/.namespaces
 
 This works with `--fibo` too.
 
+## Copies of JSON-LD contexts
+
+```text
+@context https://example.com/shop/v1 contexts/shop-v1.jsonld
+```
+
+A line that starts with `@context` names a JSON-LD context by its address, and then the file
+with your copy of it, relative to the folder of the `.namespaces` file. graphfmt never fetches a
+context, so this is how it can know what one says. See
+[JSON-LD](json-ld.md#contexts-with-an-address). `graphfmt namespaces` keeps these lines, also
+with `--prune`.
+
 ## Namespaces that are almost the same
 
 `http://schema.org/` and `https://schema.org/` look the same, but they are different

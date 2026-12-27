@@ -4,8 +4,9 @@
 //!
 //! [`JsonLdFormatter`] works in four steps:
 //!
-//! 1. [`Aliases`](aliases::Aliases) reads up to the end of the context, for the
-//!    names that it gives to `@id` and `@graph`;
+//! 1. [`Contexts`](contexts::Contexts) reads up to the end of the context, and
+//!    the local copies of those that it names, for the
+//!    [`Aliases`](aliases::Aliases): the names of `@id` and `@graph`;
 //! 2. [`Arranger`](arranger::Arranger) puts the tokens in a [`Log`](log::Log)
 //!    in their new order. Whatever grows with the document is on disk;
 //! 3. [`Walk`](walk::Walk) reads them in that order, for the layout, which is
@@ -15,6 +16,7 @@
 
 mod aliases;
 mod arranger;
+mod contexts;
 mod digest;
 mod error;
 mod format;
@@ -22,11 +24,13 @@ mod formatter;
 mod frame;
 mod log;
 mod members;
+mod reading;
 mod record;
 mod role;
 mod tokens;
 mod walk;
 
+pub use error::{ContextError, ContextProblem};
 pub(super) use format::FORMAT;
 pub(crate) use {error::exit_code, formatter::JsonLdFormatter};
 

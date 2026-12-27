@@ -227,7 +227,13 @@ impl Layout {
             },
             Self::JsonLd { needs_keyword } => {
                 let formatter = &formatters.json_ld;
-                Box::pin(formatter.format(source, needs_keyword, sink)).await?;
+                Box::pin(formatter.format(
+                    source,
+                    project,
+                    needs_keyword,
+                    sink,
+                ))
+                .await?;
                 return Ok(Findings::None);
             },
         };

@@ -88,7 +88,33 @@ So the same graph can still have several files, unlike with
 
 If the context in the file has other names for `@id` and `@graph`, such as `"uri": "@id"`,
 graphfmt uses those too. A context that is only an address could change the names before it, so
-those then do not count.
+those then do not count, unless your project has [a copy of it](#contexts-with-an-address).
+
+## Contexts with an address
+
+A context is often only an address:
+
+```json
+{ "@context": "https://example.com/shop/v1", "graph": [{ "id": "shop:teapot" }, { "id": "shop:cup" }] }
+```
+
+graphfmt never fetches it. The file is formatted anyway, but graphfmt cannot know that `graph`
+stands for `@graph` here, so the nodes stay in your order. If you want them sorted, save the
+context as a file in your repository, and name it in a [`.namespaces`](namespaces.md) file:
+
+```text
+@context https://example.com/shop/v1 contexts/shop-v1.jsonld
+```
+
+The path is relative to the folder of the `.namespaces` file. If more of these files have a line
+for the same address, the nearest one counts. A copy can name other contexts, which need a
+line of their own. If graphfmt needs a copy that is not there, or is not a context, it stops:
+
+```text
+shop.jsonld: error: cannot use the local copy of the context <https://example.com/shop/v1>: /home/ada/shop/contexts/shop-v1.jsonld has no @context at its top
+```
+
+The document itself does not change: it keeps the address.
 
 ## The lines
 
