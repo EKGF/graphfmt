@@ -3,3 +3,7 @@ packages: ["."]
 savePrefix: ""
 strictDepBuilds: false
 ignoredBuiltDependencies: ["@vscode/vsce-sign", "esbuild", "keytar"]
+# @vscode/vsce 4.1.1 asks for minimatch 10, which has known security problems. Its next version asks
+# for 11: remove this when a release after 4.1.1 is used here.
+overrides:
+  "@vscode/vsce>minimatch": "^11.0.8"
