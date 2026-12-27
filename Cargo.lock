@@ -987,7 +987,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
 dependencies = [
  "memchr",
- "tokio",
 ]
 
 [[package]]
@@ -997,6 +996,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
+ "tokio",
 ]
 
 [[package]]
@@ -1033,9 +1033,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-n3-codec"
-version = "0.0.9"
+version = "0.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e486d73c1b42238edaf216b8331d2efe0fc73bb96fde6f5d976fee01e49a5dde"
+checksum = "6e3a42e61c4b934ab672b8fa14fb90c876bf305f417477174f1795b0a0442f32"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
@@ -1048,16 +1048,16 @@ dependencies = [
 
 [[package]]
 name = "rdf-rdfa-codec"
-version = "0.0.19"
+version = "0.0.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62a38879cb4c6cd3e84f5c819c616ff251b392f9b595244f9f88888ab38e35bf"
+checksum = "a53afad74fab656faa6f98e3a54ec8810ad86860cc5879c821453f7bd9b4fe60"
 dependencies = [
  "html5ever",
  "iri-namespace",
  "iri-rfc3987",
  "memchr",
  "memory-budget",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "rdf-reasoning",
  "rdf-structural-model",
  "thiserror",
@@ -1095,9 +1095,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-turtle-codec"
-version = "0.0.51"
+version = "0.0.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9919428326266c49c6b86c4a4af27a8a01985a73e4d4930576187eefa8d8938"
+checksum = "8756bb05bcec737e3b51e65d655b8470dcc8d31e953bed47e266bef96140fade"
 dependencies = [
  "borrow-or-share",
  "iri-namespace",
