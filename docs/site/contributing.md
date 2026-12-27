@@ -34,7 +34,8 @@ cargo build --release --locked
 
 One graph, one document. The output depends on the statements of the input and on the
 prefixes that it declares, never on their order or on blank node labels.
-[Notation3](notation3.md) is the exception: it keeps the order of the author. What the
+[Notation3](notation3.md) and [JSON-LD](json-ld.md) are the exceptions: the one keeps the order
+of the author, the other the shape. What the
 layout cannot say is an error that names the statement. The
 [three changes of literals](fibo-layout.md#three-changes-to-literals) under `--fibo`
 are the only changes of a statement, and each one is reported.
@@ -66,6 +67,8 @@ Most of the work is done in libraries of their own. Change them there:
   and writes their lines;
 - [rdf-n3-codec](https://github.com/legra-ai/rdf-n3-codec) reads Notation3. Its layout is
   in `src/formats/n3` here;
+- [rdf-jsonld-codec](https://github.com/legra-ai/rdf-jsonld-codec) reads JSON and breaks its
+  lines. The order is in `src/formats/jsonld` here;
 - [rdf-rdfa-codec](https://github.com/legra-ai/rdf-rdfa-codec) reads the RDFa in web
   pages;
 - [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI

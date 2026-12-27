@@ -1,0 +1,30 @@
+[
+  {
+    "@id": "urn:b",
+    "urn:p": []
+  },
+  {
+    "@id": "urn:a",
+    "1": {},
+    "@index": "i",
+    "@reverse": {
+      "urn:r": { "@id": "urn:c" }
+    },
+    "Z": 1,
+    "a": 2,
+    "urn:long": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "ccccccccccccccccccccccccccccccc"
+    ],
+    "urn:none": null,
+    "urn:q": [
+      [1.0, -0, 1E+400],
+      []
+    ],
+    "urn:yes": true,
+    "@included": [
+      { "@id": "urn:d" }
+    ]
+  }
+]

@@ -7,7 +7,6 @@ use {
         proof::Proof,
         renames::Renames,
         split::Split,
-        store::Store,
         survey::{Choice, Survey},
     },
     crate::{
@@ -16,8 +15,10 @@ use {
         FormatError,
         PrefixPrecedence,
         ProjectPrefixes,
+        formats::store::Store,
         tool::Reporter,
     },
+    rdf_n3_codec::ReadError,
     std::path::PathBuf,
     tokio::io::AsyncRead,
 };
@@ -57,7 +58,10 @@ impl N3Formatter {
     ) -> Result<bool, FormatError> {
         let budget = &self.budget;
         let keeps_comments = options.keeps_comments;
-        let mut source = Store::filled(&self.scratch, source).await?;
+        let mut source = Store::filled(&self.scratch, source, |error| {
+            ReadError::Io(error).into()
+        })
+        .await?;
         let unchanged = Renames::default();
         let (mut header, survey) =
             self.survey(&mut source, &unchanged, keeps_comments).await?;

@@ -24,7 +24,7 @@ Every format that graphfmt writes can become every other one. The new file is in
 [the canonical layout](canonical-layout.md), so formatting it again changes nothing.
 
 [Notation3](notation3.md) files are formatted but not converted, because the other formats
-cannot say what a rule says.
+cannot say what a rule says. [JSON-LD](json-ld.md) files are not converted yet.
 
 ## Standard input and output
 

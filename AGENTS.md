@@ -4,7 +4,8 @@
 
 One graph, one document. The output depends on the statements of the input and
 on the prefixes it declares, never on their order or on blank node labels.
-Notation3 is the exception: it keeps the order of the author.
+Notation3 and JSON-LD are the exceptions: the one keeps the order of the author, the
+other the context and the shape.
 In canonical form 1 it also depends on the `.namespaces` files of the project.
 What the layout cannot say is an error that names the statement. Never drop,
 change or repeat a statement; the three changes of literals under `--fibo` are
@@ -23,6 +24,12 @@ Notation3 (`src/formats/n3`) is formatted as syntax, in the order of the author:
 out → `Printer` (`layout`) → `Proof`, which reads the new text beside the source and
 compares them token by token → `DocumentSink`. The layout looks at most 64 KiB
 ahead.
+
+JSON-LD (`src/formats/jsonld`) is formatted as JSON: `JsonTokenReader`
+(rdf-jsonld-codec) → `Arranger`, which sorts the members of each object and the top
+`@graph` in a `Log` → `Walk` → `JsonLayout` (rdf-jsonld-codec) → `Digest`, which
+compares the new text with the source → `DocumentSink`. The log and long sorts are
+on disk.
 
 `--fibo` (`src/formatter.rs`): `RdfXmlReader` (rdf-xml-codec) → `LiteralNormaliser` → `OrderingStage`
 (rdf-canonical-form, sorted on disk when large) → `DocumentWriter`
@@ -116,7 +123,7 @@ GRAPHFMT_N3_DIR=target/n3 cargo test --test w3c_n3 -- --ignored --nocapture
 ```
 
 `tests/fixtures/form1/out` is the canonical form of `tests/fixtures/form1/in`.
-`tests/fixtures/n3` is the same for Notation3.
+`tests/fixtures/n3` and `tests/fixtures/jsonld` are the same for Notation3 and JSON-LD.
 Look at every changed line before you replace a file there.
 
 `tests/fixtures/out` is the output of rdf-toolkit 2.0 for `tests/fixtures/in`:

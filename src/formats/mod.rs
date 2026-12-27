@@ -25,9 +25,11 @@
 //! A format that holds more than RDF, such as rules or axioms, is not formatted
 //! through this stream, because that would lose the rest. It needs a layout of
 //! its own beside [`Layout::Canonical`](crate::tool::Layout), as `--fibo` and
-//! [`n3`] have, and uses this stream only to become another format.
+//! [`n3`] and [`jsonld`] have, and uses this stream only to become another
+//! format.
 
 mod format;
+pub(crate) mod jsonld;
 pub(crate) mod lines;
 pub(crate) mod n3;
 mod output;
@@ -36,6 +38,7 @@ pub(crate) mod rdfa;
 mod reader;
 mod remark;
 mod source;
+mod store;
 mod top;
 mod trig;
 pub(crate) mod turtle;

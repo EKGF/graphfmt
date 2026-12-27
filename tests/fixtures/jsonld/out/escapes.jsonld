@@ -1,0 +1,10 @@
+{
+  "@context": {
+    "a": "schema:alternateName",
+    "schema": "http://schema.org/"
+  },
+  "@id": "urn:caf\u00e9",
+  "\u0040type": "schema:Product",
+  "\u0061": "\ud83c\uDF75",
+  "schema:name": "Caf\u00e9 \u200B\u2028 \/ \"é\" 👩‍🍳"
+}

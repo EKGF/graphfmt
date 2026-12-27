@@ -21,7 +21,6 @@ mod piece;
 mod proof;
 mod renames;
 mod split;
-mod store;
 mod survey;
 mod tokens;
 

@@ -131,11 +131,11 @@ where
         if header.says_as(&written) {
             Ok(())
         } else {
-            Err(FormatError::Changed { position })
+            Err(FormatError::Changed { position: Some(position) })
         }
     }
 
     const fn difference(&self) -> FormatError {
-        FormatError::Changed { position: self.before.position }
+        FormatError::Changed { position: Some(self.before.position) }
     }
 }

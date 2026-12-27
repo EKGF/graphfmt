@@ -5,13 +5,12 @@ use {
         super::{
             piece::{Piece, PieceKind},
             split::Split,
-            store::Store,
         },
         ahead::Ahead,
         level::Level,
         page::Page,
     },
-    crate::FormatError,
+    crate::{FormatError, formats::store::Store},
     rdf_n3_codec::LineGap,
     tokio::io::AsyncRead,
 };

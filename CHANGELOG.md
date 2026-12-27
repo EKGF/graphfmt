@@ -21,6 +21,12 @@
 - **Comments stay with their node.** If shared blank nodes said exactly the same and
   only their comments differed, each run could swap those comments, and `--check` kept
   failing. For such nodes the numbers behind the labels, `-2` and up, can change once.
+- **JSON-LD files, in the shape that you gave them.** `graphfmt shop.jsonld` keeps your
+  context, names, values and nesting. It sorts the members of objects, and the nodes in the
+  `@graph` of the document. `.json` files work too; one without a keyword such as `@context` is
+  refused and stays as it is, unless you add `--syntax json-ld`. The language
+  server and the extension for VS Code format `.jsonld` files. Converting comes later. See
+  [JSON-LD](https://ekgf.org/graphfmt/json-ld/).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
@@ -41,8 +47,8 @@
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
 - **Long strings and many comments.** Turtle and TriG files with a string of a megabyte or
   more, and then very many comments, are formatted much faster.
-- **An extension for VS Code** formats Turtle, TriG, N-Triples, N-Quads, RDF/XML and
-  Notation3 files and marks errors while you type. graphfmt is inside, and it has an
+- **An extension for VS Code** formats Turtle, TriG, N-Triples, N-Quads, RDF/XML,
+  JSON-LD and Notation3 files and marks errors while you type. graphfmt is inside, and it has an
   icon: a semicolon made of two connected nodes. See
   [Editors](https://ekgf.org/graphfmt/editors/).
 - **Convert in VS Code.** *graphfmt: Convert to…* shows a graph file or

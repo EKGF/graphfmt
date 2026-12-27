@@ -22,12 +22,13 @@ ex:teapot a schema:Product ;
 
 The same graph always gives the same file. So a small change in a graph is a small change in the
 file, and is easy to review. Only [Notation3](https://ekgf.org/graphfmt/notation3/) files keep the
-order that you wrote.
+order that you wrote, and [JSON-LD](https://ekgf.org/graphfmt/json-ld/) files keep their shape.
 
 graphfmt is a formatter and converter for graph files: data, vocabularies, SHACL shapes and
 ontologies. It reads and writes Turtle (`.ttl`), TriG (`.trig`), N-Triples (`.nt`), N-Quads
 (`.nq`) and RDF/XML (`.rdf`, `.owl`), formats
-Notation3 (`.n3`) with its rules, reads the RDFa of web pages, and marks errors in the syntax while
+JSON-LD (`.jsonld`) and Notation3 (`.n3`) with its rules, reads the RDFa of web pages, and marks
+errors in the syntax while
 you type.
 There is nothing else to install.
 
@@ -63,7 +64,9 @@ graphfmt does not switch this on for you. For Turtle, add these lines to your `s
 ```
 
 For the other formats, add the same lines for `"[trig]"`, `"[ntriples]"`, `"[nquads]"` or `"[n3]"`. For RDF/XML, add them for `"[xml]"`, the language that VS Code gives to `.rdf` and
-`.owl` files. graphfmt never touches other XML files. If you have another formatter for those,
+`.owl` files. graphfmt never touches other XML files.
+For JSON-LD, add them for `"[json]"`, the language that VS Code gives to `.jsonld` files, without
+`editor.defaultFormatter`: graphfmt does not format other JSON files. If you have another formatter for those,
 leave out `editor.defaultFormatter`; VS Code then asks which one to use.
 
 ## Settings

@@ -4,6 +4,7 @@ A formatter and converter for graph files. It works on any RDF: data, vocabulari
 SHACL shapes and ontologies. It writes one document for one graph, whatever the order
 of the statements in the file, so that a small change is a small diff, whichever tool
 saved it. Notation3 files, with their rules, get one layout too, but keep your order.
+JSON-LD files keep their context and shape.
 The package installs the `graphfmt` command.
 
 ```sh

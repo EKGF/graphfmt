@@ -11,7 +11,8 @@ grapharch:
 
 This is a plan, not a current feature. It has no date.
 
-- **More formats:** JSON-LD and the formats of OWL.
+- **More formats:** the formats of OWL.
+- **Converting [JSON-LD](json-ld.md)**, from and to the other formats.
 - **An extension for VS Code**, with graphfmt inside. [Other editors](editors.md) can
   format your files already.
 

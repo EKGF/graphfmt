@@ -1,0 +1,30 @@
+{
+  "@context": {
+    "@vocab": "http://example.com/shop#",
+    "name": "schema:name",
+    "schema": "http://schema.org/",
+    "shop": "http://example.com/shop#",
+    "tags": { "@id": "schema:keywords", "@container": "@list" }
+  },
+  "@graph": [
+    {
+      "@id": "shop:cup",
+      "@type": "Product",
+      "name": "Cup",
+      "price": 6
+    },
+    {
+      "@id": "shop:teapot",
+      "@type": "Product",
+      "label": { "@value": "Theepot", "@language": "nl" },
+      "name": "Teapot",
+      "price": 40.50,
+      "tags": ["kitchen", "tea"]
+    },
+    {
+      "@type": ["Part", "Product"],
+      "name": "Lid",
+      "partOf": { "@id": "shop:teapot" }
+    }
+  ]
+}

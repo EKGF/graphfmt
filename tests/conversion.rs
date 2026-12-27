@@ -174,7 +174,7 @@ async fn a_failure_leaves_no_output() {
             5,
             "none/x.rdf: error: ",
         ),
-        (&["a.ttl", "-o", "x.json"], 2, "x.json: error: "),
+        (&["a.ttl", "-o", "x.txt"], 2, "x.txt: error: "),
         (
             &["a.ttl", "--to", "rdf-xml"],
             2,

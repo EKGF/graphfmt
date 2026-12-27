@@ -3,6 +3,7 @@
 A formatter and converter for graph files: RDF data, vocabularies, SHACL shapes and
 ontologies. It writes one document for one graph, so that a small change is a small diff.
 Notation3 files, with their rules, get one layout too, but keep your order.
+JSON-LD files keep their context and shape.
 
 ```sh
 npm install --save-dev @ekgf/graphfmt
