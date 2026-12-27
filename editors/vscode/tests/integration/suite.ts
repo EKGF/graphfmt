@@ -170,6 +170,32 @@ async function formattingWorks(): Promise<void> {
   }
 }
 
+/**
+ * Waits until VS Code formats when it saves. It begins with that a few seconds after it can format,
+ * for all extensions; until then it saves a file as it is. This uses a formatter of its own too.
+ */
+async function formattingOnSaveWorks(): Promise<void> {
+  const document = await open('plain.txt');
+  const provider = languages.registerDocumentFormattingEditProvider(
+    { scheme: 'file', language: 'plaintext' },
+    { provideDocumentFormattingEdits: () => [TextEdit.insert(document.positionAt(0), 'not ')] },
+  );
+  const settings = workspace.getConfiguration('editor');
+  await settings.update('formatOnSave', true, ConfigurationTarget.Global);
+  try {
+    const editor = await window.showTextDocument(document);
+    await until('VS Code formats when it saves', async () => {
+      await editor.edit((edit) => edit.insert(document.positionAt(0), ' '));
+      await document.save();
+      return document.getText().startsWith('not ');
+    });
+    await commands.executeCommand('workbench.action.closeActiveEditor');
+  } finally {
+    await settings.update('formatOnSave', undefined, ConfigurationTarget.Global);
+    provider.dispose();
+  }
+}
+
 const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
 
 const fake: Test[] = [
@@ -465,6 +491,7 @@ const real: Test[] = [
 export async function run(): Promise<void> {
   const tests = process.env['GRAPHFMT_SCENARIO'] === 'real' ? real : fake;
   await formattingWorks();
+  await formattingOnSaveWorks();
   for (const [name, body] of tests) {
     await body().catch((error: unknown) => {
       // VS Code prints only the outer error.

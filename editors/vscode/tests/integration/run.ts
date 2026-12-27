@@ -58,7 +58,10 @@ class TestRun {
       'security.workspace.trust.startupPrompt': 'never',
       'telemetry.telemetryLevel': 'off',
       'update.mode': 'none',
+      // The chat there takes the focus in a new window, and Format Document then formats no file.
+      'workbench.secondarySideBar.defaultVisibility': 'hidden',
     };
+    await writeFile(join(this.#workspace, 'plain.txt'), 'before\n');
     if (this.#scenario === 'fake') {
       settings['graphfmt.path'] = join(HERE, 'fake-server.mjs');
       await this.#prepareFake();
