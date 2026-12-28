@@ -50,6 +50,7 @@ pub struct Arguments {
     /// The syntax of the input. Without this option, the file name tells:
     /// `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq` is
     /// N-Quads, `.n3` is Notation3, `.jsonld` and `.json` are JSON-LD,
+    /// `.ofn` is OWL functional syntax,
     /// `.rdf`, `.owl` and `.xml` are RDF/XML, and
     /// `.html`, `.htm` and `.xhtml` are web pages with RDFa
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
@@ -65,7 +66,8 @@ pub struct Arguments {
     /// The address of the file that is read, such as
     /// `https://example.com/file`. Relative IRIs become full ones with it. A
     /// base in the file wins. Not for Notation3 and JSON-LD, which keep
-    /// relative IRIs, nor for N-Triples and N-Quads, which have none
+    /// relative IRIs, nor for N-Triples, N-Quads
+    /// and OWL functional syntax, which have none
     #[arg(long, value_name = "IRI", conflicts_with = "fibo")]
     pub base:              Option<DocumentBase>,
     /// Keep every comment as a comment. Without this option a remark above a

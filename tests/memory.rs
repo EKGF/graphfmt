@@ -68,6 +68,32 @@ fn turtle() -> String {
     text
 }
 
+/// An ontology with as many classes, and an individual without a name for each.
+fn functional() -> String {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::from(
+        "Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)\n\
+         Prefix(x:=<http://e.x/>)\nOntology(<http://e.x/o>\n",
+    );
+    for id in ids {
+        writeln!(
+            text,
+            "# about number {id}\nAnnotationAssertion(rdfs:label x:c{id} \
+             \"class number {id}\")\nSubClassOf(x:c{id} ObjectUnionOf(x:c{} \
+             x:c{})) # a class\nClassAssertion(x:c{id} \
+             _:s{id})\nObjectPropertyAssertion(x:p _:s{id} \
+             _:s{})\nDeclaration(Class(x:c{id}))",
+            id / 2,
+            id / 3,
+            id / 7 * 7,
+        )
+        .unwrap();
+    }
+    text.push_str(")\n");
+    text
+}
+
 async fn resident_kib(id: u32) -> Option<u64> {
     let id = id.to_string();
     let output = Command::new("ps")
@@ -138,6 +164,13 @@ async fn a_large_document_in_form_1_is_sorted_on_disk() {
 #[ignore = "takes minutes, and needs a release build"]
 async fn a_large_turtle_document_is_sorted_on_disk() {
     let peak = peak("large.ttl", &turtle(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_ontology_is_sorted_on_disk() {
+    let peak = peak("large.ofn", &functional(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
 

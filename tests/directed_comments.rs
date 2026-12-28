@@ -16,10 +16,14 @@ const TURTLE: &str = "PREFIX e: <http://e.x/>\n\ne:a e:p 1 . # \
                       \u{2066}x\u{2069}\n";
 
 /// Each of them has the first such comment on its fourth line.
-fn documents() -> [(&'static str, String); 6] {
+fn documents() -> [(&'static str, String); 7] {
     let lines = "<http://e.x/a> <http://e.x/p> \"1\" .\n# one\u{200B}\n\n\
                  <http://e.x/b> <http://e.x/p> \"2\" . # \u{202E}owt\n\
                  # three \u{2066}x\u{2069}\n";
+    let functional =
+        "Prefix(e:=<http://e.x/>)\nOntology(<http://e.x/o>\n\
+         Declaration(Class(e:a)) # one\u{200B}\nDeclaration(Class(e:b)) # \
+         \u{202E}owt\n# three \u{2066}x\u{2069}\nDeclaration(Class(e:c))\n)\n";
     let rdf_xml = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-\
                    syntax-ns#\"\n xmlns:e=\"http://e.x/\">\n<!-- one\n \
                    \u{202E}owt -->\n\n<rdf:Description \
@@ -31,6 +35,7 @@ fn documents() -> [(&'static str, String); 6] {
         ("a.n3", TURTLE.to_owned()),
         ("a.nt", lines.to_owned()),
         ("a.nq", lines.to_owned()),
+        ("a.ofn", functional.to_owned()),
         ("a.rdf", rdf_xml.to_owned()),
     ]
 }

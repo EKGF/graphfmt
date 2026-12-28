@@ -1,0 +1,25 @@
+Prefix(:=<http://example.com/shop#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+
+Ontology(<http://example.com/shop> <http://example.com/shop/2>
+Import(<http://example.com/pots>)
+Annotation(rdfs:label "Shop")
+
+Declaration(Class(:Cup))
+AnnotationAssertion(rdfs:label :Cup "cup")
+
+Declaration(Class(:Teapot))
+# Not in the catalogue yet.
+AnnotationAssertion(rdfs:label :Teapot "a teapot (round)")
+# Class: a heading of my own (really)
+
+SubClassOf(:Teapot :Pot)
+SubClassOf(:Teapot ObjectSomeValuesFrom(:pours :Tea))
+
+Declaration(ObjectProperty(:pours))
+AnnotationAssertion(rdfs:label :pours "pours")
+FunctionalObjectProperty(:pours)
+
+ClassAssertion(:Teapot _:cd935c1f7edbd5291)
+ObjectPropertyAssertion(:pours _:cd935c1f7edbd5291 :tea)
+)

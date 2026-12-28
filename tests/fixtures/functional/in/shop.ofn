@@ -1,0 +1,12 @@
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Prefix(ex:=<http://example.com/shop#>)
+Ontology(<http://example.com/shop>
+DisjointClasses(ex:Teapot ex:Jug ex:Cup)
+SubClassOf(ex:Teapot ex:Pot)
+# Only what is for sale.
+Declaration(Class(ex:Teapot))
+AnnotationAssertion(rdfs:label ex:Teapot "teapot"@en)
+Declaration(ObjectProperty(ex:pours)) # since 2026
+EquivalentClasses(ex:Teapot ObjectIntersectionOf(ObjectSomeValuesFrom(ex:pours ex:Tea) ex:Pot ObjectSomeValuesFrom(ex:hasPart ex:Lid)))
+)

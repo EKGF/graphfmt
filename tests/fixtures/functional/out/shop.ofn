@@ -1,0 +1,17 @@
+Prefix(ex:=<http://example.com/shop#>)
+
+Ontology(<http://example.com/shop>
+
+# Only what is for sale.
+Declaration(Class(ex:Teapot))
+AnnotationAssertion(rdfs:label ex:Teapot "teapot"@en)
+SubClassOf(ex:Teapot ex:Pot)
+EquivalentClasses(
+    ex:Teapot
+    ObjectIntersectionOf(ex:Pot ObjectSomeValuesFrom(ex:hasPart ex:Lid) ObjectSomeValuesFrom(ex:pours ex:Tea))
+)
+
+Declaration(ObjectProperty(ex:pours)) # since 2026
+
+DisjointClasses(ex:Cup ex:Jug ex:Teapot)
+)

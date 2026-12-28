@@ -158,3 +158,64 @@ async fn lists_with_typed_cells_have_no_fibo_layout() {
         );
     }
 }
+
+/// The axioms of an ontology that the OWL API wrote in functional syntax: each
+/// is on one line, unless a text in it has more lines.
+struct Axioms<'a> {
+    /// The prefixes, the address, the imports and the annotations.
+    head:  &'a str,
+    lines: Vec<String>,
+}
+
+impl<'a> Axioms<'a> {
+    fn of(source: &'a str) -> Self {
+        let start = source.find("\nOntology(").unwrap();
+        let end = start + source[start..].find("\n\n").unwrap();
+        let mut lines = Vec::new();
+        let mut axiom = String::new();
+        for line in source[end..].lines() {
+            if axiom.is_empty() && !line.starts_with(char::is_uppercase) {
+                continue;
+            }
+            axiom.push_str(line);
+            axiom.push('\n');
+            let quotes = axiom.replace("\\\\", "").replace("\\\"", "");
+            if quotes.matches('"').count() % 2 == 0 {
+                lines.push(std::mem::take(&mut axiom));
+            }
+        }
+        Self { head: &source[..end], lines }
+    }
+
+    fn shuffled(&mut self, random: &mut Random) -> String {
+        random.shuffle(&mut self.lines);
+        format!("{}\n{})\n", self.head, self.lines.concat())
+    }
+}
+
+/// These are as their authors edit them.
+#[tokio::test]
+#[ignore = "needs the OBO ontologies and a release build"]
+async fn ontologies_in_functional_syntax_have_one_document() {
+    const SYNTAX: &[&str] = &["--syntax", "owl-functional"];
+    const BARE: &[&str] = &["--syntax", "owl-functional", "--remove-comments"];
+    for name in ["bfo-core", "cl-edit", "envo-edit"] {
+        let ontology = Ontology::open(name).await;
+        let output = ontology.format(SYNTAX, &ontology.source).await;
+        let check = [SYNTAX, &["--check", Ontology::FILE]].concat();
+        assert_eq!(ontology.run(&check, 0).await, "", "{name}");
+        assert!(
+            !output.contains("\n####"),
+            "{name}: a banner stays"
+        );
+
+        let mut axioms = Axioms::of(&ontology.source);
+        let bare = ontology.format(BARE, &ontology.source).await;
+        for seed in 0..SEEDS {
+            let document = axioms.shuffled(&mut Random::new(seed));
+            let from_shuffled = ontology.format(BARE, &document).await;
+            assert!(from_shuffled == bare, "{name}: seed {seed}");
+        }
+        println!("{name}: {} axioms", axioms.lines.len());
+    }
+}

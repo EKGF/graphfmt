@@ -48,7 +48,11 @@ impl Top {
             Syntax::NTriples |
             Syntax::NQuads => Some(Self::Turtle(StartComments::new())),
             Syntax::RdfXml => Some(Self::RdfXml(Form1StartComments::new())),
-            Syntax::N3 | Syntax::JsonLd | Syntax::Html | Syntax::Xhtml => None,
+            Syntax::N3 |
+            Syntax::JsonLd |
+            Syntax::OwlFunctional |
+            Syntax::Html |
+            Syntax::Xhtml => None,
         }
     }
 }

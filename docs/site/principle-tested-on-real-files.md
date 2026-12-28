@@ -23,6 +23,7 @@ five ontologies from biology and medicine.
 | The valid RDF/XML files of the same tests | 155 |
 | The RDF/XML files of [FIBO](https://github.com/edmcouncil/fibo) | 296 |
 | Ontologies of the [OBO Foundry](https://obofoundry.org/): BFO, IAO, OBI, RO and SO | 5 |
+| Ontologies in [OWL functional syntax](owl-functional.md): BFO, and the Cell and the Environment Ontology as their authors edit them | 3 |
 | Random graphs with lists, cycles and nested blank nodes | 300 |
 
 For each of them, the tests check that:

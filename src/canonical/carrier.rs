@@ -25,8 +25,12 @@ impl LeftOutComments {
     pub const fn first(&self) -> Option<DocumentPosition> { self.first }
 
     pub(crate) fn add(&mut self, comment: &Comment) {
+        self.add_at(comment.position());
+    }
+
+    /// Add one that starts at `position`.
+    pub(crate) fn add_at(&mut self, position: DocumentPosition) {
         self.count += 1;
-        let position = comment.position();
         let is_first = self
             .first
             .is_none_or(|first| position.byte_offset() < first.byte_offset());

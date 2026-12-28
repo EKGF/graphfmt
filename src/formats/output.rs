@@ -39,7 +39,7 @@ impl<'a> Output<'a> {
                 Self::Turtle(DocumentWriter::new(prefixes, version))
             },
             Syntax::RdfXml => Self::RdfXml(Form1Writer::new(prefixes)?),
-            Syntax::N3 | Syntax::JsonLd => {
+            Syntax::N3 | Syntax::JsonLd | Syntax::OwlFunctional => {
                 return Err(FormatError::unconvertible(syntax))
             },
             Syntax::NTriples | Syntax::NQuads => {

@@ -4,89 +4,21 @@ use {
     crate::{
         ExitCode,
         Omissions,
+        SourceError,
         Syntax,
-        formats::{
-            ContextError,
-            UnmappedNames,
-            jsonld,
-            lines,
-            n3,
-            rdf_xml,
-            rdfa,
-            turtle,
-        },
+        formats::{ContextError, UnmappedNames, functional},
     },
     async_fs_io::FsError,
+    owl_canonical_form::OrderingError as AxiomOrderingError,
+    owl_functional_codec::WriteError as FunctionalWriteError,
     rdf_canonical_form::OrderingError,
-    rdf_jsonld_codec::DecodeError as JsonLdReadError,
-    rdf_line_codec::{LineError, WriteError},
-    rdf_n3_codec::ReadError as N3ReadError,
-    rdf_rdfa_codec::Error as RdfaReadError,
+    rdf_line_codec::WriteError,
     rdf_structural_model::{DocumentPosition, GraphName},
-    rdf_turtle_codec::{
-        DocumentError as TurtleDocumentError,
-        ReadError as TurtleReadError,
-    },
-    rdf_xml_codec::{
-        DocumentError as RdfXmlDocumentError,
-        Error as RdfXmlReadError,
-        Form1Error,
-    },
+    rdf_turtle_codec::DocumentError as TurtleDocumentError,
+    rdf_xml_codec::{DocumentError as RdfXmlDocumentError, Form1Error},
     sort_governor::SorterError,
     std::io,
 };
-
-/// Why a source could not be read.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum SourceError {
-    /// It is not Turtle, or reading failed.
-    #[error(transparent)]
-    Turtle(#[from] TurtleReadError),
-    /// It is not RDF/XML, or reading failed.
-    #[error(transparent)]
-    RdfXml(#[from] RdfXmlReadError),
-    /// It is not Notation3, or reading failed.
-    #[error(transparent)]
-    N3(#[from] N3ReadError),
-    /// It is not N-Triples or N-Quads, or reading failed.
-    #[error(transparent)]
-    Lines(#[from] LineError),
-    /// It is not JSON, or reading failed.
-    #[error(transparent)]
-    JsonLd(#[from] JsonLdReadError),
-    /// The page or its RDFa is not valid, or reading failed.
-    #[error(transparent)]
-    Rdfa(#[from] RdfaReadError),
-}
-
-impl SourceError {
-    /// The exit code for this failure.
-    #[must_use]
-    pub const fn exit_code(&self) -> ExitCode {
-        match self {
-            Self::Turtle(error) => turtle::exit_code(error),
-            Self::RdfXml(error) => rdf_xml::exit_code(error),
-            Self::N3(error) => n3::exit_code(error),
-            Self::Lines(error) => lines::exit_code(error),
-            Self::JsonLd(error) => jsonld::exit_code(error),
-            Self::Rdfa(error) => rdfa::exit_code(error),
-        }
-    }
-
-    /// The relative IRI that needs the address of the document, if that is
-    /// why it could not be read. It is empty for the document itself.
-    #[must_use]
-    pub fn unresolved(&self) -> Option<&str> {
-        match self {
-            Self::Turtle(error) => turtle::unresolved(error),
-            Self::RdfXml(error) => rdf_xml::unresolved(error),
-            Self::Rdfa(error) => rdfa::unresolved(error),
-            Self::JsonLd(error) => jsonld::unresolved(error),
-            Self::Lines(_) | Self::N3(_) => None,
-        }
-    }
-}
 
 /// Why a document was not formatted.
 #[derive(Debug, thiserror::Error)]
@@ -103,6 +35,9 @@ pub enum FormatError {
     /// The statements have no canonical order.
     #[error(transparent)]
     Order(#[from] OrderingError),
+    /// The axioms have no canonical order.
+    #[error(transparent)]
+    AxiomOrder(#[from] AxiomOrderingError),
     /// The layout of `--fibo` cannot say what the graph says.
     #[error(transparent)]
     Fibo(#[from] RdfXmlDocumentError),
@@ -115,6 +50,15 @@ pub enum FormatError {
     /// N-Triples and N-Quads cannot say what the graph says.
     #[error(transparent)]
     Lines(#[from] WriteError),
+    /// The functional syntax of OWL cannot say what the ontology says.
+    #[error(transparent)]
+    OwlFunctional(#[from] FunctionalWriteError),
+    /// The ontology has a rule of SWRL, which is no axiom of OWL 2.
+    #[error("rules (SWRL) are not supported yet, so the file stays as it is")]
+    Rule {
+        /// Where the first one starts.
+        position: DocumentPosition,
+    },
     /// The format to write can only be read.
     #[error("graphfmt can read {0}, but not write it")]
     ReadOnly(Syntax),
@@ -127,6 +71,9 @@ pub enum FormatError {
     /// The format cannot be made from another one for now.
     #[error("graphfmt cannot convert other formats to {0} yet")]
     NoConversion(Syntax),
+    /// The format can be formatted, and for now nothing else.
+    #[error("graphfmt formats {0}, but cannot convert from or to it yet")]
+    OnlyFormatted(Syntax),
     /// A base was given for a format that has no use for one.
     #[error(
         "{0} files take no address, because graphfmt leaves the IRIs in them \
@@ -229,6 +176,14 @@ pub enum FormatError {
         /// Where the first one is.
         position: Option<DocumentPosition>,
     },
+    /// The comments above and below everything else are too long.
+    #[error(
+        "the comments at the top and at the end take more than {limit} bytes"
+    )]
+    DocumentComments {
+        /// The bytes they may take.
+        limit: usize,
+    },
     /// The comments on the prefixes of the document are too long.
     #[error("the comments on prefixes take more than {limit} bytes")]
     PrefixComments {
@@ -277,6 +232,7 @@ impl FormatError {
     pub(crate) const fn unconvertible(syntax: Syntax) -> Self {
         match syntax {
             Syntax::JsonLd => Self::NoConversion(syntax),
+            Syntax::OwlFunctional => Self::OnlyFormatted(syntax),
             _ => Self::NoGraph(syntax),
         }
     }
@@ -300,7 +256,8 @@ impl FormatError {
             Self::NoBase { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
             Self::Omissions { first: position, .. } |
-            Self::RepeatedName { position, .. } => Some(*position),
+            Self::RepeatedName { position, .. } |
+            Self::Rule { position } => Some(*position),
             _ => None,
         }
     }
@@ -327,9 +284,11 @@ impl FormatError {
             Self::RepeatedName { .. } |
             Self::NoBase { .. } |
             Self::NoJsonLd => ExitCode::Parse,
+            Self::AxiomOrder(error) => functional::order_exit_code(error),
             Self::ReadOnly(_) |
             Self::NoGraph(_) |
             Self::NoConversion(_) |
+            Self::OnlyFormatted(_) |
             Self::UnusedBase(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
@@ -347,12 +306,15 @@ impl FormatError {
             Self::Fibo(RdfXmlDocumentError::Namespaces { .. }) |
             Self::RdfXml(Form1Error::Depth { .. }) |
             Self::PrefixComments { .. } |
+            Self::DocumentComments { .. } |
             Self::Namespaces { .. } => ExitCode::Budget,
             Self::Order(_) |
             Self::Fibo(_) |
             Self::Turtle(_) |
             Self::RdfXml(_) |
             Self::Lines(_) |
+            Self::OwlFunctional(_) |
+            Self::Rule { .. } |
             Self::NamedGraph { .. } |
             Self::EmptyGraph { .. } |
             Self::LostComments { .. } |
