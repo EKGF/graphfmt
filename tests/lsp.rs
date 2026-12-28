@@ -298,47 +298,6 @@ async fn it_agrees_with_the_command_about_characters_and_line_ends() {
     }
 }
 
-/// The text of an editor is decoded already, whatever encoding its file has.
-#[tokio::test]
-async fn an_xml_declaration_does_not_decode_the_text_again() {
-    let units = Units::Utf16;
-    let content = RELATIVE_XML
-        .replace("\"a\"", "\"http://e.x/a\"")
-        .replace("\"1\"", "\"caf\u{E9} \u{20AC}\"");
-    for layout in ["canonical", "fibo"] {
-        let folder = Folder::new().await;
-        let settings = json!({ "layout": layout });
-        let mut editor = Editor::start(&folder, settings, units).await;
-        for name in ["UTF-8", "ISO-8859-1", "windows-1252", "UTF-16"] {
-            let text = format!(
-                "<?xml version=\"1.0\" encoding=\"{name}\"?>\n{content}"
-            );
-            let uri = uri(&folder, &format!("{name}.rdf"));
-            editor.open(&uri, "xml", &text).await;
-            let errors = editor.errors(&uri, 1).await;
-            assert_eq!(errors, Vec::<Value>::new(), "{name}");
-            let edits = editor.format(&uri).await.unwrap();
-            let formatted = units.apply(&text, &edits);
-            assert!(
-                formatted.contains("encoding=\"UTF-8\""),
-                "{formatted}"
-            );
-            assert!(
-                formatted.contains(">caf\u{E9} \u{20AC}<"),
-                "{formatted}"
-            );
-            let params = conversion(&uri, &text, "turtle");
-            let made = editor.ask("graphfmt/convert", params).await.unwrap();
-            let turtle = made["text"].as_str().unwrap();
-            assert!(
-                turtle.contains("\"caf\u{E9} \u{20AC}\""),
-                "{turtle}"
-            );
-        }
-        editor.quit().await;
-    }
-}
-
 #[tokio::test]
 async fn edits_are_small() {
     let folder = Folder::new().await;

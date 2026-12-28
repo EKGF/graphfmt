@@ -1,6 +1,7 @@
 //! The three ways in which the layout changes literals.
 
 use {
+    crate::SourceRemark,
     rdf_structural_model::{
         LanguageTag,
         Literal,
@@ -20,6 +21,16 @@ pub trait ChangeObserver: Send {
         &mut self,
         change: &LiteralChange,
     ) -> impl Future<Output = io::Result<()>> + Send;
+
+    /// The document was read, and a person should know this about it, such as
+    /// that it was not in UTF-8. The formatter waits for the result. Without
+    /// a method of its own, an observer does not tell anyone.
+    fn source_remarked(
+        &mut self,
+        _remark: &SourceRemark,
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
 }
 
 /// A literal that the layout does not keep as it is.

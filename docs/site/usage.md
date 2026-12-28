@@ -108,6 +108,26 @@ graphfmt --fibo < in.rdf > out.rdf
 Do not send the output to the file that you read from: your shell empties it
 before graphfmt starts. Use `graphfmt shop.ttl` for that.
 
+## Files in another encoding
+
+graphfmt reads RDF/XML in the encoding that the first line of the file names, such as
+`ISO-8859-1`, `windows-1252` or `UTF-16`. It always writes UTF-8, with every character
+kept:
+
+| Before | After |
+| --- | --- |
+| `<?xml version="1.0" encoding="ISO-8859-1"?>` | `<?xml version="1.0" encoding="UTF-8"?>` |
+
+graphfmt tells you so, once, because the file is in UTF-8 afterwards:
+
+```text
+ontology.rdf: note: the file is in ISO-8859-1; graphfmt writes UTF-8
+```
+
+`--check` lists such a file as one that would change. A byte that is no character in the
+encoding of the file is an error with its place, and the file stays as it is. All other
+formats are always in UTF-8.
+
 ## Relative IRIs
 
 `<lamp>` in Turtle and TriG, or `rdf:about="lamp"` in RDF/XML, is only the last part of an IRI. The

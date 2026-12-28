@@ -18,6 +18,7 @@ use {
         LeftOutComments,
         NamespacesSurvey,
         ProjectPrefixes,
+        SourceRemark,
         Syntax,
         formats::{ReadSettings, Reader, Source},
         notes::NoteTaker,
@@ -112,13 +113,18 @@ impl CanonicalFormatter {
         let ChosenPrefixes { resolution, renames } = prefixes
             .resolve(source.prefixes(), project, precedence)
             .await?;
+        let mut remarks = source.remarks();
+        // Another format has no first line that names the encoding.
+        remarks.retain(|remark| {
+            to == from || !matches!(remark, SourceRemark::DeclaredEncoding(_))
+        });
         Ok(PreparedDocument {
             parts: Box::pin(stage.finish()).await?,
             prefixes: resolution,
             renames,
             version,
             omissions,
-            remarks: source.remarks(),
+            remarks,
             kept: read -
                 converted -
                 generated.count() -

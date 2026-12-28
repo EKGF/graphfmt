@@ -70,6 +70,11 @@
 - **Turtle files that start with a byte order mark**, as some editors on Windows write
   them, are formatted, and lose the mark. graphfmt refused them, and only read the mark
   in RDF/XML.
+- **RDF/XML in other encodings.** Files in ISO-8859-1, windows-1252, UTF-16 and other
+  encodings are formatted and converted, and are in UTF-8 afterwards. See
+  [Usage](https://ekgf.org/graphfmt/usage/#files-in-another-encoding). An editor does not
+  format them, because it could save the new text in the old encoding; it says so, and
+  names the command that helps.
 - Reified triples and annotations in Turtle can be nested more than 32 levels deep.
 - **Long strings and many comments.** Turtle and TriG files with a string of a megabyte or
   more, and then very many comments, are formatted much faster.

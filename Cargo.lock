@@ -557,6 +557,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tower-layer",
+ "xml-input 0.0.4",
 ]
 
 [[package]]

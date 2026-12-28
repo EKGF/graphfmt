@@ -87,6 +87,10 @@ pub(crate) trait Reporter: Send {
         remark: Remark,
     ) -> impl Future<Output = io::Result<()>> + Send;
 
+    /// The text was decoded already, and names this encoding. The command
+    /// reads files, so there it does not happen.
+    fn declared_encoding(&mut self, _name: &str) {}
+
     /// What a document in the layout of FIBO does not have.
     fn omissions(
         &mut self,
@@ -109,6 +113,10 @@ pub(crate) trait Reporter: Send {
         async move {
             for remark in remarks {
                 let line = remark.position().map(DocumentPosition::line);
+                if let SourceRemark::DeclaredEncoding(name) = remark {
+                    self.declared_encoding(name);
+                    continue;
+                }
                 let text = remark.to_string();
                 let remark = if remark.is_warning() {
                     Remark::warning(line, text)
@@ -358,5 +366,12 @@ impl<R: Reporter> ChangeObserver for ChangeReport<'_, R> {
             Self::literal(change.after()),
         );
         self.0.report(Remark::note(None, text)).await
+    }
+
+    async fn source_remarked(
+        &mut self,
+        remark: &SourceRemark,
+    ) -> io::Result<()> {
+        self.0.source(std::slice::from_ref(remark)).await
     }
 }
