@@ -2,6 +2,7 @@
 
 use {
     crate::{
+        ContentError,
         ExitCode,
         Omissions,
         SourceError,
@@ -145,6 +146,10 @@ pub enum FormatError {
          other keyword at its top. If it is JSON-LD, add --syntax json-ld"
     )]
     NoJsonLd,
+    /// Files with such a name can be in several formats, and this one is in
+    /// none that graphfmt knows for it.
+    #[error(transparent)]
+    Content(#[from] ContentError),
     /// A context that the document has only the address of is not usable.
     #[error("{error}")]
     Context {
@@ -258,6 +263,7 @@ impl FormatError {
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } |
             Self::Rule { position } => Some(*position),
+            Self::Content(_) => Some(DocumentPosition::START),
             _ => None,
         }
     }
@@ -283,7 +289,8 @@ impl FormatError {
             Self::Context { error, .. } => error.exit_code(),
             Self::RepeatedName { .. } |
             Self::NoBase { .. } |
-            Self::NoJsonLd => ExitCode::Parse,
+            Self::NoJsonLd |
+            Self::Content(_) => ExitCode::Parse,
             Self::AxiomOrder(error) => functional::order_exit_code(error),
             Self::ReadOnly(_) |
             Self::NoGraph(_) |

@@ -13,7 +13,8 @@ use {
 /// Finds the documents in a folder and the folders in it, in the order of
 /// their names: the files that end in `.ttl`, `.rdf` or `.owl`. The name
 /// `.xml` does not tell whether a file is RDF, and most `.html` files have no
-/// RDFa, so those are not taken.
+/// RDFa, so those are not taken. An `.owl` file counts as RDF/XML here, but
+/// can have another content.
 ///
 /// Hidden files and folders, symbolic links and what `.gitignore` files
 /// exclude are passed over.

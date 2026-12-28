@@ -203,7 +203,8 @@ config = { comments = "keep" }
   else that the command refuses.
 - **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
   N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, `.jsonld` files are JSON-LD,
-  and `.rdf` and `.owl` files are RDF/XML. A document with another name, or without one, is
+  and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
+  command. A document with another name, or without one, is
   formatted if your editor says that its language is `turtle`, `trig`, `ntriples`, `nquads`,
   `n3` or `jsonld`. `.xml` and `.json` files are left alone, because most of them have no
   graph. Use the command for those that do. Web pages are never changed.
