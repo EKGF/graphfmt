@@ -125,7 +125,7 @@ impl JsonLdFormatter {
 
     async fn lay_out(&self, mut walk: Walk) -> Result<Store, FormatError> {
         let mut result = Store::new(&self.scratch);
-        let mut layout = JsonLayout::new();
+        let mut layout = JsonLayout::new().with_invisible_as_codes();
         while let Some(token) = walk.next().await? {
             layout.put(token);
             if layout.len() >= Self::TEXT_BYTES {

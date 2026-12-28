@@ -196,7 +196,8 @@ strings and for IRIs. These characters are written as codes:
   ```
 
 - **N-Triples and N-Quads** follow the canonical form of the W3C, which has a list of its own.
-- **Notation3 and JSON-LD** keep the form that you gave each value.
+- **JSON-LD** has codes such as `\u200B`, [in names and in the context too](json-ld.md#characters-that-nobody-sees).
+- **Notation3** keeps the form that you gave each value.
 
 ## Comments
 

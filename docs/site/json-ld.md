@@ -77,6 +77,14 @@ plain JSON:
 So the same graph can still have several files, unlike with
 [Turtle and RDF/XML](canonical-layout.md).
 
+## Characters that nobody sees
+
+A [character that nobody sees](canonical-layout.md#invisible-characters), such as
+a zero-width space, becomes a code such as `\u200B`. The value stays the same, but now you can see
+it in the file and in a diff. That goes for names and for the context too: JSON-LD can have a
+prefix for a namespace with such a character, which Turtle cannot, because its prefixed names have
+no codes.
+
 ## What is sorted
 
 - **The members of every object**, because their order never means anything: `@context` first,
@@ -155,7 +163,8 @@ namespaces`](namespaces.md) leave `.json` files alone.
 ## Nothing is lost
 
 Before graphfmt writes a file, it reads the new text again and compares it with yours. Only the
-two orders above may differ. If anything else does, it stops, and the file stays as it was.
+two orders above, and the codes for characters that nobody sees, may differ. If anything else does,
+it stops, and the file stays as it was.
 
 ## Convert JSON-LD
 

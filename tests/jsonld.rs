@@ -183,6 +183,21 @@ async fn escapes_stay_and_values_are_sorted() {
     assert_eq!(refused, ran(3, "", message));
 }
 
+/// What nobody sees becomes a code, also in names and in the context. The
+/// joiner in an emoji is needed, and stays.
+#[tokio::test]
+async fn invisible_characters_become_codes() {
+    let text = "{\"@context\": {\"e\": \"urn:\u{200B}x:\"}, \"@id\": \
+                \"urn:a\", \"e:p\\u200b\": \"a\u{2028}\u{202E}\u{7F}\u{FEFF} \
+                \u{1F469}\u{200D}\u{1F373}\"}";
+    let output = formatted(text).await;
+    let expected = "{\n  \"@context\": {\n    \"e\": \"urn:\\u200Bx:\"\n  \
+                    },\n  \"@id\": \"urn:a\",\n  \"e:p\\u200b\": \
+                    \"a\\u2028\\u202E\\u007F\\uFEFF \
+                    \u{1F469}\u{200D}\u{1F373}\"\n}\n";
+    assert_eq!(output, expected);
+}
+
 /// Only the `@graph` of the document is a set for certain.
 #[tokio::test]
 async fn other_arrays_keep_their_order() {
