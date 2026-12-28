@@ -60,14 +60,16 @@ pub(super) enum Failure {
 }
 
 impl Failure {
-    /// A failure to format `source`, with its place.
+    /// A failure to format `source`, which is in `syntax`, with its place.
     pub(super) async fn locate(
         error: FormatError,
-        source: &mut AsyncFile,
+        (source, syntax): (&mut AsyncFile, Syntax),
         advice: BaseAdvice,
     ) -> Result<Self, FsError> {
         let place = match error.position() {
-            Some(position) => Some(Place::locate(source, position).await?),
+            Some(position) => {
+                Some(Place::locate(source, syntax, position).await?)
+            },
             None => None,
         };
         Ok(Self::Format { error, place, advice })

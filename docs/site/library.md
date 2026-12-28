@@ -98,6 +98,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   base in the document wins. If an address is needed and there is none, `SourceError::unresolved`
   has the relative IRI. N-Triples and N-Quads cannot have relative IRIs, so a `base` for
   them is refused with `FormatError::UnusedBase`.
+- A source is the bytes of a file, so RDF/XML is decoded from the encoding that its first
+  line names. If your program has decoded the document already, for example because it is
+  a `String`, give the formatter `FormatBudget::default().for_text()`. Else "é" can become
+  "Ã©" without an error.
+  `remarks`, and `source_remarked` of a `ChangeObserver`, tell when the encoding changes.
 - `PrefixPrecedence::ProjectFirst` lets the `.namespaces` files
   [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
   has the prefixes that change.

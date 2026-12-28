@@ -158,7 +158,8 @@ impl Job<'_> {
             Ok(findings) => Ok(findings),
             Err(error) => {
                 let advice = self.layout.base_advice();
-                Err(Failure::locate(error, &mut source, advice).await?)
+                let source = (&mut source, self.layout.source());
+                Err(Failure::locate(error, source, advice).await?)
             },
         }
     }
@@ -166,7 +167,6 @@ impl Job<'_> {
 
 impl Layout {
     /// The syntax of the document to read.
-    #[cfg(feature = "lsp")]
     pub(crate) const fn source(&self) -> Syntax {
         match self {
             Self::Fibo => Syntax::RdfXml,

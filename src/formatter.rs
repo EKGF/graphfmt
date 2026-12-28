@@ -7,7 +7,7 @@ use {
         FormatBudget,
         FormatError,
         Omissions,
-        SourceError,
+        formats::rdf_xml,
         literal::LiteralNormaliser,
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
@@ -45,8 +45,9 @@ impl FiboFormatter {
     /// Format the document in `source`, of about `length` bytes if known.
     ///
     /// The layout does not keep every literal as it is; each one that
-    /// changes is reported to `changes`. It has no comments, and no processing
-    /// instructions; what the document had is returned.
+    /// changes is reported to `changes`, and so is an encoding that changes. It
+    /// has no comments, and no processing instructions; what the document had
+    /// is returned.
     ///
     /// # Errors
     ///
@@ -74,8 +75,7 @@ impl FiboFormatter {
                 Ok(None) => break,
                 Err(error) => {
                     let position = reader.error_position();
-                    let error = SourceError::RdfXml(error);
-                    return Err(FormatError::Read { error, position });
+                    return Err(rdf_xml::failure(error, position));
                 },
             };
             properties.observe(triple.predicate())?;
@@ -83,6 +83,12 @@ impl FiboFormatter {
                 .await
                 .map_err(FormatError::Write)?;
             stage.insert(triple).await?;
+        }
+        if let Some(remark) = rdf_xml::remark(&reader) {
+            changes
+                .source_remarked(&remark)
+                .await
+                .map_err(FormatError::Write)?;
         }
         let prefixes =
             DocumentPrefixes::new(reader.declared_prefixes(), &properties)?;

@@ -14,15 +14,16 @@ use {
         FormatError,
         ProjectLookup,
         ProjectPrefixes,
+        Syntax,
         tool::{Layout, Workshop},
     },
-    async_fs_io::FsError,
+    async_fs_io::{AsyncFile, FsError, Operation},
     async_lsp::lsp_types::{MessageType, TextEdit, Url},
     std::{
         path::{Path, PathBuf},
         sync::Arc,
     },
-    tokio::sync::Mutex,
+    tokio::{io::AsyncReadExt, sync::Mutex},
 };
 
 /// Formats documents, one at a time, with one workshop for all of them.
@@ -70,8 +71,13 @@ impl Press {
             return Ok(Formatted { edits: None, lines });
         }
         let workshop = Self::ready(&mut workshop).await?;
-        let (new, lines) =
+        let syntax = order.layout.source();
+        let (new, remarks) =
             project.write(workshop, name, &text, order.layout).await?;
+        let lines = remarks.into_lines_to_save()?;
+        if syntax == Syntax::RdfXml && project.is_in_utf_16().await? {
+            return Err(Failure::Utf16);
+        }
         let edits = Edits::between(&text, &new, order.encoding);
         Ok(Formatted { edits: Some(edits), lines })
     }
@@ -87,7 +93,9 @@ impl Press {
         let project = Project::of(&uri).await?;
         let workshop = Self::ready(&mut workshop).await?;
         let name = Document::name(&uri);
-        project.write(workshop, name, &text, layout).await
+        let (new, remarks) =
+            project.write(workshop, name, &text, layout).await?;
+        Ok((new, remarks.into_lines()))
     }
 
     /// Find the first error in a document.
@@ -164,14 +172,33 @@ impl Project {
         Ok(path.to_owned())
     }
 
-    /// The document in this layout, and what the command would print.
+    /// Whether the document is a file that starts with the byte order mark of
+    /// UTF-16. Its first line does not have to name that encoding, so the text
+    /// from the editor does not tell.
+    async fn is_in_utf_16(&self) -> Result<bool, FsError> {
+        let Some(path) = &self.path else {
+            return Ok(false)
+        };
+        let Some(file) = AsyncFile::open_if_exists(path).await? else {
+            return Ok(false);
+        };
+        // bounded: by the length of the mark.
+        let mut start = Vec::with_capacity(2);
+        file.take(2)
+            .read_to_end(&mut start)
+            .await
+            .map_err(|error| FsError::io(Operation::Read, path, error))?;
+        Ok(matches!(start[..], [0xFF, 0xFE] | [0xFE, 0xFF]))
+    }
+
+    /// The document in this layout, and what there is to say about it.
     async fn write(
         &self,
         workshop: &Workshop,
         name: PathBuf,
         text: &Arc<String>,
         layout: Layout,
-    ) -> Result<(String, Lines), Failure> {
+    ) -> Result<(String, Remarks), Failure> {
         let source = (Input::new(Arc::clone(text)), text.len() as u64);
         let mut remarks = Remarks::about(name);
         let mut output = Output::default();
@@ -186,7 +213,7 @@ impl Project {
         Box::pin(formatted)
             .await
             .map_err(|error| Failure::format(error, text, syntax))?;
-        Ok((output.into_text(), remarks.into_lines()))
+        Ok((output.into_text(), remarks))
     }
 
     /// The line for the log if the document is to be left alone.

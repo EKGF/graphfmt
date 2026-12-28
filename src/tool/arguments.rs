@@ -242,7 +242,9 @@ impl Arguments {
             Ok(syntax) => Ok(Some(syntax)),
             Err(error) => {
                 let (error, advice) = (error.into(), BaseAdvice::None);
-                Err(Failure::locate(error, &mut source, advice).await?)
+                // It is about the start of the file, in every syntax.
+                let source = (&mut source, Syntax::RdfXml);
+                Err(Failure::locate(error, source, advice).await?)
             },
         }
     }

@@ -1,6 +1,7 @@
 //! [`Remarks`] — what the command prints on standard error.
 
 use {
+    super::failure::Failure,
     crate::tool::{Remark, Reporter, Severity},
     async_lsp::lsp_types::MessageType,
     std::{io, path::PathBuf},
@@ -12,6 +13,8 @@ pub(super) struct Remarks {
     // bounded: by `MAX`.
     lines:    Vec<(MessageType, String)>,
     left_out: usize,
+    /// The encoding that the document names, if that is not UTF-8.
+    encoding: Option<Box<str>>,
 }
 
 impl Remarks {
@@ -20,7 +23,27 @@ impl Remarks {
     const MAX: usize = 100;
 
     pub(super) const fn about(name: PathBuf) -> Self {
-        Self { name, lines: Vec::new(), left_out: 0 }
+        Self {
+            name,
+            lines: Vec::new(),
+            left_out: 0,
+            encoding: None,
+        }
+    }
+
+    /// The same for a document whose new text takes the place of the old one.
+    ///
+    /// That names UTF-8, but the server cannot know in which encoding the
+    /// editor saves the file. An editor that keeps the old one would write a
+    /// file that breaks every character outside ASCII. So such a document is
+    /// refused.
+    pub(super) fn into_lines_to_save(
+        mut self,
+    ) -> Result<Vec<(MessageType, String)>, Failure> {
+        match self.encoding.take() {
+            Some(name) => Err(Failure::Encoding(name)),
+            None => Ok(self.into_lines()),
+        }
     }
 
     pub(super) fn into_lines(mut self) -> Vec<(MessageType, String)> {
@@ -34,6 +57,10 @@ impl Remarks {
 }
 
 impl Reporter for Remarks {
+    fn declared_encoding(&mut self, name: &str) {
+        self.encoding = Some(name.into());
+    }
+
     fn report(
         &mut self,
         remark: Remark,

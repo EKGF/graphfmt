@@ -1,10 +1,11 @@
 //! Reads RDF/XML.
 
 use {
+    super::error::failure,
     crate::{
         FormatError,
         Omissions,
-        SourceError,
+        SourceRemark,
         formats::{ReadSettings, Reader},
     },
     iri_namespace::PrefixBinding,
@@ -27,6 +28,14 @@ pub(in crate::formats) fn open<R: AsyncRead + Unpin + Send>(
     }
 }
 
+/// What to say about the encoding of a document that was read.
+pub(crate) fn remark<R: AsyncRead + Unpin>(
+    reader: &RdfXmlReader<R>,
+) -> Option<SourceRemark> {
+    let (encoding, declared) = (reader.encoding(), reader.declared_encoding());
+    SourceRemark::of_encoding(encoding, declared)
+}
+
 impl<R: AsyncRead + Unpin + Send> Reader for RdfXmlReader<R> {
     async fn next(&mut self) -> Result<Option<DatasetItem>, FormatError> {
         match self.next_triple().await {
@@ -35,12 +44,7 @@ impl<R: AsyncRead + Unpin + Send> Reader for RdfXmlReader<R> {
                     DatasetItem::Quad(Quad::new(triple, GraphName::Default))
                 }))
             },
-            Err(error) => {
-                Err(FormatError::Read {
-                    error:    SourceError::RdfXml(error),
-                    position: self.error_position(),
-                })
-            },
+            Err(error) => Err(failure(error, self.error_position())),
         }
     }
 
@@ -55,6 +59,10 @@ impl<R: AsyncRead + Unpin + Send> Reader for RdfXmlReader<R> {
         let found = Self::omissions(self);
         let first = found.first_instruction();
         Omissions::new(0, found.instructions(), first)
+    }
+
+    fn remarks(&self) -> Vec<SourceRemark> {
+        remark(self).into_iter().collect()
     }
 
     fn prefixes(&self) -> Vec<PrefixBinding> {

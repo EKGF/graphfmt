@@ -1,9 +1,13 @@
 //! [`SourceRemark`] — what a person should know about a source.
 
-use {rdf_structural_model::DocumentPosition, std::fmt};
+use {
+    rdf_structural_model::DocumentPosition,
+    rdf_xml_codec::CharacterEncoding,
+    std::fmt,
+};
 
 /// What a person should know about a source that could be read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SourceRemark {
     /// A web page has no statements in RDFa.
@@ -24,14 +28,41 @@ pub enum SourceRemark {
         /// Where the first one is.
         first: DocumentPosition,
     },
+    /// The source is in this encoding. The new document is in UTF-8.
+    Encoding(CharacterEncoding),
+    /// The source was decoded before it came here, and its XML declaration
+    /// still names this encoding. That of the new document names UTF-8, so it
+    /// has to be saved in that.
+    DeclaredEncoding(Box<str>),
 }
 
 impl SourceRemark {
+    /// What to say about a document that was read in `encoding` and whose XML
+    /// declaration names `declared`. Nothing if both are UTF-8.
+    pub(super) fn of_encoding(
+        encoding: Option<CharacterEncoding>,
+        declared: Option<&str>,
+    ) -> Option<Self> {
+        let is_utf_8 = |it| it == CharacterEncoding::UTF_8;
+        match encoding {
+            Some(encoding) if !is_utf_8(encoding) => {
+                Some(Self::Encoding(encoding))
+            },
+            _ => {
+                let name = declared?;
+                let is_other = !name.parse().is_ok_and(is_utf_8);
+                is_other.then(|| Self::DeclaredEncoding(name.into()))
+            },
+        }
+    }
+
     /// Where it is, if it is about one place.
     #[must_use]
     pub const fn position(&self) -> Option<DocumentPosition> {
         match self {
-            Self::NoStatements => None,
+            Self::NoStatements |
+            Self::Encoding(_) |
+            Self::DeclaredEncoding(_) => None,
             Self::JsonLdScripts { first, .. } |
             Self::IgnoredIndexes { first, .. } => Some(*first),
         }
@@ -39,7 +70,10 @@ impl SourceRemark {
 
     /// Whether statements can be missing.
     pub(crate) const fn is_warning(&self) -> bool {
-        !matches!(self, Self::IgnoredIndexes { .. })
+        matches!(
+            self,
+            Self::NoStatements | Self::JsonLdScripts { .. }
+        )
     }
 }
 
@@ -75,6 +109,56 @@ impl fmt::Display for SourceRemark {
                      this is the first; graphfmt reads only the RDFa of a page"
                 )
             },
+            Self::Encoding(encoding) => {
+                write!(
+                    f,
+                    "the file is in {encoding}; graphfmt writes UTF-8"
+                )
+            },
+            Self::DeclaredEncoding(name) => {
+                write!(
+                    f,
+                    "the text names the encoding {name}, and the new one \
+                     names UTF-8; save it as UTF-8"
+                )
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {super::SourceRemark, rdf_xml_codec::CharacterEncoding};
+
+    #[test]
+    fn only_an_encoding_that_changes_is_remarkable() {
+        let latin: CharacterEncoding = "latin1".parse().unwrap();
+        let utf_8 = CharacterEncoding::UTF_8;
+        for (encoding, declared, expected) in [
+            (None, None, None),
+            (Some(utf_8), None, None),
+            (Some(utf_8), Some("utf-8"), None),
+            (
+                Some(latin),
+                Some("latin1"),
+                Some("the file is in ISO-8859-1; graphfmt writes UTF-8"),
+            ),
+            // A byte order mark tells it, without a declaration.
+            (
+                Some(CharacterEncoding::UTF_16),
+                None,
+                Some("the file is in UTF-16; graphfmt writes UTF-8"),
+            ),
+        ] {
+            let remark = SourceRemark::of_encoding(encoding, declared);
+            let text = remark.map(|it| it.to_string());
+            assert_eq!(text.as_deref(), expected);
+        }
+        // Also a name that nobody knows.
+        for name in ["ISO-8859-1", "x-unknown"] {
+            let remark = SourceRemark::of_encoding(Some(utf_8), Some(name));
+            let expected = SourceRemark::DeclaredEncoding(name.into());
+            assert_eq!(remark, Some(expected));
         }
     }
 }

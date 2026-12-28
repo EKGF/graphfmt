@@ -82,11 +82,12 @@ impl FormatBudget {
         self
     }
 
-    /// For documents that are text already, as those of an editor. Their XML
-    /// declaration can still name the encoding of the file, and decoding them
-    /// again would give other characters.
-    #[cfg(feature = "lsp")]
-    pub(crate) const fn for_text(mut self) -> Self {
+    /// For documents that are text already, such as those of an editor or the
+    /// bytes of a `String`. Their XML declaration can still name the encoding
+    /// of the file, and decoding them again would give other characters without
+    /// an error.
+    #[must_use]
+    pub const fn for_text(mut self) -> Self {
         self.is_decoded = true;
         self
     }

@@ -195,7 +195,8 @@ impl Tool {
             Ok(()) => Ok(()),
             Err(error) => {
                 let advice = BaseAdvice::InFile(syntax);
-                Err(Failure::locate(error, &mut source, advice).await?)
+                let source = (&mut source, syntax);
+                Err(Failure::locate(error, source, advice).await?)
             },
         }
     }

@@ -29,6 +29,18 @@ pub(super) enum Failure {
     LongText,
     #[error(transparent)]
     Base(#[from] DocumentBaseError),
+    #[error(
+        "the first line names the encoding {0}, and graphfmt writes UTF-8; if \
+         your editor saves the file in {0}, characters such as é break. Run \
+         the command graphfmt on the file once, which makes it UTF-8"
+    )]
+    Encoding(Box<str>),
+    #[error(
+        "the file is in UTF-16, and graphfmt names UTF-8 in the first line; \
+         other programs cannot read a file with both. Save it as UTF-8, and \
+         format it again"
+    )]
+    Utf16,
     #[error("too many requests are waiting")]
     Busy,
     #[error("formatting stopped because of a fault; please report this")]

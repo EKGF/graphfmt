@@ -34,6 +34,25 @@ For this, your editor starts `graphfmt lsp`, a *language server*. [Install
 graphfmt](install.md) first, and see that `graphfmt --version` works in your terminal. An
 extension for [VS Code](#vs-code) is on its way.
 
+### RDF/XML files that are not in UTF-8
+
+If the first line of an RDF/XML file names another encoding, such as `ISO-8859-1`,
+graphfmt does not format it in your editor, and says why. It always writes UTF-8, but it cannot
+see in which encoding your editor saves the file. If that stays ISO-8859-1, characters such
+as "é" break. Run the command once, and open the file again:
+
+```sh
+graphfmt ontology.rdf
+```
+
+The file is in UTF-8 from then on, and your editor can format it.
+
+A file in UTF-16 does not have to name its encoding. graphfmt does not format that in your
+editor either, because the new first line names UTF-8. Save the file as UTF-8 first.
+
+Errors show in every encoding, and [converting](convert.md) works too, because it makes a
+new document.
+
 ## VS Code
 
 The extension is not released yet. It will come with the next version of graphfmt, which

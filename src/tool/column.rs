@@ -1,10 +1,12 @@
 //! [`Place`] — line and column of an error.
 
 use {
+    crate::Syntax,
     async_fs_io::{AsyncFile, FsError},
     rdf_xml_codec::DocumentPosition,
     std::{fmt, num::NonZeroU64},
-    tokio::io::AsyncReadExt,
+    tokio::io::ReadBuf,
+    xml_input::{CharacterEncoding, ReadError, Utf8Source},
 };
 
 /// A line and a column in characters, both counted from one.
@@ -17,24 +19,36 @@ pub(super) struct Place {
 impl Place {
     const PART: usize = 16 * 1024;
 
-    /// Find the column of `position` by reading `source` up to there again.
+    /// Find the column of `position` by reading `source` up to there again. The
+    /// position counts the bytes of the file, whatever encoding it is in.
     pub(super) async fn locate(
         source: &mut AsyncFile,
+        syntax: Syntax,
         position: DocumentPosition,
     ) -> Result<Self, FsError> {
         source.seek(std::io::SeekFrom::Start(0)).await?;
+        let mut text = Utf8Source::new(source, position.byte_offset());
+        if syntax != Syntax::RdfXml {
+            text = text.with_encoding(CharacterEncoding::UTF_8);
+        }
         let mut column = 1;
-        let mut part = source.take(position.byte_offset());
         let mut buffer = vec![0; Self::PART];
         loop {
-            let count = part
-                .read(&mut buffer)
-                .await
-                .map_err(|error| Self::failed(part.get_ref(), error))?;
-            if count == 0 {
-                return Ok(Self { line: position.line(), column });
+            let mut part = ReadBuf::new(&mut buffer);
+            let read = std::future::poll_fn(|context| {
+                text.poll_read(context, &mut part)
+            });
+            match read.await {
+                Ok(()) if !part.filled().is_empty() => {},
+                // What is wrong comes right after the text so far.
+                Ok(()) | Err(ReadError::Encoding(_)) => {
+                    return Ok(Self { line: position.line(), column });
+                },
+                Err(ReadError::Io(error)) => {
+                    return Err(Self::failed(text.into_inner(), error));
+                },
             }
-            for byte in &buffer[..count] {
+            for byte in part.filled() {
                 match byte {
                     b'\n' => column = 1,
                     // The other bytes of a character do not count.
