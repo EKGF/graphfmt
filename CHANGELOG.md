@@ -32,7 +32,8 @@
   such as U+202E changes the direction of the text. The comment stays as it is.
 - **JSON-LD files, in the shape that you gave them.** `graphfmt shop.jsonld` keeps your
   context, names, values and nesting. It sorts the members of objects, and the nodes in the
-  `@graph` of the document. `.json` files work too; one without a keyword such as `@context` is
+  `@graph` of the document. A character that nobody sees, such as a zero-width space, becomes a
+  code such as `\u200B`. `.json` files work too; one without a keyword such as `@context` is
   refused and stays as it is, unless you add `--syntax json-ld`. The language
   server formats `.jsonld` files too. In VS Code their language is now JSON-LD instead of JSON,
   so that settings for them change no other JSON file.

@@ -3,13 +3,13 @@
 use {
     super::aliases::Aliases,
     blake3::{Hash, Hasher},
-    rdf_jsonld_codec::JsonToken,
+    rdf_jsonld_codec::{JsonText, JsonToken},
 };
 
 /// Sums up a document: each name, each value as it is written, and their
-/// places. Only two things can differ in documents with the same digest: the
-/// order of the members of an object, and that of the items of the `@graph` at
-/// the top.
+/// places. Only three things can differ in documents with the same digest: the
+/// order of the members of an object, that of the items of the `@graph` at the
+/// top, and whether a character that nobody sees is there itself or as a code.
 pub(super) struct Digest<'a> {
     aliases: &'a Aliases,
     // bounded: the depth that the reader allows.
@@ -53,7 +53,7 @@ impl<'a> Digest<'a> {
             },
             JsonToken::Name(name) => {
                 if let Some(part) = self.open.last_mut() {
-                    part.name = Some(Self::text(b'k', name.as_written()));
+                    part.name = Some(Self::string(b'k', name));
                     part.graph = self.aliases.is_graph(&name.value());
                 }
                 return;
@@ -62,7 +62,7 @@ impl<'a> Digest<'a> {
                 let Some(part) = self.open.pop() else { return };
                 part.hash()
             },
-            JsonToken::String(text) => Self::text(b's', text.as_written()),
+            JsonToken::String(text) => Self::string(b's', text),
             JsonToken::Number(number) => Self::text(b'n', number.as_str()),
             JsonToken::Boolean(true) => Self::text(b't', ""),
             JsonToken::Boolean(false) => Self::text(b'f', ""),
@@ -85,6 +85,11 @@ impl<'a> Digest<'a> {
             sum: [0; 4],
             count: 0,
         });
+    }
+
+    fn string(tag: u8, text: &JsonText) -> Hash {
+        let text = text.clone().with_invisible_as_codes();
+        Self::text(tag, text.as_written())
     }
 
     fn text(tag: u8, text: &str) -> Hash {
