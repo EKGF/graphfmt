@@ -7,7 +7,7 @@ use {
         piece::{Piece, PieceKind},
         renames::Renames,
     },
-    crate::{FormatError, PrefixRename, ProjectPrefixes},
+    crate::{DirectedComments, FormatError, PrefixRename, ProjectPrefixes},
     iri_namespace::{
         BuiltInPrefixes,
         PrefixBinding,
@@ -49,6 +49,8 @@ pub(super) struct Survey {
     has_other: bool,
     /// Whether a declared namespace depends on the base.
     relative:  bool,
+    /// The comments that can look different from what they say.
+    directed:  DirectedComments,
 }
 
 /// The prefixes that a document gets.
@@ -78,15 +80,21 @@ impl Survey {
             has_base: false,
             has_other: false,
             relative: false,
+            directed: DirectedComments::NONE,
         }
     }
 
     /// Whether the declarations can move to the top, as far as is known.
     pub(super) const fn can_move(&self) -> bool { self.can_move }
 
+    pub(super) const fn directed(&self) -> DirectedComments { self.directed }
+
     pub(super) fn observe(&mut self, piece: &Piece) -> Result<(), FormatError> {
         match piece.kind {
-            PieceKind::Comment { .. } => {},
+            PieceKind::Comment { .. } => {
+                let found = DirectedComments::of(&piece.text, piece.position);
+                self.directed.add(found);
+            },
             PieceKind::Declaration => self.declare(piece)?,
             PieceKind::Name(length) => {
                 self.has_other = true;

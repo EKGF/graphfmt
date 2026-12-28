@@ -65,6 +65,10 @@ impl N3Formatter {
         let unchanged = Renames::default();
         let (mut header, survey) =
             self.survey(&mut source, &unchanged, keeps_comments).await?;
+        reporter
+            .directed(survey.directed())
+            .await
+            .map_err(FormatError::Write)?;
         let choice = survey.choose(project, options.precedence);
         let is_doubtful = Self::report(&choice, reporter).await?;
         let names = &choice.names;

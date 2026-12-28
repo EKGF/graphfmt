@@ -1,7 +1,7 @@
 //! [`CommentCarrier`] — takes comments to another syntax.
 
 use {
-    crate::{Syntax, formats::CommentMarks},
+    crate::{DirectedComments, Syntax, formats::CommentMarks},
     rdf_canonical_form::Comment,
     rdf_structural_model::DocumentPosition,
 };
@@ -39,14 +39,20 @@ impl LeftOutComments {
 /// Takes comments from one syntax to another. The words stay the same.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct CommentCarrier {
-    from: Syntax,
-    to:   Syntax,
-    lost: LeftOutComments,
+    from:     Syntax,
+    to:       Syntax,
+    lost:     LeftOutComments,
+    directed: DirectedComments,
 }
 
 impl CommentCarrier {
     pub(super) const fn new((from, to): (Syntax, Syntax)) -> Self {
-        Self { from, to, lost: LeftOutComments::NONE }
+        Self {
+            from,
+            to,
+            lost: LeftOutComments::NONE,
+            directed: DirectedComments::NONE,
+        }
     }
 
     /// Whether the new document can have comments on its prefixes.
@@ -56,8 +62,20 @@ impl CommentCarrier {
 
     pub(super) const fn lost(&self) -> LeftOutComments { self.lost }
 
+    /// Those that the new document has and that can look different from what
+    /// they say. A comment that becomes a note does not come here: in the
+    /// string, the character is a code.
+    pub(super) const fn directed(&self) -> DirectedComments { self.directed }
+
     /// The comment as the new syntax has it, or nothing if it cannot.
     pub(super) fn carry(&mut self, comment: Comment) -> Option<Comment> {
+        let directed = DirectedComments::of(comment.text(), comment.position());
+        let carried = self.translate(comment)?;
+        self.directed.add(directed);
+        Some(carried)
+    }
+
+    fn translate(&mut self, comment: Comment) -> Option<Comment> {
         let from = self.from.format().comments?;
         let text = match (from, self.to.format().comments) {
             (CommentMarks::Hash, Some(CommentMarks::Xml)) => {

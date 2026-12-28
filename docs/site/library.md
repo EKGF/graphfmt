@@ -80,6 +80,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   and the one to write: `Syntax::Turtle`, `Syntax::TriG`, `Syntax::NTriples`,
   `Syntax::NQuads` or `Syntax::RdfXml`. If they differ, `lost_comments` tells which comments
   XML cannot have, and a named graph is an error unless the new document is TriG or N-Quads.
+- `directed_comments` tells which comments [can look different from what they
+  say](canonical-layout.md#invisible-characters).
 - `Syntax::Html` and `Syntax::Xhtml` can only be read. `remarks` then tells whether the page
   has no statements, or [has JSON-LD that is not
   read](convert.md#get-the-graph-of-a-web-page).
