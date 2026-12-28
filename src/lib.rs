@@ -12,6 +12,7 @@ mod literal;
 #[cfg(feature = "lsp")]
 mod lsp;
 mod notes;
+mod opening;
 mod prefixes;
 mod project;
 mod sink;
@@ -41,7 +42,7 @@ pub use {
     prefixes::PrefixRename,
     project::{NamespacesFile, ProjectError, ProjectLookup, ProjectPrefixes},
     sink::{DocumentSink, WriterSink},
-    source_error::SourceError,
+    source_error::{ContentError, SourceError},
     survey::{
         NamespacesChange,
         NamespacesConflict,

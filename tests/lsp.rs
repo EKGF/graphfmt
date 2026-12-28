@@ -198,6 +198,42 @@ async fn it_agrees_with_the_command_for_rdf_xml() {
     all_agree(root, fibo, &["--fibo"], Units::Utf16).await;
 }
 
+/// The content of an `.owl` file tells its format, here as there.
+#[tokio::test]
+async fn it_agrees_with_the_command_about_owl_files() {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    let mut editor = Editor::plain(&folder).await;
+    let functional = include_str!("fixtures/functional/in/owl_api.ofn");
+    for (name, text) in [
+        ("a.owl", TURTLE),
+        ("b.owl", TURTLE_IN_XML),
+        ("c.owl", functional),
+        ("d.owl", "# a shop\n\n[] a <urn:Shop> ."),
+        ("e.owl", "[] a <urn:Shop>"),
+        ("f.owl", "Ontology("),
+        ("g.owl", "Ontology: <http://e.x/o>"),
+        ("h.owl", ""),
+        (
+            "i.owl",
+            "<Ontology xmlns='http://www.w3.org/2002/07/owl#'/>",
+        ),
+    ] {
+        let file = (name, text);
+        agrees(&mut editor, &folder, file, &[], Units::Utf16).await;
+    }
+    // A document that is open is offered every format but its own.
+    let uri = uri(&folder, "a.owl");
+    editor.open(&uri, "xml", TURTLE).await;
+    let params = json!({ "uri": uri, "languageId": "xml" });
+    let targets = editor.ask("graphfmt/targets", params).await.unwrap();
+    let targets = targets.as_array().unwrap().iter();
+    let names: Vec<_> = targets.map(|it| it["syntax"].as_str()).collect();
+    assert!(names.contains(&Some("rdf-xml")), "{names:?}");
+    assert!(!names.contains(&Some("turtle")), "{names:?}");
+    editor.quit().await;
+}
+
 #[tokio::test]
 async fn it_agrees_with_the_command_about_what_is_refused() {
     let root = "tests/fixtures/refused";
@@ -810,6 +846,7 @@ async fn a_conversion_agrees_with_the_command() {
         ("c.xml", TURTLE_IN_XML, "turtle", "c-new.ttl"),
         ("d.html", page, "turtle", "d-new.ttl"),
         ("e.jsonld", JSON_LD, "turtle", "e-new.ttl"),
+        ("f.owl", TURTLE, "rdf-xml", "f-new.rdf"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let made = editor.ask("graphfmt/convert", params).await.unwrap();

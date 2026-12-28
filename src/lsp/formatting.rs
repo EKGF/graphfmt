@@ -6,6 +6,7 @@ use {
         format::{Formatted, Order, Press},
         server::LanguageServer,
     },
+    crate::Syntax,
     async_lsp::{
         ResponseError,
         lsp_types::{DocumentFormattingParams, TextEdit, Url},
@@ -59,7 +60,11 @@ impl LanguageServer {
         let Some(snapshot) = self.documents.snapshot(&uri)? else {
             return Ok(None);
         };
-        let layout = self.settings.clone()?.layout(snapshot.syntax)?;
+        let syntax = snapshot.syntax().map_err(|error| {
+            // There is no advice about a base in this error, for any syntax.
+            Failure::format(error, &snapshot.text, Syntax::RdfXml)
+        })?;
+        let layout = self.settings.clone()?.layout(syntax)?;
         let encoding = self.documents.encoding;
         Ok(Some(Order { uri, snapshot, layout, encoding }))
     }

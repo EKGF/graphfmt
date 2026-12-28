@@ -100,7 +100,9 @@ impl LanguageServer {
         snapshot: &Snapshot,
         encoding: Encoding,
     ) -> Diagnostic {
-        let advice = error.base_advice(snapshot.syntax).unwrap_or_default();
+        let syntax = snapshot.syntax().ok();
+        let advice = syntax.and_then(|it| error.base_advice(it));
+        let advice = advice.unwrap_or_default();
         Diagnostic {
             range: Self::range(error, &snapshot.text, encoding),
             severity: Some(DiagnosticSeverity::ERROR),

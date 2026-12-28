@@ -1,6 +1,13 @@
 //! [`Syntax`] — the formats in which a graph is written.
 
-use {clap::ValueEnum, std::path::Path};
+use {
+    crate::{
+        ContentError,
+        opening::{Opening, OwlFormat, Unclear},
+    },
+    clap::ValueEnum,
+    std::path::Path,
+};
 
 /// A format in which a graph is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ValueEnum)]
@@ -48,6 +55,9 @@ impl Syntax {
     /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
     /// Notation3, `.jsonld` and `.json` for JSON-LD, `.ofn` for the functional
     /// syntax of OWL, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
+    ///
+    /// An `.owl` file can also be in another format. The command and the
+    /// language server look at its content too.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -62,6 +72,29 @@ impl Syntax {
     pub fn of_graph(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?;
         Self::find(|it| Self::has(it.format().extensions, extension))
+    }
+
+    /// The syntax of a document for which [`Opening::counts_for`] its name.
+    pub(crate) fn of_content(document: &[u8]) -> Result<Self, ContentError> {
+        match Opening::new(document).format() {
+            Ok(format) => Self::of_owl(format),
+            Err(Unclear::Utf16(format)) => {
+                Err(ContentError::Utf16(Self::of_owl(format)?))
+            },
+            Err(Unclear::Unknown) => Err(ContentError::Unknown),
+        }
+    }
+
+    const fn of_owl(format: OwlFormat) -> Result<Self, ContentError> {
+        match format {
+            OwlFormat::RdfXml => Ok(Self::RdfXml),
+            OwlFormat::Functional => Ok(Self::OwlFunctional),
+            OwlFormat::Turtle => Ok(Self::Turtle),
+            OwlFormat::OwlXml => Err(ContentError::Planned("OWL/XML")),
+            OwlFormat::Manchester => {
+                Err(ContentError::Planned("OWL Manchester syntax"))
+            },
+        }
     }
 
     /// The syntax that editors call `language`.

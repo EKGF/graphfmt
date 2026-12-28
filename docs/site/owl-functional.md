@@ -134,12 +134,8 @@ The file then stays as it was.
 
 ## Files that end in .owl
 
-An `.owl` file is RDF/XML for graphfmt, but many ontologies have this syntax in such a file. Then say
-so:
-
-```sh
-graphfmt --syntax owl-functional shop.owl
-```
+Many ontologies have this syntax in an `.owl` file. graphfmt sees that, because the file starts with
+`Prefix(` or `Ontology(`, and the file keeps its syntax. See [which syntax](usage.md#owl-files).
 
 ## Nothing is lost
 

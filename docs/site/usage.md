@@ -42,7 +42,7 @@ touched, so its modification time stays the same.
 
 The name of the file tells: `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq`
 is N-Quads, `.n3` is Notation3, `.jsonld` is JSON-LD, `.ofn` is OWL functional syntax, and
-`.rdf`, `.owl` and `.xml` are RDF/XML. `.json` is JSON-LD if the file [looks like it](json-ld.md#files-that-end-in-json).
+`.rdf` and `.xml` are RDF/XML. For `.owl`, [the content tells](#owl-files). `.json` is JSON-LD if the file [looks like it](json-ld.md#files-that-end-in-json).
 `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
 [only read](convert.md#get-the-graph-of-a-web-page). If a name says something else, or
 nothing, use `--syntax`:
@@ -51,10 +51,27 @@ nothing, use `--syntax`:
 graphfmt --syntax turtle data.txt
 ```
 
-`--fibo` always reads RDF/XML, whatever the name. Files that end in `.owl` are often
-RDF/XML, but not always; if one is in another format, graphfmt says that it is not valid
-and leaves it alone. Many are in OWL functional syntax, and start with `Prefix(` or `Ontology(`: use
-`--syntax owl-functional` for those.
+`--fibo` always reads RDF/XML, whatever the name.
+
+### .owl files
+
+An `.owl` file can be in several formats. graphfmt looks at how it starts, after blanks and lines with
+`#`:
+
+| The file starts with | It is |
+| --- | --- |
+| `<?xml`, `<!--` or `<rdf:RDF xmlns` | RDF/XML |
+| `Prefix(` or `Ontology(` | [OWL functional syntax](owl-functional.md) |
+| `@prefix`, `PREFIX`, `<http://example.com/shop>`, `[` or `_:shop` | Turtle |
+
+The file keeps that format. OWL/XML and OWL Manchester syntax are [planned](planned.md): graphfmt
+names them and leaves such a file alone. If it starts with something else, graphfmt says so and leaves it alone:
+
+```text
+shop.owl:1:1: error: the start of the file does not tell its format: it is not RDF/XML, OWL functional syntax or Turtle. If it has another one, add --syntax
+```
+
+`--syntax` always wins. If you make a new file, as in `--output shop.owl`, it is RDF/XML.
 
 ### All files in a directory
 

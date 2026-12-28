@@ -156,8 +156,8 @@ impl LanguageServer {
                 std::future::ready(Ok(()))
             })
             .request::<request::Formatting, _>(Self::format)
-            .request::<Targets, _>(|_, params| {
-                std::future::ready(Self::targets(&params))
+            .request::<Targets, _>(|server, params| {
+                std::future::ready(server.targets(&params))
             })
             .request::<Convert, _>(Self::convert)
             .notification::<notification::DidOpenTextDocument>(

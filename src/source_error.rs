@@ -1,8 +1,9 @@
-//! [`SourceError`] — why a source could not be read.
+//! [`SourceError`] and [`ContentError`] — why a source could not be read.
 
 use {
     crate::{
         ExitCode,
+        Syntax,
         formats::{functional, jsonld, lines, n3, rdf_xml, rdfa, turtle},
     },
     owl_functional_codec::ReadError as FunctionalReadError,
@@ -74,4 +75,26 @@ impl SourceError {
             Self::Lines(_) | Self::N3(_) | Self::OwlFunctional(_) => None,
         }
     }
+}
+
+/// Why the content of a file does not tell a format that graphfmt can read, if
+/// its name does not tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum ContentError {
+    /// It is a format that graphfmt does not have yet.
+    #[error(
+        "this is {0}, which graphfmt cannot format yet. If it is something \
+         else, add --syntax"
+    )]
+    Planned(&'static str),
+    /// It is in UTF-16, and this format cannot be.
+    #[error("this is {0} in UTF-16, but {0} is always in UTF-8; save it so")]
+    Utf16(Syntax),
+    /// It is no format that such a file usually has.
+    #[error(
+        "the start of the file does not tell its format: it is not RDF/XML, \
+         OWL functional syntax or Turtle. If it has another one, add --syntax"
+    )]
+    Unknown,
 }

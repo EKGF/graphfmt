@@ -11,7 +11,9 @@ use {
         DocumentBase,
         PrefixPrecedence,
         Syntax,
+        opening::Opening,
     },
+    async_fs_io::AsyncFile,
     clap::{Args, Parser, Subcommand},
     std::{
         ffi::OsStr,
@@ -51,8 +53,9 @@ pub struct Arguments {
     /// `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq` is
     /// N-Quads, `.n3` is Notation3, `.jsonld` and `.json` are JSON-LD,
     /// `.ofn` is OWL functional syntax,
-    /// `.rdf`, `.owl` and `.xml` are RDF/XML, and
-    /// `.html`, `.htm` and `.xhtml` are web pages with RDFa
+    /// `.rdf` and `.xml` are RDF/XML, and `.html`, `.htm` and `.xhtml` are web
+    /// pages with RDFa. An `.owl` file is RDF/XML, OWL functional syntax or
+    /// Turtle, by how it starts
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
     /// Write the result to this file, or with `-` to standard output, and
@@ -223,11 +226,33 @@ impl Arguments {
         Ok(Conversion { input, output })
     }
 
+    /// The syntax that the file `path` has by its content, if its `name` does
+    /// not tell and the command line does not say.
+    pub(super) async fn content(
+        &self,
+        name: &Path,
+        path: &Path,
+    ) -> Result<Option<Syntax>, Failure> {
+        if self.fibo || self.syntax.is_some() || !Opening::counts_for(name) {
+            return Ok(None);
+        }
+        let mut source = AsyncFile::open(path).await?;
+        let start = Opening::read(&mut source).await?;
+        match Syntax::of_content(&start) {
+            Ok(syntax) => Ok(Some(syntax)),
+            Err(error) => {
+                let (error, advice) = (error.into(), BaseAdvice::None);
+                Err(Failure::locate(error, &mut source, advice).await?)
+            },
+        }
+    }
+
     /// What to write for the input called `name`, to the file `output` if it
-    /// has one of its own.
+    /// has one of its own. `content` is what [`Self::content`] found.
     pub(super) fn layout(
         &self,
         name: &Path,
+        content: Option<Syntax>,
         output: Option<&Path>,
     ) -> Result<Layout, Failure> {
         if self.fibo {
@@ -242,6 +267,7 @@ impl Arguments {
         };
         let from = self
             .syntax
+            .or(content)
             .or_else(|| Syntax::of_path(name))
             .ok_or(Failure::UnknownSyntax)?;
         let options = CanonicalOptions {

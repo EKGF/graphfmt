@@ -78,7 +78,10 @@ impl Tool {
             let name = Path::new(Self::STANDARD_INPUT);
             (name, input.path().to_owned())
         };
-        let layout = self.arguments.layout(name, conversion.output.as_deref());
+        let content = self.arguments.content(name, &path).await;
+        let content = content.map_err(Side::input)?;
+        let output_name = conversion.output.as_deref();
+        let layout = self.arguments.layout(name, content, output_name);
         let layout = layout.map_err(|failure| {
             let is_output = matches!(
                 failure,

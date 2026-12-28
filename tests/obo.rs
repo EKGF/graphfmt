@@ -197,13 +197,12 @@ impl<'a> Axioms<'a> {
 #[tokio::test]
 #[ignore = "needs the OBO ontologies and a release build"]
 async fn ontologies_in_functional_syntax_have_one_document() {
-    const SYNTAX: &[&str] = &["--syntax", "owl-functional"];
-    const BARE: &[&str] = &["--syntax", "owl-functional", "--remove-comments"];
+    const BARE: &[&str] = &["--remove-comments"];
     for name in ["bfo-core", "cl-edit", "envo-edit"] {
         let ontology = Ontology::open(name).await;
-        let output = ontology.format(SYNTAX, &ontology.source).await;
-        let check = [SYNTAX, &["--check", Ontology::FILE]].concat();
-        assert_eq!(ontology.run(&check, 0).await, "", "{name}");
+        let output = ontology.format(&[], &ontology.source).await;
+        let check = &["--check", Ontology::FILE];
+        assert_eq!(ontology.run(check, 0).await, "", "{name}");
         assert!(
             !output.contains("\n####"),
             "{name}: a banner stays"

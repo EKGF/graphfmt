@@ -28,7 +28,8 @@ graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 
 The file name tells the syntax: `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples,
 `.nq` is N-Quads, `.n3` is Notation3, `.jsonld` is JSON-LD, `.ofn` is OWL functional
-syntax, and `.rdf`, `.owl` and `.xml` are RDF/XML. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt reads but
+syntax, and `.rdf` and `.xml` are RDF/XML. An `.owl` file can be RDF/XML, OWL functional
+syntax or Turtle: graphfmt looks at how it starts. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt reads but
 never writes. A `.json` file is JSON-LD if it has a keyword such as `@context` at its top,
 and is left alone if not.
 `--syntax` overrules the name, and is needed for standard input.

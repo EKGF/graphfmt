@@ -2,7 +2,7 @@
 
 use {
     super::position::{Cursor, Encoding},
-    crate::Syntax,
+    crate::{ContentError, FormatError, Syntax, opening::Opening},
     async_lsp::lsp_types::{
         TextDocumentContentChangeEvent,
         TextDocumentItem,
@@ -34,8 +34,11 @@ pub(super) enum Unfollowed {
 pub(super) struct Document {
     /// What messages call it.
     pub(super) name:    PathBuf,
-    /// The syntax, unless graphfmt leaves the document alone.
+    /// The syntax by its name, unless graphfmt leaves the document alone. The
+    /// content can tell another one.
     pub(super) syntax:  Option<Syntax>,
+    /// Whether the content counts, and not only the name.
+    has_opening:        bool,
     pub(super) version: i32,
     text:               Result<Arc<String>, Unfollowed>,
     /// Stops what works on this version.
@@ -47,9 +50,17 @@ pub(super) struct Document {
 /// One version of a document.
 pub(super) struct Snapshot {
     pub(super) name:     PathBuf,
-    pub(super) syntax:   Syntax,
+    /// As the name or the content tells.
+    syntax:              Result<Syntax, ContentError>,
     pub(super) text:     Arc<String>,
     pub(super) outdated: CancellationToken,
+}
+
+impl Snapshot {
+    /// The syntax, which can be another one in the next version.
+    pub(super) fn syntax(&self) -> Result<Syntax, FormatError> {
+        Ok(self.syntax?)
+    }
 }
 
 impl Document {
@@ -66,6 +77,7 @@ impl Document {
         Self {
             name: Self::name(&uri),
             syntax,
+            has_opening: Opening::counts_for(Path::new(uri.path())),
             version,
             text: Self::within(text, room),
             outdated: CancellationToken::new(),
@@ -86,9 +98,20 @@ impl Document {
     }
 
     /// The syntax of a document that a person chose to convert, also if most
-    /// documents with such a name or language have no graph.
-    pub(super) fn any_syntax(uri: &Url, language: &str) -> Option<Syntax> {
-        Syntax::of_path(Path::new(uri.path()))
+    /// documents with such a name or language have no graph. The `text` is not
+    /// known for a document that is not open.
+    pub(super) fn any_syntax(
+        uri: &Url,
+        language: &str,
+        text: Option<&str>,
+    ) -> Option<Syntax> {
+        let path = Path::new(uri.path());
+        if let Some(text) = text &&
+            Opening::counts_for(path)
+        {
+            return Syntax::of_content(text.as_bytes()).ok();
+        }
+        Syntax::of_path(path)
             .or_else(|| Syntax::of_language(language))
             // Editors call HTML and XML by their extensions.
             .or_else(|| {
@@ -188,6 +211,11 @@ impl Document {
             return Ok(None);
         };
         let text = self.text.as_ref().map_err(|reason| *reason)?;
+        let syntax = if self.has_opening {
+            Syntax::of_content(text.as_bytes())
+        } else {
+            Ok(syntax)
+        };
         Ok(Some(Snapshot {
             name: self.name.clone(),
             syntax,
@@ -294,8 +322,32 @@ mod tests {
             ("untitled:Untitled-1", "", None),
         ] {
             let uri = Url::parse(uri).unwrap();
-            let found = Document::any_syntax(&uri, language);
+            let found = Document::any_syntax(&uri, language, Some(""));
             assert_eq!(found, syntax, "{uri} {language}");
+        }
+        let uri = Url::parse("file:///a/b.owl").unwrap();
+        for (text, syntax) in [
+            (None, Some(Syntax::RdfXml)),
+            (Some("[] a <urn:B> ."), Some(Syntax::Turtle)),
+            (Some("?"), None),
+        ] {
+            assert_eq!(Document::any_syntax(&uri, "xml", text), syntax);
+        }
+    }
+
+    /// While a person types, the format can become another one.
+    #[test]
+    fn the_content_counts_in_each_version() {
+        let mut document = open("file:///a.owl", "xml", "<?xml?>");
+        for (text, syntax) in [
+            ("<?xml?>", Some(Syntax::RdfXml)),
+            ("Ontology()", Some(Syntax::OwlFunctional)),
+            ("", None),
+            ("[] a <urn:B> .", Some(Syntax::Turtle)),
+        ] {
+            document.change(2, vec![change(None, text)], Encoding::Utf8, 20);
+            let snapshot = document.snapshot().unwrap().unwrap();
+            assert_eq!(snapshot.syntax().ok(), syntax, "{text}");
         }
     }
 

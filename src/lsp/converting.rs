@@ -63,8 +63,9 @@ pub(super) struct TargetsParams {
 }
 
 impl TargetsParams {
-    fn syntax(&self) -> Result<Syntax, Failure> {
-        let syntax = Document::any_syntax(&self.uri, &self.language_id);
+    /// The syntax of the document with this `text`, if that is known.
+    fn syntax(&self, text: Option<&str>) -> Result<Syntax, Failure> {
+        let syntax = Document::any_syntax(&self.uri, &self.language_id, text);
         let syntax = syntax.ok_or(Failure::UnknownSyntax)?;
         if syntax.format().is_convertible() {
             Ok(syntax)
@@ -143,9 +144,14 @@ impl LanguageServer {
     const TEXT_BYTES: usize = 64 * 1024 * 1024;
 
     pub(super) fn targets(
+        &self,
         params: &TargetsParams,
     ) -> Result<Vec<Target>, ResponseError> {
-        let from = params.syntax().map_err(|failure| failure.response())?;
+        // A document that is too long has no snapshot. Then its name counts.
+        let open = self.documents.snapshot(&params.uri).ok().flatten();
+        let text = open.as_ref().map(|it| it.text.as_str());
+        let from = params.syntax(text);
+        let from = from.map_err(|failure| failure.response())?;
         Ok(Target::all(from))
     }
 
@@ -170,7 +176,7 @@ impl LanguageServer {
 
     fn conversion(&self, params: ConvertParams) -> Result<Conversion, Failure> {
         let ConvertParams { document, text, syntax, base } = params;
-        let from = document.syntax()?;
+        let from = document.syntax(Some(&text))?;
         let to = Syntax::from_str(&syntax, false)
             .ok()
             .filter(|it| it.format().is_target())

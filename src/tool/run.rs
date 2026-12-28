@@ -130,7 +130,8 @@ impl Tool {
         if let Some(file) = project.excluding(&path) {
             return Ok(Verdict::Excluded(file.path().to_owned()));
         }
-        let layout = self.arguments.layout(name, None)?;
+        let content = self.arguments.content(name, &path).await?;
+        let layout = self.arguments.layout(name, content, None)?;
         let mode = if self.arguments.check {
             Mode::Check
         } else {
@@ -167,7 +168,7 @@ impl Tool {
         scratch: &Path,
     ) -> Result<Verdict, Failure> {
         let name = Path::new(Self::STANDARD_INPUT);
-        let layout = self.arguments.layout(name, None)?;
+        let layout = self.arguments.layout(name, None, None)?;
         let project = self.project_here().await?;
         let mut input = Spool::create(scratch).await?;
         input.fill(tokio::io::stdin()).await?;
