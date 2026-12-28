@@ -44,6 +44,12 @@
   every other format; not yet the other way. A name that the context does not know is an error,
   so that no data goes away silently. Contexts come from the file, or from your local copies. See
   [JSON-LD](https://ekgf.org/graphfmt/json-ld/#convert-json-ld).
+- **Ontologies in OWL functional syntax.** `graphfmt shop.ofn` puts everything about one class or
+  property together, and all axioms in one order, so that the same ontology is always the same file.
+  Comments stay with their axiom. An axiom that is there twice is written once, and graphfmt tells
+  you where. Imports are never opened. Rules (SWRL) are refused for now. Many `.owl` files have
+  this syntax too: add `--syntax owl-functional` for those. See
+  [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which

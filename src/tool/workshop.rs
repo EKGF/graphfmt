@@ -29,7 +29,7 @@ impl Workshop {
     ) -> Result<Self, FsError> {
         let scratch = TempDir::create_private(root, "graphfmt").await?;
         let sorter = SorterHandle::spawn(
-            SorterConfig::from_fd_limit(4 * Self::OPEN_FILES),
+            SorterConfig::default(),
             Self::OPEN_FILES,
             Arc::new(StaticPressure::new(Self::SORT_BYTES, 0)),
             scratch.path().to_owned(),

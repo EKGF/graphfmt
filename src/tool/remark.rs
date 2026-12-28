@@ -13,6 +13,7 @@ use {
         SourceRemark,
     },
     iri_namespace::{PrefixBinding, PrefixFinding},
+    owl_canonical_form::{Repeated, Repetitions},
     rdf_structural_model::{DocumentPosition, Literal, LiteralFacets, Subject},
     std::{
         fmt::{self, Write as _},
@@ -54,6 +55,18 @@ impl Remark {
 
     const fn warning(line: Option<NonZeroU64>, text: String) -> Self {
         Self { severity: Severity::Warning, line, text }
+    }
+
+    /// The remark about a repetition: the text for a single one, or that for
+    /// more of them.
+    fn repeated(repeated: Repeated, texts: [&str; 2]) -> Option<Self> {
+        let line = repeated.first().map(DocumentPosition::line);
+        let text = match repeated.count() {
+            0 => return None,
+            1 => texts[0].to_owned(),
+            count => format!("{count} {}; this is the first", texts[1]),
+        };
+        Some(Self::note(line, text))
     }
 
     /// The remark with the `name` of the input and the line.
@@ -182,6 +195,38 @@ pub(crate) trait Reporter: Send {
                 },
             };
             self.report(Remark::note(Some(first.line()), text)).await
+        }
+    }
+
+    /// What an ontology has more than once.
+    fn repetitions(
+        &mut self,
+        repetitions: Repetitions,
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        const PARTS: [&str; 2] = [
+            "this is already in the file above, and is written once",
+            "axioms, imports or annotations are already in the file above, \
+             and are written once",
+        ];
+        const OPERANDS: [&str; 2] = [
+            "an operand is twice in the same set, and is written once",
+            "operands are already in the same set, and are written once",
+        ];
+        const ANNOTATIONS: [&str; 2] = [
+            "an annotation is twice on the same axiom, and is written once",
+            "annotations are already on the same axiom, and are written once",
+        ];
+        async move {
+            for (repeated, texts) in [
+                (repetitions.parts, PARTS),
+                (repetitions.operands, OPERANDS),
+                (repetitions.annotations, ANNOTATIONS),
+            ] {
+                if let Some(remark) = Remark::repeated(repeated, texts) {
+                    self.report(remark).await?;
+                }
+            }
+            Ok(())
         }
     }
 

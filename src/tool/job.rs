@@ -18,6 +18,7 @@ use {
         ProjectPrefixes,
         Syntax,
         formats::{
+            functional::FunctionalFormatter,
             jsonld::JsonLdFormatter,
             n3::{N3Formatter, N3Options},
         },
@@ -47,6 +48,8 @@ pub(crate) enum Layout {
         /// something else.
         needs_keyword: bool,
     },
+    /// The functional-style syntax of OWL, with the axioms in canonical order.
+    Functional(Comments),
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -73,6 +76,7 @@ pub(crate) struct Formatters {
     pub(crate) canonical: CanonicalFormatter,
     n3:                   N3Formatter,
     json_ld:              JsonLdFormatter,
+    functional:           FunctionalFormatter,
 }
 
 impl Formatters {
@@ -83,14 +87,23 @@ impl Formatters {
     ) -> Self {
         let scratch = scratch.to_owned();
         Self {
-            n3:        N3Formatter::new(scratch.clone(), budget),
-            json_ld:   JsonLdFormatter::new(
+            n3:         N3Formatter::new(scratch.clone(), budget),
+            json_ld:    JsonLdFormatter::new(
                 sorter.clone(),
                 scratch.clone(),
                 budget,
             ),
-            fibo:      FiboFormatter::new(sorter.clone(), budget),
-            canonical: CanonicalFormatter::new(sorter.clone(), scratch, budget),
+            functional: FunctionalFormatter::new(
+                sorter.clone(),
+                scratch.clone(),
+                budget,
+            ),
+            fibo:       FiboFormatter::new(sorter.clone(), budget),
+            canonical:  CanonicalFormatter::new(
+                sorter.clone(),
+                scratch,
+                budget,
+            ),
         }
     }
 
@@ -105,6 +118,9 @@ impl Formatters {
     ) -> Result<(), FormatError> {
         if syntax == Syntax::JsonLd {
             return self.json_ld.check(source).await;
+        }
+        if syntax == Syntax::OwlFunctional {
+            return self.functional.check(source).await;
         }
         self.canonical.check(source, length, syntax).await
     }
@@ -157,13 +173,17 @@ impl Layout {
             Self::Canonical { syntaxes: (from, _), .. } => *from,
             Self::N3(_) => Syntax::N3,
             Self::JsonLd { .. } => Syntax::JsonLd,
+            Self::Functional(_) => Syntax::OwlFunctional,
         }
     }
 
     /// What to say if a document needs its address.
     const fn base_advice(&self) -> BaseAdvice {
         match self {
-            Self::Fibo | Self::N3(_) | Self::JsonLd { .. } => BaseAdvice::None,
+            Self::Fibo |
+            Self::N3(_) |
+            Self::JsonLd { .. } |
+            Self::Functional(_) => BaseAdvice::None,
             Self::Canonical { .. } => BaseAdvice::Option,
         }
     }
@@ -182,6 +202,9 @@ impl Layout {
             if from == Syntax::JsonLd {
                 let needs_keyword = options.needs_keyword;
                 return Ok(Self::JsonLd { needs_keyword });
+            }
+            if from == Syntax::OwlFunctional {
+                return Ok(Self::Functional(options.comments));
             }
             return Ok(Self::N3(N3Options {
                 keeps_comments: options.comments != Comments::Remove,
@@ -231,6 +254,12 @@ impl Layout {
                     sink,
                 ))
                 .await?;
+                return Ok(Findings::None);
+            },
+            Self::Functional(comments) => {
+                let formatter = &formatters.functional;
+                Box::pin(formatter.format(source, comments, reporter, sink))
+                    .await?;
                 return Ok(Findings::None);
             },
         };

@@ -1,0 +1,49 @@
+Prefix(:=<http://example.com/shop#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<http://example.com/shop>
+<http://example.com/shop/2>
+Import(<http://example.com/pots>)
+Annotation(rdfs:label "Shop")
+
+Declaration(Class(:Cup))
+Declaration(Class(:Teapot))
+Declaration(ObjectProperty(:pours))
+
+############################
+#   Object Properties
+############################
+
+# Object Property: :pours (pours)
+
+AnnotationAssertion(rdfs:label :pours "pours")
+FunctionalObjectProperty(:pours)
+
+
+############################
+#   Classes
+############################
+
+# Class: :Cup (cup)
+
+AnnotationAssertion(rdfs:label :Cup "cup")
+
+# Class: <http://example.com/shop#Teapot> (a teapot (round))
+
+# Not in the catalogue yet.
+AnnotationAssertion(rdfs:label :Teapot "a teapot (round)")
+SubClassOf(:Teapot ObjectSomeValuesFrom(:pours :Tea))
+
+# Class: a heading of my own (really)
+
+SubClassOf(:Teapot :Pot)
+
+
+ClassAssertion(:Teapot _:genid7)
+ObjectPropertyAssertion(:pours _:genid7 :tea)
+)

@@ -3,7 +3,14 @@
 use {
     crate::DocumentBase,
     iri_rfc3987::Iri,
-    rdf_canonical_form::OrderingLimits,
+    owl_functional_codec::{
+        FunctionalReader,
+        FunctionalWriter,
+        Limits,
+        StructureLimits,
+        WriteLimits,
+    },
+    rdf_canonical_form::{LabellingStage, OrderingLimits},
     rdf_jsonld_codec::{
         DataLoss,
         IntegerForm,
@@ -23,7 +30,7 @@ use {
         XmlLiteralMode,
     },
     std::num::NonZeroUsize,
-    tokio::io::AsyncRead,
+    tokio::io::{AsyncRead, AsyncWrite},
 };
 
 /// The bounds on the state that is kept in memory while formatting. The
@@ -38,6 +45,9 @@ pub struct FormatBudget {
 }
 
 impl FormatBudget {
+    /// What one axiom may take in memory. Each name in it counts with its
+    /// full IRI and 256 bytes for the structure around it.
+    const MAX_AXIOM_BYTES: usize = 256 * 1024 * 1024;
     /// How deep elements may nest in the source. The output never nests
     /// deeper than this for blank nodes within the ordering limits.
     const MAX_ELEMENT_DEPTH: usize = 8 * OrderingLimits::MAX_DEPTH;
@@ -206,6 +216,51 @@ impl FormatBudget {
             .with_max_depth(Self::nonzero(Self::MAX_ELEMENT_DEPTH))
             .with_memory_budget(window)
             .expect("the reader's budget is above its minimum")
+    }
+
+    /// A reader for an ontology in functional-style syntax. Anonymous
+    /// individuals have the scope that the ordering stage gives them, so that
+    /// a new document can be compared with what was written.
+    pub(crate) fn functional_reader<R: AsyncRead + Unpin + Send>(
+        &self,
+        source: R,
+    ) -> FunctionalReader<R> {
+        let limits = Limits {
+            token_bytes: self.event_bytes,
+            prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
+        };
+        FunctionalReader::new(source, limits)
+            .with_structure_limits(Self::axiom_structure())
+            .with_event_bytes_limit(Self::nonzero(Self::MAX_AXIOM_BYTES))
+            .with_blank_node_scope(LabellingStage::scope())
+    }
+
+    /// A writer that allows what the reader does.
+    pub(crate) fn functional_writer<W: AsyncWrite + Unpin>(
+        &self,
+        sink: W,
+    ) -> FunctionalWriter<W> {
+        let limits = WriteLimits {
+            event_bytes: Self::nonzero(Self::MAX_AXIOM_BYTES),
+            prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
+        };
+        FunctionalWriter::new(sink, limits)
+            .with_structure_limits(Self::axiom_structure())
+    }
+
+    /// The size of an axiom is limited in bytes, so only the depth has a limit
+    /// of its own.
+    fn axiom_structure() -> StructureLimits {
+        let depth = Self::nonzero(StructureLimits::MAX_DEPTH);
+        let count = Self::nonzero(Self::MAX_AXIOM_BYTES);
+        StructureLimits::new()
+            .with_class_operands(count)
+            .with_chain_members(count)
+            .with_list_operands(count)
+            .with_expression_depth(depth)
+            .with_expression_nodes(count)
+            .with_annotation_depth(depth)
+            .with_annotation_nodes(count)
     }
 
     /// The configuration of the reader for the RDFa in a web page.

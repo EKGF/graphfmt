@@ -15,6 +15,7 @@ mod notes;
 mod prefixes;
 mod project;
 mod sink;
+mod source_error;
 mod survey;
 mod syntax;
 mod tool;
@@ -31,7 +32,7 @@ pub use {
         PreparedDocument,
     },
     directed_comments::DirectedComments,
-    error::{FormatError, SourceError},
+    error::FormatError,
     formats::{ContextError, ContextProblem, SourceRemark, UnmappedNames},
     formatter::FiboFormatter,
     iri_namespace::{NamespacesTable, PrefixPrecedence},
@@ -40,6 +41,7 @@ pub use {
     prefixes::PrefixRename,
     project::{NamespacesFile, ProjectError, ProjectLookup, ProjectPrefixes},
     sink::{DocumentSink, WriterSink},
+    source_error::SourceError,
     survey::{
         NamespacesChange,
         NamespacesConflict,

@@ -29,6 +29,12 @@ pub enum Syntax {
     /// library has no function for it.
     #[value(name = "json-ld", alias = "jsonld")]
     JsonLd,
+    /// The functional-style syntax of OWL 2. graphfmt cannot convert it yet.
+    ///
+    /// For now, only the command and the language server format it: this
+    /// library has no function for it.
+    #[value(name = "owl-functional", alias = "ofn")]
+    OwlFunctional,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -40,8 +46,8 @@ impl Syntax {
     /// The syntax that the extension of `path` stands for, in upper or lower
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML, `.trig`
     /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
-    /// Notation3, `.jsonld` and `.json` for JSON-LD, `.html` and `.htm` for
-    /// HTML, and `.xhtml` for XHTML.
+    /// Notation3, `.jsonld` and `.json` for JSON-LD, `.ofn` for the functional
+    /// syntax of OWL, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -100,6 +106,7 @@ mod tests {
             ("a.nq", Some(Syntax::NQuads), true),
             ("a.jsonld", Some(Syntax::JsonLd), true),
             ("a.json", Some(Syntax::JsonLd), false),
+            ("a.ofn", Some(Syntax::OwlFunctional), true),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),
