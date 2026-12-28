@@ -1,0 +1,82 @@
+# Nothing is merged automatically: an update of a codec can change what graphfmt
+# writes, so somebody has to read each pull request.
+version: 2
+updates:
+  # Dependabot allows only one entry for the crates of a folder, so all of them
+  # have one schedule. Our own are taken at once. The others wait until a version
+  # is a week old, which `cooldown` says.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: cron
+      cronjob: "38 21 * * *"
+      timezone: Etc/UTC
+    allow:
+      - dependency-type: all
+    cooldown:
+      default-days: 7
+      # The same list as in the group `own-crates`.
+      exclude:
+        - async-fs-io
+        - datalog-structural-model
+        - iri-*
+        - memory-budget
+        - owl-*
+        - rdf-*
+        - rhusky
+        - sort-governor
+        - xml-input
+        - xsd-datatypes
+    groups:
+      # They share rdf-canonical-form, so they have to move together.
+      own-crates:
+        patterns:
+          - async-fs-io
+          - datalog-structural-model
+          - iri-*
+          - memory-budget
+          - owl-*
+          - rdf-*
+          - rhusky
+          - sort-governor
+          - xml-input
+          - xsd-datatypes
+      other-crates:
+        patterns: ["*"]
+    commit-message:
+      prefix: build(deps)
+
+  - package-ecosystem: npm
+    directory: /editors/vscode
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:38"
+      timezone: Etc/UTC
+    ignore:
+      # The oldest VS Code that the extension supports, as `engines` says.
+      - dependency-name: "@types/vscode"
+      # The version of Node.js in CI.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      vscode-packages:
+        patterns: ["*"]
+    commit-message:
+      # The same for development packages, which would get `deps-dev` with
+      # `include: scope`.
+      prefix: build(deps)
+      prefix-development: build(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:38"
+      timezone: Etc/UTC
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci(deps)
