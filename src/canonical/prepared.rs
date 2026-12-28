@@ -11,6 +11,7 @@ use {
         parts::Ordered,
     },
     crate::{
+        DirectedComments,
         DocumentSink,
         EditorialNotes,
         FormatError,
@@ -80,6 +81,13 @@ impl PreparedDocument {
     /// none with `--` in them, and none with some control characters.
     #[must_use]
     pub const fn lost_comments(&self) -> LeftOutComments { self.lost }
+
+    /// The comments of the new document that can look different from what they
+    /// say.
+    #[must_use]
+    pub const fn directed_comments(&self) -> DirectedComments {
+        self.comments.carrier.directed()
+    }
 
     /// How many comments stay comments.
     #[must_use]

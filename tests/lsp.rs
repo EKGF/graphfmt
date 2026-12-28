@@ -510,7 +510,8 @@ async fn what_the_command_prints_is_in_the_log() {
     let folder = Folder::new().await;
     let mut editor = Editor::plain(&folder).await;
     let text = "<http://e.x/a#a> <http://e.x/a#c> 1 .\n\
-                # Do not sell this.\n<http://e.x/a#b> <http://e.x/a#c> 1 .\n";
+                # Do not sell this.\n<http://e.x/a#b> <http://e.x/a#c> 1 .\n\
+                # \u{202E}dne ehT\n";
     let name = uri(&folder, "a.ttl");
     editor.open(&name, "turtle", text).await;
     let edits = editor.format(&name).await.unwrap();
@@ -519,7 +520,8 @@ async fn what_the_command_prints_is_in_the_log() {
     let path = folder.write("a.ttl", text).await;
     let ran = folder.run(&[path.to_str().unwrap()], "").await;
     assert_eq!(logged.join("\n") + "\n", ran.errors);
-    assert!(logged.len() >= 2, "{logged:?}");
+    assert!(logged.len() >= 3, "{logged:?}");
+    assert!(ran.errors.contains("(U+202E)"), "{}", ran.errors);
     assert_eq!(
         editor.texts("window/showMessage"),
         Vec::<String>::new()

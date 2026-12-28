@@ -3,6 +3,7 @@
 mod base;
 mod budget;
 mod canonical;
+mod directed_comments;
 mod error;
 mod formats;
 mod formatter;
@@ -29,6 +30,7 @@ pub use {
         Omissions,
         PreparedDocument,
     },
+    directed_comments::DirectedComments,
     error::{FormatError, SourceError},
     formats::{ContextError, ContextProblem, SourceRemark, UnmappedNames},
     formatter::FiboFormatter,

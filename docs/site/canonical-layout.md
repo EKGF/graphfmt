@@ -187,7 +187,14 @@ strings and for IRIs. These characters are written as codes:
 - **Characters that text needs stay as they are**, although nobody sees them: the soft
   hyphen, the joiners in Persian, in languages of India and in emoji, and the direction marks
   next to Arabic or Hebrew.
-- **Comments** have no codes, so their text stays as it is.
+- **Comments** have no codes, so their text stays as it is. If a comment has a character
+  that changes the direction of the text, graphfmt warns, because the comment can look
+  different from what it says:
+
+  ```text
+  shop.ttl:8: warning: this comment has a character that changes the direction of the text (U+202E), so it can look different from what it says
+  ```
+
 - **N-Triples and N-Quads** follow the canonical form of the W3C, which has a list of its own.
 - **Notation3 and JSON-LD** keep the form that you gave each value.
 

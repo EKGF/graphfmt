@@ -270,6 +270,10 @@ impl Layout {
             .await
             .map_err(FormatError::Write)?;
         reporter
+            .directed(document.directed_comments())
+            .await
+            .map_err(FormatError::Write)?;
+        reporter
             .generated_comments(document.generated_comments())
             .await
             .map_err(FormatError::Write)?;

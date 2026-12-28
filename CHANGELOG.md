@@ -28,6 +28,8 @@
   strings and in IRIs. The value stays the same. In strings, control characters, line
   separators and the byte order mark were written that way already. See
   [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#invisible-characters).
+- **A warning for comments that can look different from what they say**, because a character
+  such as U+202E changes the direction of the text. The comment stays as it is.
 - **JSON-LD files, in the shape that you gave them.** `graphfmt shop.jsonld` keeps your
   context, names, values and nesting. It sorts the members of objects, and the nodes in the
   `@graph` of the document. `.json` files work too; one without a keyword such as `@context` is
