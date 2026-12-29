@@ -1,6 +1,7 @@
 //! [`Top`] — what comes before the header, in any format.
 
 use {
+    super::jsonld::NoComments,
     crate::{FormatError, Syntax},
     rdf_canonical_form::Comment,
     rdf_turtle_codec::StartComments,
@@ -27,6 +28,7 @@ pub(crate) enum Top {
     /// Every format whose comments start with `#`.
     Turtle(StartComments),
     RdfXml(Form1StartComments),
+    JsonLd(NoComments),
 }
 
 /// The same for each format.
@@ -35,6 +37,7 @@ macro_rules! each {
         match $top {
             Top::Turtle($writer) => $do,
             Top::RdfXml($writer) => $do,
+            Top::JsonLd($writer) => $do,
         }
     };
 }
@@ -48,8 +51,8 @@ impl Top {
             Syntax::NTriples |
             Syntax::NQuads => Some(Self::Turtle(StartComments::new())),
             Syntax::RdfXml => Some(Self::RdfXml(Form1StartComments::new())),
+            Syntax::JsonLd => Some(Self::JsonLd(NoComments)),
             Syntax::N3 |
-            Syntax::JsonLd |
             Syntax::OwlFunctional |
             Syntax::Html |
             Syntax::Xhtml => None,

@@ -76,6 +76,12 @@ impl Documents {
         self.open.get_mut(uri)
     }
 
+    pub(super) fn all_mut(
+        &mut self,
+    ) -> impl Iterator<Item = (&Url, &mut Document)> {
+        self.open.iter_mut()
+    }
+
     /// The current version of a document, unless graphfmt leaves it alone.
     pub(super) fn snapshot(
         &self,

@@ -335,3 +335,17 @@ async fn a_large_json_ld_document_is_converted_on_disk() {
     let made = folder.read("large.ttl").await;
     assert_eq!(made.matches("x:label").count(), SUBJECTS);
 }
+
+/// Everything is written, and then put in the layout.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_document_becomes_json_ld_on_disk() {
+    let folder = Folder::new().await;
+    let output = folder.path("large.jsonld");
+    let output = ["--keep-comments", "--output", output.to_str().unwrap()];
+    let peak = peak_in(&folder, "large.ttl", &turtle(), &output).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+    let made = async_fs_io::metadata(&folder.path("large.jsonld")).await;
+    let bytes = usize::try_from(made.unwrap().len()).unwrap();
+    assert!(bytes > 200 * SUBJECTS, "{bytes}");
+}

@@ -92,6 +92,14 @@ impl Tool {
                 failure,
             )
         })?;
+        // Both paths are the real ones, so links and other names of the same
+        // file make no difference. With `--check` nothing is replaced.
+        let is_source = output.as_ref().is_some_and(|it| it.path == path);
+        let layout = if is_source && !self.arguments.check {
+            layout.in_place()
+        } else {
+            layout
+        };
         let job = Job { name, path: &path, layout, project: &project };
         let Some(target) = output else {
             let mut result =

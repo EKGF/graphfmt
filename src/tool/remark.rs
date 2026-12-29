@@ -11,6 +11,7 @@ use {
         Omissions,
         PrefixRename,
         SourceRemark,
+        Syntax,
     },
     iri_namespace::{PrefixBinding, PrefixFinding},
     owl_canonical_form::{Repeated, Repetitions},
@@ -129,22 +130,21 @@ pub(crate) trait Reporter: Send {
         }
     }
 
-    /// The comments that XML cannot have.
+    /// The comments that the new document, in `syntax`, cannot have.
     fn lost(
         &mut self,
         lost: LeftOutComments,
+        syntax: Syntax,
     ) -> impl Future<Output = io::Result<()>> + Send {
         async move {
             let Some(first) = lost.first() else {
                 return Ok(());
             };
-            let comments = match lost.count() {
-                1 => "this comment is".to_owned(),
-                count => format!("{count} comments are"),
-            };
             let text = format!(
-                "{comments} left out, because XML allows no `--` and no \
-                 control characters in a comment"
+                "{} {} left out, because {}",
+                lost.in_words(),
+                if lost.count() == 1 { "is" } else { "are" },
+                syntax.comment_limits()
             );
             self.report(Remark::warning(Some(first.line()), text)).await
         }
@@ -156,27 +156,10 @@ pub(crate) trait Reporter: Send {
         directed: DirectedComments,
     ) -> impl Future<Output = io::Result<()>> + Send {
         async move {
-            let Some((line, character)) = directed.first() else {
+            let Some((line, _)) = directed.first() else {
                 return Ok(());
             };
-            let code = u32::from(character);
-            let text = match directed.count() {
-                1 => {
-                    format!(
-                        "this comment has a character that changes the \
-                         direction of the text (U+{code:04X}), so it can look \
-                         different from what it says"
-                    )
-                },
-                count => {
-                    format!(
-                        "{count} comments have a character that changes the \
-                         direction of the text, so they can look different \
-                         from what they say; this is the first one \
-                         (U+{code:04X})"
-                    )
-                },
-            };
+            let text = directed.to_string();
             self.report(Remark::warning(Some(line), text)).await
         }
     }

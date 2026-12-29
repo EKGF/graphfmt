@@ -9,7 +9,8 @@ It formats Turtle, TriG, N-Triples, N-Quads and RDF/XML in its own canonical for
 RDF/XML also in the layout that FIBO uses. It converts each of them to the others, and
 web pages with RDFa to any of them. [Notation3](https://ekgf.org/graphfmt/notation3/)
 files, with rules, get one layout too, but keep the order of their author.
-[JSON-LD](https://ekgf.org/graphfmt/json-ld/) files keep their context and shape. Ontologies in
+[JSON-LD](https://ekgf.org/graphfmt/json-ld/) files keep their context and shape. They
+convert to Turtle, TriG, N-Triples, N-Quads and RDF/XML, and back. Ontologies in
 [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/) have one document too.
 
 **Documentation: <https://ekgf.org/graphfmt/>**

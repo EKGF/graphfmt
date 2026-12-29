@@ -30,7 +30,8 @@
   written that way already. See
   [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#invisible-characters).
 - **A warning for comments that can look different from what they say**, because a character
-  such as U+202E changes the direction of the text. The comment stays as it is.
+  such as U+202E changes the direction of the text. The comment stays as it is. In editors,
+  it is marked while you type.
 - **JSON-LD files, in the shape that you gave them.** `graphfmt shop.jsonld` keeps your
   context, names, values and nesting. It sorts the members of objects, and the nodes in the
   `@graph` of the document. A character that nobody sees, such as a zero-width space, becomes a
@@ -43,9 +44,15 @@
   of one. See
   [JSON-LD](https://ekgf.org/graphfmt/json-ld/).
 - **Convert JSON-LD.** `graphfmt shop.jsonld --output shop.ttl` writes its graph as Turtle, or in
-  every other format; not yet the other way. A name that the context does not know is an error,
+  every other format. A name that the context does not know is an error,
   so that no data goes away silently. Contexts come from the file, or from your local copies. See
   [JSON-LD](https://ekgf.org/graphfmt/json-ld/#convert-json-ld).
+- **Make JSON-LD.** `graphfmt shop.ttl --output shop.jsonld` writes Turtle and every other format as
+  JSON-LD, and *Convert to…* in VS Code offers it too. The context has the prefixes that the file
+  uses. JSON has no comments, so graphfmt warns how many it left out. See
+  [JSON-LD](https://ekgf.org/graphfmt/json-ld/#make-json-ld).
+- A conversion that replaces its own source is refused if the new format cannot have some of
+  the comments, such as one with `--` in RDF/XML.
 - **Ontologies in OWL functional syntax.** `graphfmt shop.ofn` puts everything about one class or
   property together, and all axioms in one order, so that the same ontology is always the same file.
   Comments stay with their axiom. An axiom that is there twice is written once, and graphfmt tells

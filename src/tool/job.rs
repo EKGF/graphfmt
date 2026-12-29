@@ -37,8 +37,10 @@ pub(crate) enum Layout {
     /// Canonical form 1.
     Canonical {
         /// Those of the input and of the output.
-        syntaxes: (Syntax, Syntax),
-        options:  CanonicalOptions,
+        syntaxes:        (Syntax, Syntax),
+        options:         CanonicalOptions,
+        /// Whether the new document takes the place of the file that is read.
+        replaces_source: bool,
     },
     /// Notation3, in the order of the author.
     N3(N3Options),
@@ -108,21 +110,28 @@ impl Formatters {
     }
 
     /// Find the first error in the document in `source`, of `length` bytes,
-    /// and write nothing.
+    /// and write nothing. The comments before it that can look different from
+    /// what they say are added to `directed`. There are none if `comments`
+    /// says that they are removed, and then they are not kept in memory
+    /// either, as when the document is formatted.
     #[cfg(feature = "lsp")]
     pub(crate) async fn check(
         &self,
-        source: impl AsyncRead + Unpin + Send,
-        length: u64,
+        (source, length): (impl AsyncRead + Unpin + Send, u64),
         syntax: Syntax,
+        comments: Comments,
+        directed: &mut crate::DirectedComments,
     ) -> Result<(), FormatError> {
         if syntax == Syntax::JsonLd {
             return self.json_ld.check(source).await;
         }
         if syntax == Syntax::OwlFunctional {
-            return self.functional.check(source).await;
+            return self.functional.check(source, comments, directed).await;
         }
-        self.canonical.check(source, length, syntax).await
+        let source = (source, length);
+        self.canonical
+            .check(source, syntax, comments, directed)
+            .await
     }
 }
 
@@ -177,6 +186,18 @@ impl Layout {
         }
     }
 
+    /// What happens to the comments of the document.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn comments(&self) -> Comments {
+        match self {
+            Self::Canonical { options, .. } => options.comments,
+            Self::Functional(comments) => *comments,
+            Self::N3(N3Options { keeps_comments: true, .. }) => Comments::Keep,
+            // JSON-LD has none.
+            Self::Fibo | Self::N3(_) | Self::JsonLd { .. } => Comments::Remove,
+        }
+    }
+
     /// What to say if a document needs its address.
     const fn base_advice(&self) -> BaseAdvice {
         match self {
@@ -212,7 +233,16 @@ impl Layout {
             }));
         }
         Syntax::refuse_conversion(syntaxes)?;
-        Ok(Self::Canonical { syntaxes, options })
+        Ok(Self::Canonical { syntaxes, options, replaces_source: false })
+    }
+
+    /// The same for an input whose file is replaced. What the new document
+    /// cannot have would then be gone.
+    pub(super) const fn in_place(mut self) -> Self {
+        if let Self::Canonical { replaces_source, .. } = &mut self {
+            *replaces_source = true;
+        }
+        self
     }
 
     /// Write the document in `source`, which has `length` bytes, in this
@@ -225,7 +255,7 @@ impl Layout {
         reporter: &mut impl Reporter,
         sink: &mut impl DocumentSink,
     ) -> Result<Findings, FormatError> {
-        let (syntaxes, options) = match self {
+        let (syntaxes, options, replaces_source) = match self {
             Self::Fibo => {
                 let mut changes = ChangeReport(reporter);
                 let omissions = formatters
@@ -238,7 +268,9 @@ impl Layout {
                     .map_err(FormatError::Write)?;
                 return Ok(Findings::None);
             },
-            Self::Canonical { syntaxes, options } => (syntaxes, options),
+            Self::Canonical { syntaxes, options, replaces_source } => {
+                (syntaxes, options, replaces_source)
+            },
             Self::N3(options) => {
                 let formatter = &formatters.n3;
                 let work =
@@ -275,6 +307,9 @@ impl Layout {
         if comments != Comments::Remove {
             document.refuse_omissions()?;
         }
+        if replaces_source {
+            document.refuse_lost_comments()?;
+        }
         let is_doubtful = Self::report(&mut document, reporter).await?;
         let generated = document.write(sink).await?;
         reporter
@@ -295,7 +330,7 @@ impl Layout {
             .await
             .map_err(FormatError::Write)?;
         reporter
-            .lost(document.lost_comments())
+            .lost(document.lost_comments(), document.syntax())
             .await
             .map_err(FormatError::Write)?;
         reporter

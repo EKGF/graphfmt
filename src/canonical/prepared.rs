@@ -18,11 +18,19 @@ use {
         PrefixRename,
         SourceRemark,
         Syntax,
-        formats::{LinesWriter, Output, Top, TopWriter, Writer},
+        formats::{
+            LinesWriter,
+            Output,
+            Top,
+            TopWriter,
+            Writer,
+            jsonld::JsonLdFormatter,
+        },
         notes::CommentKind,
     },
     iri_namespace::{PrefixBinding, PrefixOrigin, PrefixResolution},
     rdf_canonical_form::{Comment, OrderedGraph},
+    rdf_jsonld_codec::IriSchemes,
     rdf_turtle_codec::{PrefixComments, RdfVersion},
     std::path::PathBuf,
 };
@@ -47,9 +55,16 @@ pub struct PreparedDocument {
     pub(super) has_ontology: bool,
     pub(super) syntax:       Syntax,
     pub(super) scratch:      PathBuf,
+    /// The schemes of the IRIs, for JSON-LD.
+    pub(super) schemes:      IriSchemes,
+    /// Puts JSON-LD in its layout. The others are written in theirs.
+    pub(super) layout:       Option<JsonLdFormatter>,
 }
 
 impl PreparedDocument {
+    /// The syntax of the new document.
+    pub(crate) const fn syntax(&self) -> Syntax { self.syntax }
+
     /// The prefixes that were chosen, with the namespaces that are almost
     /// equal and the prefixes that are declared twice. The document declares
     /// those that it uses.
@@ -78,7 +93,8 @@ impl PreparedDocument {
     pub const fn generated_comments(&self) -> LeftOutComments { self.generated }
 
     /// The comments that the syntax of the new document cannot have. XML has
-    /// none with `--` in them, and none with some control characters.
+    /// none with `--` in them, and none with some control characters. JSON-LD
+    /// has none at all.
     #[must_use]
     pub const fn lost_comments(&self) -> LeftOutComments { self.lost }
 
@@ -108,6 +124,16 @@ impl PreparedDocument {
         }
     }
 
+    /// Refuse to go on if the new document cannot have some comments. For one
+    /// that replaces its source.
+    pub(crate) const fn refuse_lost_comments(&self) -> Result<(), FormatError> {
+        if self.lost.count() == 0 {
+            return Ok(());
+        }
+        let (lost, syntax) = (self.lost, self.syntax);
+        Err(FormatError::ReplacedComments { lost, syntax })
+    }
+
     /// Write the document in canonical form 1. Returns the prefixes that it
     /// uses and that no source declares, so they were generated.
     ///
@@ -116,6 +142,19 @@ impl PreparedDocument {
     /// [`FormatError`]. The sink may then hold a part of the document, which
     /// the caller discards.
     pub async fn write(
+        mut self,
+        sink: &mut impl DocumentSink,
+    ) -> Result<Vec<PrefixBinding>, FormatError> {
+        let Some(formatter) = self.layout.take() else {
+            return self.write_form(sink).await;
+        };
+        let mut draft = formatter.into_draft();
+        let generated = Box::pin(self.write_form(&mut draft)).await?;
+        Box::pin(draft.finish(sink)).await?;
+        Ok(generated)
+    }
+
+    async fn write_form(
         self,
         sink: &mut impl DocumentSink,
     ) -> Result<Vec<PrefixBinding>, FormatError> {
@@ -133,7 +172,12 @@ impl PreparedDocument {
             },
         };
         let prefixes = self.prefixes.to_prefix_map();
-        let mut writer = Output::open(self.syntax, &prefixes, self.version)?;
+        let mut writer = Output::open(
+            self.syntax,
+            &prefixes,
+            self.version,
+            &self.schemes,
+        )?;
         let mut body = Body::new(&self.scratch);
         Self::subjects(&mut graph, &mut writer, &mut body).await?;
         // Comments on a subject without statements have no better place than

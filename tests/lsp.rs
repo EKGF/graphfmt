@@ -398,6 +398,137 @@ async fn errors_are_shown_and_cleared() {
     editor.quit().await;
 }
 
+/// The first comment that can look different is marked, whatever the format.
+#[tokio::test]
+async fn a_comment_that_changes_the_direction_is_marked() {
+    let folder = Folder::new().await;
+    let subject = "<http://e.x/\u{1F600}> <http://e.x/p>";
+    let one = "this comment has a character that changes the direction of the \
+               text (U+202E), so it can look different from what it says";
+    let two = "2 comments have a character that changes the direction of the \
+               text, so they can look different from what they say; this is \
+               the first one (U+202E)";
+    for units in [Units::Utf8, Units::Utf16] {
+        let length = |text: &str| {
+            match units {
+                Units::Utf8 => text.len(),
+                Units::Utf16 => text.encode_utf16().count(),
+            }
+        };
+        let start = length(&format!("{subject} \"1\" . "));
+        let end = start + length("# \u{202E}owt");
+        let mut editor = Editor::start(&folder, Value::Null, units).await;
+        for mark in ["", "\u{FEFF}"] {
+            for name in ["a.ttl", "a.trig", "a.n3", "a.nt", "a.nq"] {
+                let name = uri(&folder, name);
+                let text = format!(
+                    "{mark}# one\n{subject} \"1\" . # \u{202E}owt \r\n# \
+                     \u{2066}three\n"
+                );
+                editor.open(&name, "turtle", &text).await;
+                let marks = editor.errors(&name, 1).await;
+                assert_eq!(marks.len(), 1, "{name}: {marks:?}");
+                assert_eq!(marks[0]["severity"], 2);
+                assert_eq!(marks[0]["source"], "graphfmt");
+                assert_eq!(marks[0]["message"], two);
+                let position = |at| json!({ "line": 1, "character": at });
+                assert_eq!(
+                    marks[0]["range"],
+                    json!({ "start": position(start), "end": position(end) }),
+                    "{name}"
+                );
+
+                // The error behind it is marked too.
+                let text = format!("# \u{202E}eno\n{subject} .\n");
+                let change = json!([{ "text": text }]);
+                editor.change(&name, 2, change).await;
+                let marks = editor.errors(&name, 2).await;
+                let severities: Vec<_> =
+                    marks.iter().map(|it| &it["severity"]).collect();
+                assert_eq!(severities, [1, 2], "{name}: {marks:?}");
+                assert_eq!(marks[1]["message"], one);
+
+                let change = json!([{ "text": "# one\u{200F}\n" }]);
+                editor.change(&name, 3, change).await;
+                let marks = editor.errors(&name, 3).await;
+                assert_eq!(marks, Vec::<Value>::new(), "{name}");
+                editor.sent.clear();
+                let document = json!({ "textDocument": { "uri": name } });
+                editor.tell("textDocument/didClose", document).await;
+            }
+        }
+        let name = uri(&folder, "a.ofn");
+        let text = "Ontology(<urn:o>\n# \u{202E}eno\nImport(<urn:i>)\n)\n";
+        editor.open(&name, "", text).await;
+        let marks = editor.errors(&name, 1).await;
+        assert_eq!(marks.len(), 1, "{marks:?}");
+        assert_eq!(marks[0]["message"], one);
+        assert_eq!(marks[0]["range"]["start"]["line"], 1);
+        let change = json!([{ "text": text.replace(")\n)", ")\n?") }]);
+        editor.change(&name, 2, change).await;
+        let marks = editor.errors(&name, 2).await;
+        assert_eq!(marks.len(), 2, "{marks:?}");
+        assert_eq!(marks[1]["range"]["start"]["line"], 1);
+
+        let name = uri(&folder, "a.rdf");
+        let text = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-\
+                    syntax-ns#\">\r\n<!-- one\r\n  t\u{202E}owt -->\r\n\
+                    </rdf:RDF>\r\n";
+        editor.open(&name, "xml", text).await;
+        let marks = editor.errors(&name, 1).await;
+        assert_eq!(marks.len(), 1, "{marks:?}");
+        assert_eq!(marks[0]["message"], one);
+        let start = json!({ "line": 2, "character": 2 });
+        assert_eq!(marks[0]["range"]["start"], start);
+        editor.quit().await;
+    }
+}
+
+/// A comment that goes away has no mark, and new settings count at once.
+#[tokio::test]
+async fn a_comment_that_is_removed_is_not_marked() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let xml = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-\
+               ns#\">\n<!-- \u{202E}eno -->\n</rdf:RDF>\n";
+    let line = "# \u{202E}eno\n";
+    let ontology = "# \u{202E}eno\nOntology()\n";
+    let documents = [
+        ("a.ttl", line),
+        ("a.nq", line),
+        ("a.n3", line),
+        ("a.ofn", ontology),
+        ("a.rdf", xml),
+    ]
+    .map(|(name, text)| (uri(&folder, name), text));
+    for (name, text) in &documents {
+        editor.open(name, "", text).await;
+        assert_eq!(editor.errors(name, 1).await.len(), 1, "{name}");
+    }
+    for (settings, marks) in [
+        (json!({ "comments": "remove" }), [0; 5]),
+        (json!({ "comments": "keep" }), [1; 5]),
+        // Only the RDF/XML could be formatted, and without its comments.
+        (json!({ "layout": "fibo" }), [0; 5]),
+        (json!({}), [1; 5]),
+        // Nothing is formatted.
+        (json!({ "comments": 1 }), [0; 5]),
+    ] {
+        editor.sent.clear();
+        let all = json!({ "settings": { "graphfmt": settings } });
+        editor.tell("workspace/didChangeConfiguration", all).await;
+        for ((name, _), count) in documents.iter().zip(marks) {
+            let found = editor.errors(name, 1).await;
+            assert_eq!(
+                found.len(),
+                count,
+                "{name}, {settings}: {found:?}"
+            );
+        }
+    }
+    editor.quit().await;
+}
+
 /// An editor has no `--base`, so the message tells what to do in the file.
 #[tokio::test]
 async fn a_relative_iri_needs_a_base_in_the_file() {
@@ -763,8 +894,13 @@ async fn the_server_tells_the_targets_of_a_document() {
     let rdf_xml = json!({
         "syntax": "rdf-xml", "name": "RDF/XML", "languages": ["xml"],
     });
+    let json_ld = json!({
+        "syntax": "json-ld", "name": "JSON-LD",
+        "languages": ["jsonld", "json"],
+    });
     for (name, language, from) in [
         ("file:///a.ttl", "turtle", Some(&turtle)),
+        ("file:///a.jsonld", "jsonld", Some(&json_ld)),
         ("file:///a.xml", "xml", Some(&rdf_xml)),
         ("file:///a.html", "html", None),
         (UNTITLED, "html", None),
@@ -772,7 +908,7 @@ async fn the_server_tells_the_targets_of_a_document() {
         let params = json!({ "uri": name, "languageId": language });
         let targets = editor.ask("graphfmt/targets", params).await.unwrap();
         let targets = targets.as_array().unwrap();
-        for target in [&turtle, &rdf_xml] {
+        for target in [&turtle, &rdf_xml, &json_ld] {
             let is_offered = targets.contains(target);
             assert_eq!(is_offered, Some(target) != from, "{name}");
         }
@@ -806,6 +942,7 @@ async fn a_conversion_agrees_with_the_command() {
         ("d.html", page, "turtle", "d-new.ttl"),
         ("e.jsonld", JSON_LD, "turtle", "e-new.ttl"),
         ("f.owl", TURTLE, "rdf-xml", "f-new.rdf"),
+        ("g.ttl", unnamed, "json-ld", "g-new.jsonld"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let made = editor.ask("graphfmt/convert", params).await.unwrap();
@@ -874,7 +1011,7 @@ async fn a_conversion_that_fails_says_why() {
             -32803,
             "\"b\"",
         ),
-        ("a.ttl", "", "json-ld", -32602, "'json-ld'"),
+        ("a.jsonld", "{}", "json-ld", -32803, "shape"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let error = editor.ask("graphfmt/convert", params).await.unwrap_err();

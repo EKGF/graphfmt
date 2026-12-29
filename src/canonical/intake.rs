@@ -13,7 +13,8 @@ use {
         prefixes::PrefixCollector,
     },
     rdf_canonical_form::{Comment, DocumentPlace},
-    rdf_structural_model::{DatasetItem, GraphName, Quad},
+    rdf_jsonld_codec::IriSchemes,
+    rdf_structural_model::{DatasetItem, GraphName, Quad, Subject},
 };
 
 /// Sends the statements and comments of a document to where they wait.
@@ -23,6 +24,9 @@ pub(super) struct Intake {
     pub(super) syntax:   Syntax,
     pub(super) stage:    Parts,
     pub(super) prefixes: PrefixCollector,
+    /// The schemes of the IRIs, if JSON-LD is written: there a prefix cannot
+    /// be one of them.
+    pub(super) schemes:  IriSchemes,
     /// Those at the top. They wait until it is known whether the document
     /// has an ontology.
     pub(super) top:      LooseComments,
@@ -46,6 +50,7 @@ impl Intake {
             },
             DatasetItem::Graph(graph) => {
                 self.prefixes.observe_graph(&graph).await?;
+                self.note_graph(&graph);
                 self.stage.declare_graph(graph).await
             },
         }
@@ -54,7 +59,19 @@ impl Intake {
     async fn insert(&mut self, quad: Quad) -> Result<(), FormatError> {
         self.prefixes.observe(quad.triple()).await?;
         self.prefixes.observe_graph(quad.graph()).await?;
+        if self.syntax == Syntax::JsonLd {
+            self.schemes.observe(quad.triple());
+            self.note_graph(quad.graph());
+        }
         self.stage.insert(quad).await
+    }
+
+    fn note_graph(&mut self, graph: &GraphName) {
+        if self.syntax == Syntax::JsonLd &&
+            let GraphName::Iri(iri) = graph
+        {
+            self.schemes.observe_graph(&Subject::Iri(iri.clone()));
+        }
     }
 
     pub(super) async fn comment(

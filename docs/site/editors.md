@@ -220,6 +220,9 @@ config = { comments = "keep" }
   command](comments.md). Finish the remark first, or set `comments` to `"keep"`.
 - **A file that is not valid is not changed.** The editor shows why. The same goes for all
   else that the command refuses.
+- **A comment that can look different from what it says** is marked while you type, because
+  of an [invisible character](canonical-layout.md#invisible-characters) in it. With more than
+  one, the first one is marked. There is no mark if your settings remove the comments.
 - **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
   N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, `.jsonld` files are JSON-LD,
   and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
