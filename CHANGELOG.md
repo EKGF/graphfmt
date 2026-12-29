@@ -29,7 +29,8 @@
   separators and the byte order mark were written that way already. See
   [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#invisible-characters).
 - **A warning for comments that can look different from what they say**, because a character
-  such as U+202E changes the direction of the text. The comment stays as it is.
+  such as U+202E changes the direction of the text. The comment stays as it is. In editors,
+  it is marked while you type.
 - **JSON-LD files, in the shape that you gave them.** `graphfmt shop.jsonld` keeps your
   context, names, values and nesting. It sorts the members of objects, and the nodes in the
   `@graph` of the document. A character that nobody sees, such as a zero-width space, becomes a

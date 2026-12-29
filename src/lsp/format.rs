@@ -10,6 +10,8 @@ use {
         remarks::Remarks,
     },
     crate::{
+        Comments,
+        DirectedComments,
         FormatBudget,
         FormatError,
         ProjectLookup,
@@ -98,17 +100,21 @@ impl Press {
         Ok((new, remarks.into_lines()))
     }
 
-    /// Find the first error in a document.
+    /// Find the first error in a document, and in `directed` the comments
+    /// before it that can look different from what they say. Formatting does
+    /// this with the `comments`.
     pub(super) async fn check(
         &self,
         snapshot: &Snapshot,
+        comments: Comments,
+        directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let syntax = snapshot.syntax()?;
         let mut workshop = self.0.lock().await;
         let formatters = Self::ready(&mut workshop).await?.formatters();
         let text = Input::new(Arc::clone(&snapshot.text));
-        let length = snapshot.text.len() as u64;
-        let checked = formatters.check(text, length, syntax);
+        let source = (text, snapshot.text.len() as u64);
+        let checked = formatters.check(source, syntax, comments, directed);
         Box::pin(checked).await
     }
 
@@ -221,5 +227,166 @@ impl Project {
         let file = self.prefixes.excluding(self.path.as_deref()?)?;
         let (name, file) = (name.display(), file.path().display());
         Some(format!("{name}: note: excluded by {file}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::{Order, Press},
+        crate::{
+            Comments,
+            DirectedComments,
+            FormatBudget,
+            FormatError,
+            Syntax,
+            lsp::{
+                document::Document,
+                failure::Failure,
+                position::Encoding,
+                settings::Settings,
+            },
+            tool::Workshop,
+        },
+        async_lsp::lsp_types::{TextDocumentItem, Url},
+        std::{num::NonZeroUsize, sync::Arc},
+        tokio::sync::Mutex,
+    };
+
+    /// The bytes of comments that may wait at one place.
+    const LIMIT: NonZeroUsize = NonZeroUsize::new(8 * 1024).unwrap();
+
+    /// The errors of the check while typing and of formatting.
+    async fn errors(
+        press: &Press,
+        (name, text): (&str, &str),
+        settings: &str,
+    ) -> [Option<FormatError>; 2] {
+        let uri = Url::parse(&format!("untitled:{name}")).unwrap();
+        let item =
+            TextDocumentItem::new(uri.clone(), String::new(), 1, text.into());
+        let document = Document::open(item, usize::MAX);
+        let snapshot = document.snapshot().unwrap().unwrap();
+        let settings = serde_json::from_str(settings).unwrap();
+        let (settings, _) = Settings::of_section(settings).unwrap();
+        let layout = settings.layout(snapshot.syntax().unwrap()).unwrap();
+        let mut directed = DirectedComments::NONE;
+        let checked = press
+            .check(&snapshot, layout.comments(), &mut directed)
+            .await;
+        if checked.is_ok() {
+            let is_kept = layout.comments() != Comments::Remove;
+            assert_eq!(directed.first().is_some(), is_kept, "{name}");
+        }
+        let encoding = Encoding::Utf16;
+        let order = Order { uri, snapshot, layout, encoding };
+        let formatted = match press.clone().format(order).await {
+            Ok(_) => None,
+            Err(Failure::Format { error, .. }) => Some(error),
+            Err(failure) => panic!("{name}: {failure}"),
+        };
+        [checked.err(), formatted]
+    }
+
+    /// The check while typing finds too many comments at one place exactly if
+    /// formatting refuses them.
+    #[tokio::test]
+    async fn too_many_comments_are_an_error_for_both() {
+        let budget = FormatBudget::default().for_text();
+        let budget = budget.with_event_bytes(LIMIT);
+        let root = std::env::temp_dir();
+        let workshop = Workshop::open(&root, budget).await.unwrap();
+        let press = Press(Arc::new(Mutex::new(Some(workshop))));
+        let statement = "<http://e.x/s> <http://e.x/p> \"1\" .\n";
+        let xml = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-\
+                   syntax-ns#\">\n";
+        for (name, before, after) in [
+            ("a.ttl", statement, statement),
+            ("a.trig", statement, statement),
+            ("a.nt", statement, statement),
+            ("a.nq", statement, statement),
+            // Inside a declaration of Notation3.
+            (
+                "a.n3",
+                "@prefix e:\n",
+                "<http://e.x/> .\ne:a e:b e:c .\n",
+            ),
+            // And above a statement.
+            (
+                "b.n3",
+                "<urn:a> <urn:b> 1 .\n",
+                "<urn:c> <urn:b> 1 .\n",
+            ),
+            (
+                "a.ofn",
+                "Ontology(<urn:o>\n",
+                "Import(<urn:i>)\n)\n",
+            ),
+            ("a.rdf", xml, "</rdf:RDF>\n"),
+        ] {
+            let is_xml = name == "a.rdf";
+            for (count, is_much) in [(4, false), (400, true)] {
+                let comment = if is_xml {
+                    "<!-- \u{202E}a comment of some length -->\n"
+                } else {
+                    "# \u{202E}a comment of some length\n"
+                };
+                let comments = comment.repeat(count);
+                let text = format!("{before}{comments}{after}");
+                for (settings, reads) in [
+                    ("{}", true),
+                    (r#"{"comments": "keep"}"#, true),
+                    (r#"{"comments": "remove"}"#, false),
+                    (r#"{"layout": "fibo"}"#, false),
+                ] {
+                    if settings.contains("fibo") && !is_xml {
+                        continue;
+                    }
+                    let found = errors(&press, (name, &text), settings).await;
+                    let [checked, formatted] =
+                        found.map(|error| error.map(|it| it.to_string()));
+                    let place = format!("{name}, {count}, {settings}");
+                    assert_eq!(checked, formatted, "{place}");
+                    // N-Triples and N-Quads count the comments that they
+                    // remove, and hold those of one place for that. For the
+                    // reader of Notation3 a declaration is one token.
+                    let reads =
+                        reads || matches!(name, "a.nt" | "a.nq" | "a.n3");
+                    assert_eq!(
+                        checked.is_some(),
+                        reads && is_much,
+                        "{place}: {checked:?}"
+                    );
+                }
+            }
+        }
+        press.close().await.unwrap();
+    }
+
+    /// Settings with which a document is not formatted say nothing about its
+    /// comments; all others say what formatting does.
+    #[test]
+    fn the_layout_knows_what_happens_to_the_comments() {
+        for (settings, syntax, comments) in [
+            ("{}", Syntax::Turtle, Comments::ToNotes),
+            ("{}", Syntax::N3, Comments::Keep),
+            ("{}", Syntax::JsonLd, Comments::Remove),
+            ("{}", Syntax::OwlFunctional, Comments::ToNotes),
+            (
+                r#"{"comments": "remove"}"#,
+                Syntax::N3,
+                Comments::Remove,
+            ),
+            (
+                r#"{"layout": "fibo"}"#,
+                Syntax::RdfXml,
+                Comments::Remove,
+            ),
+        ] {
+            let settings = serde_json::from_str(settings).unwrap();
+            let (settings, _) = Settings::of_section(settings).unwrap();
+            let layout = settings.layout(syntax).unwrap();
+            assert_eq!(layout.comments(), comments, "{syntax}");
+        }
     }
 }

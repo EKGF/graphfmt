@@ -98,6 +98,19 @@ impl<R: AsyncRead + Unpin + Send> Intake<R> {
         std::mem::take(&mut self.around.end)
     }
 
+    /// All comments that were read and that no entry had yet, also those before
+    /// an error.
+    #[cfg(feature = "lsp")]
+    pub(super) fn take_rest(&mut self) -> Vec<Comment> {
+        // bounded: as the parts.
+        let mut rest = self.take_start();
+        rest.append(&mut self.around.end);
+        let waiting = std::mem::take(&mut self.waiting);
+        let unread = self.reader.take_comments();
+        rest.extend(waiting.into_iter().chain(unread).map(|(_, it)| it));
+        rest
+    }
+
     /// The comments that were read, kept or not.
     pub(super) const fn comments(&self) -> u64 {
         self.reader.comments().count()
