@@ -44,18 +44,18 @@ ignore = "0.4.35"
 imara-diff = { version = "0.2.0", default-features = false, optional = true }
 iri-namespace = "0.2.52"
 iri-rfc3987 = "0.3.22"
-owl-canonical-form = "0.0.11"
-owl-functional-codec = "0.0.29"
+owl-canonical-form = "0.0.12"
+owl-functional-codec = "0.0.30"
 owl-structural-model = "2.3.52"
-owl-xml-codec = "0.0.36"
-rdf-canonical-form = "0.0.19"
-rdf-jsonld-codec = { version = "0.0.56", features = ["document-writer"] }
-rdf-line-codec = "0.0.39"
-rdf-n3-codec = "0.0.16"
-rdf-rdfa-codec = "0.0.30"
+owl-xml-codec = "0.0.37"
+rdf-canonical-form = "0.0.20"
+rdf-jsonld-codec = { version = "0.0.57", features = ["document-writer"] }
+rdf-line-codec = "0.0.42"
+rdf-n3-codec = "0.0.20"
+rdf-rdfa-codec = "0.0.34"
 rdf-structural-model = "0.7.39"
-rdf-turtle-codec = { version = "0.0.59", features = ["document-writer"] }
-rdf-xml-codec = { version = "0.0.54", features = ["document-writer"] }
+rdf-turtle-codec = { version = "0.0.67", features = ["document-writer"] }
+rdf-xml-codec = { version = "0.0.58", features = ["document-writer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", optional = true }
 sort-governor = "0.4.30"
@@ -63,7 +63,7 @@ thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "rt-multi-thread"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["compat", "rt"], optional = true }
 tower-layer = { version = "0.3.3", optional = true }
-xml-input = "0.0.4"
+xml-input = "0.0.5"
 
 [dev-dependencies]
 serde_json = "1"
