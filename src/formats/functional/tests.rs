@@ -2,21 +2,37 @@
 //! the OWL API.
 
 use {
-    super::{
-        digest::Digest,
-        entry::Item,
-        generated::GeneratedComments,
-        intake::Intake,
+    super::{codec::FunctionalSyntax, generated::OwlApiComments},
+    crate::{
+        FormatBudget,
+        formats::ontology::{
+            Digest,
+            GeneratedComments,
+            Intake,
+            Item,
+            OntologyReader,
+            OntologySyntax,
+        },
     },
-    crate::FormatBudget,
     owl_canonical_form::OrderingLimits,
     owl_functional_codec::Comment,
     std::num::NonZeroUsize,
 };
 
+fn intake<'a>(
+    document: &'a str,
+    budget: &FormatBudget,
+) -> Intake<impl OntologyReader + 'a> {
+    let source = document.as_bytes();
+    Intake::new(
+        FunctionalSyntax::reader(source, budget, true),
+        budget,
+    )
+}
+
 async fn digest(document: &str) -> blake3::Hash {
     let budget = FormatBudget::default();
-    let mut intake = Intake::new(document.as_bytes(), &budget, true);
+    let mut intake = intake(document, &budget);
     let mut digest = Digest::new(OrderingLimits::default());
     while let Some(entry) = intake.next().await.unwrap() {
         for comment in intake.take_start() {
@@ -79,8 +95,8 @@ async fn the_digest_shows_every_difference() {
 async fn left_out(comments: &str) -> u64 {
     let document = format!("Ontology(<urn:o>\n{comments}Import(<urn:i>)\n)");
     let budget = FormatBudget::default();
-    let mut intake = Intake::new(document.as_bytes(), &budget, true);
-    let mut generated = GeneratedComments::new();
+    let mut intake = intake(&document, &budget);
+    let mut generated = OwlApiComments::default();
     while let Some(mut entry) = intake.next().await.unwrap() {
         let before = entry.comments.above.len();
         generated.sift(&mut entry.comments.above);
@@ -127,7 +143,7 @@ async fn the_comments_around_the_document_have_a_limit() {
     for (bytes, is_enough) in [(8 * comment, true), (2 * comment, false)] {
         let bytes = NonZeroUsize::new(bytes).unwrap();
         let budget = FormatBudget::default().with_event_bytes(bytes);
-        let mut intake = Intake::new(document.as_bytes(), &budget, true);
+        let mut intake = intake(&document, &budget);
         assert_eq!(intake.next().await.is_ok(), is_enough);
     }
 }

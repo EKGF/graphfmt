@@ -154,6 +154,57 @@ async fn what_comes_twice_is_written_once_and_reported() {
     );
 }
 
+/// The structural specification of OWL 2 says for each of the three object
+/// cardinalities (8.3): "If CE is missing, it is taken to be owl:Thing", and
+/// for each of the three data cardinalities (8.5): "If DR is not present, it is
+/// taken to be rdfs:Literal".
+#[tokio::test]
+async fn a_cardinality_of_everything_has_no_last_argument() {
+    for (kind, property, all) in [
+        ("Object", "ex:hasPart", "owl:Thing"),
+        ("Data", "ex:price", "rdfs:Literal"),
+    ] {
+        for bound in ["Min", "Max", "Exact"] {
+            let short = format!(
+                "SubClassOf(ex:Cup {kind}{bound}Cardinality(1 {property}))\n"
+            );
+            let long = short.replace("))", &format!(" {all}))"));
+            let (output, errors) = formatted(&ontology(&long)).await;
+            assert_eq!(body(&output), short);
+            assert_eq!(errors, "");
+
+            let both = ontology(&format!("{long}{short}"));
+            let (output, errors) = formatted(&both).await;
+            assert_eq!(body(&output), short);
+            assert_eq!(
+                errors,
+                "<stdin>:4: note: this is already in the file above, and is \
+                 written once\n"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn text_with_and_without_the_type_string_is_the_same() {
+    let text = ontology(
+        "AnnotationAssertion(ex:note ex:Cup \
+         \"red\"^^xsd:string)\nAnnotationAssertion(ex:note ex:Cup \
+         \"red\")\nAnnotationAssertion(ex:note ex:Pot \"blue\"^^xsd:string)",
+    );
+    let (output, errors) = formatted(&text).await;
+    assert_eq!(
+        body(&output),
+        "AnnotationAssertion(ex:note ex:Cup \
+         \"red\")\n\nAnnotationAssertion(ex:note ex:Pot \"blue\")\n"
+    );
+    assert_eq!(
+        errors,
+        "<stdin>:4: note: this is already in the file above, and is written \
+         once\n"
+    );
+}
+
 /// Addresses are always whole, so a prefix that fits only them names nothing,
 /// and goes away.
 #[tokio::test]

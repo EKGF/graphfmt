@@ -3,26 +3,19 @@
 use {
     super::{
         entry::{Entry, Item},
-        error::unreadable,
+        syntax::OntologyReader,
     },
     crate::{FormatBudget, FormatError},
     owl_canonical_form::PartComments,
-    owl_functional_codec::{
-        Comment,
-        CommentPlace,
-        Event,
-        EventNumber,
-        FunctionalReader,
-    },
+    owl_structural_model::{Comment, CommentPlace, EventNumber},
     rdf_structural_model::DocumentPosition,
-    tokio::io::AsyncRead,
 };
 
 /// Reads a document one entry at a time. A comment at the end of a line comes
 /// after its axiom, so one more entry is always read ahead.
-pub(super) struct Intake<R> {
-    reader:  FunctionalReader<R>,
-    ahead:   Option<(Event, DocumentPosition)>,
+pub(in crate::formats) struct Intake<R> {
+    reader:  R,
+    ahead:   Option<(Item, DocumentPosition)>,
     has_any: bool,
     /// The entries that were returned.
     count:   u64,
@@ -41,19 +34,8 @@ struct Around {
     limit: usize,
 }
 
-impl<R: AsyncRead + Unpin + Send> Intake<R> {
-    pub(super) fn new(
-        source: R,
-        budget: &FormatBudget,
-        keeps_comments: bool,
-    ) -> Self {
-        let reader = budget.functional_reader(source);
-        let limit = budget.comment_bytes();
-        let reader = if keeps_comments {
-            reader.with_comments(limit)
-        } else {
-            reader
-        };
+impl<R: OntologyReader> Intake<R> {
+    pub(in crate::formats) fn new(reader: R, budget: &FormatBudget) -> Self {
         Self {
             reader,
             ahead: None,
@@ -64,44 +46,42 @@ impl<R: AsyncRead + Unpin + Send> Intake<R> {
                 start: Vec::new(),
                 end:   Vec::new(),
                 bytes: 0,
-                limit: limit.get(),
+                limit: budget.comment_bytes().get(),
             },
         }
     }
 
     /// The next entry, with all its comments.
-    pub(super) async fn next(&mut self) -> Result<Option<Entry>, FormatError> {
+    pub(in crate::formats) async fn next(
+        &mut self,
+    ) -> Result<Option<Entry>, FormatError> {
         if !self.has_any {
             self.has_any = true;
             self.ahead = self.read().await?;
         }
-        let Some((event, position)) = self.ahead.take() else {
+        let Some((item, position)) = self.ahead.take() else {
             return Ok(None);
         };
         self.ahead = self.read().await?;
         let comments = self.comments_of(EventNumber::new(self.count));
         self.count += 1;
-        Ok(Some(Entry {
-            item: Item::from(event),
-            comments,
-            position,
-        }))
+        Ok(Some(Entry { item, comments, position }))
     }
 
     /// The comments at the top. They are all there with the first entry.
-    pub(super) fn take_start(&mut self) -> Vec<Comment> {
+    pub(in crate::formats) fn take_start(&mut self) -> Vec<Comment> {
         std::mem::take(&mut self.around.start)
     }
 
     /// The comments below the ontology, after the last entry.
-    pub(super) fn take_end(&mut self) -> Vec<Comment> {
+    pub(in crate::formats) fn take_end(&mut self) -> Vec<Comment> {
         std::mem::take(&mut self.around.end)
     }
 
     /// All comments that were read and that no entry had yet, also those before
     /// an error.
     #[cfg(feature = "lsp")]
-    pub(super) fn take_rest(&mut self) -> Vec<Comment> {
+    pub(in crate::formats) fn take_rest(&mut self) -> Vec<Comment> {
         // bounded: as the parts.
         let mut rest = self.take_start();
         rest.append(&mut self.around.end);
@@ -112,19 +92,12 @@ impl<R: AsyncRead + Unpin + Send> Intake<R> {
     }
 
     /// The comments that were read, kept or not.
-    pub(super) const fn comments(&self) -> u64 {
-        self.reader.comments().count()
-    }
+    pub(in crate::formats) fn comments(&self) -> u64 { self.reader.comments() }
 
     async fn read(
         &mut self,
-    ) -> Result<Option<(Event, DocumentPosition)>, FormatError> {
-        let event = match self.reader.next_event().await {
-            Ok(event) => event,
-            Err(error) => {
-                return Err(unreadable(error, self.reader.error_position()));
-            },
-        };
+    ) -> Result<Option<(Item, DocumentPosition)>, FormatError> {
+        let item = self.reader.next().await?;
         for (place, comment) in self.reader.take_comments() {
             match place {
                 CommentPlace::Start | CommentPlace::End => {
@@ -133,8 +106,7 @@ impl<R: AsyncRead + Unpin + Send> Intake<R> {
                 _ => self.waiting.push((place, comment)),
             }
         }
-        let position = self.reader.event_position();
-        Ok(event.map(|it| (it, position.unwrap_or(DocumentPosition::START))))
+        Ok(item)
     }
 
     fn comments_of(&mut self, number: EventNumber) -> PartComments {

@@ -1,46 +1,39 @@
 //! [`Printer`] — writes the entries in their new order.
 
 use {
-    super::{declarations::Declarations, digest::Digest, entry::Item},
-    crate::{FormatBudget, FormatError},
+    super::{
+        declarations::Declarations,
+        digest::Digest,
+        entry::Item,
+        syntax::OntologyWriter,
+    },
+    crate::FormatError,
     owl_canonical_form::{OrderedOntology, OrderingLimits, PartComments},
-    owl_functional_codec::{Comment, Event, FunctionalWriter},
-    std::num::NonZeroUsize,
-    tokio::io::AsyncWrite,
+    owl_structural_model::Comment,
 };
 
 /// Writes a document, and sums up what it writes.
-pub(super) struct Printer<W> {
-    writer: FunctionalWriter<W>,
+pub(in crate::formats) struct Printer<W> {
+    writer: W,
     digest: Digest,
     /// The axioms, imports and annotations that were written.
     parts:  u64,
 }
 
 /// What was written.
-pub(super) struct Printed {
-    pub(super) digest: Digest,
-    pub(super) parts:  u64,
+pub(in crate::formats) struct Printed {
+    pub(in crate::formats) digest: Digest,
+    pub(in crate::formats) parts:  u64,
 }
 
-impl<W: AsyncWrite + Unpin + Send> Printer<W> {
-    /// The most characters of a line, if its axiom can be opened.
-    const LINE_WIDTH: NonZeroUsize = NonZeroUsize::new(120).unwrap();
-
-    pub(super) fn new(
-        sink: W,
-        budget: &FormatBudget,
-        limits: OrderingLimits,
-    ) -> Self {
-        let writer = budget
-            .functional_writer(sink)
-            .with_line_width(Self::LINE_WIDTH);
+impl<W: OntologyWriter> Printer<W> {
+    pub(in crate::formats) fn new(writer: W, limits: OrderingLimits) -> Self {
         Self { writer, digest: Digest::new(limits), parts: 0 }
     }
 
     /// Write the whole document. `above_end` stands before the closing
     /// parenthesis, and `below` after it.
-    pub(super) async fn print(
+    pub(in crate::formats) async fn print(
         mut self,
         mut declarations: Declarations,
         ontology: &mut OrderedOntology,
@@ -72,16 +65,13 @@ impl<W: AsyncWrite + Unpin + Send> Printer<W> {
     ) -> Result<(), FormatError> {
         let comments = comments.as_event_comments();
         self.digest.add(&item, comments)?;
-        let event = Event::from(item);
-        self.writer.write_commented(&event, comments).await?;
-        Ok(())
+        self.writer.write(item, comments).await
     }
 
     async fn loose(&mut self, comments: &[Comment]) -> Result<(), FormatError> {
         for comment in comments {
             self.digest.comment(comment);
         }
-        self.writer.write_comments(comments).await?;
-        Ok(())
+        self.writer.write_comments(comments).await
     }
 }
