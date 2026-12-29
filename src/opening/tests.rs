@@ -12,6 +12,7 @@ fn only_some_names_do_not_tell() {
     for (path, counts) in [
         ("a.owl", true),
         ("a.b/C.OWL", true),
+        ("a.owx", true),
         ("a.rdf", false),
         ("a.ofn", false),
         ("owl", false),
@@ -112,6 +113,32 @@ fn only_xml_can_be_in_utf_16() {
     let text = format!("<!--{blanks}--><Ontology xmlns=\"{OWL}\">");
     for bytes in in_utf_16(&text) {
         assert_eq!(Opening::new(&bytes).format(), XML);
+    }
+}
+
+/// Whether `rdf:RDF` is the first element, in every encoding.
+#[test]
+fn only_rdf_xml_is_not_owl_xml() {
+    for (text, expected) in [
+        ("<rdf:RDF xmlns:rdf=\"urn:r\">", true),
+        (
+            "<?xml version=\"1.0\"?>\n<!-- a -->\n<RDF xmlns=\"urn:r\">",
+            true,
+        ),
+        (
+            "<!DOCTYPE rdf:RDF [<!ENTITY a \"b\">]>\n<rdf:RDF a=\"b\">",
+            true,
+        ),
+        ("<Ontology ontologyIRI=\"urn:o\">", false),
+        ("<Ontology xmlns:rdf=\"urn:r\"><rdf:RDF>", false),
+        ("@prefix rdf: <urn:r> .", false),
+        ("<rdf:RDF", false),
+        ("", false),
+    ] {
+        assert_eq!(Opening::new(text.as_bytes()).is_rdf(), expected);
+        for bytes in in_utf_16(text) {
+            assert_eq!(Opening::new(&bytes).is_rdf(), expected, "{text}");
+        }
     }
 }
 

@@ -224,6 +224,7 @@ const fake: Test[] = [
         'g.nq': 'nquads',
         'h.jsonld': 'jsonld',
         'i.ofn': 'owl-functional',
+        'j.owx': 'xml',
       };
       for (const [name, languageId] of Object.entries(languageIds)) {
         const document = await open(name);
@@ -387,6 +388,8 @@ const real: Test[] = [
         'rules.n3',
         'shop.ofn',
         'ontology.owl',
+        'shop.owx',
+        'xml.owl',
       ]) {
         const formatted = await formatAndSave(name);
         assert.equal(

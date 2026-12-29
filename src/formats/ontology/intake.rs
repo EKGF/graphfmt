@@ -94,6 +94,9 @@ impl<R: OntologyReader> Intake<R> {
     /// The comments that were read, kept or not.
     pub(in crate::formats) fn comments(&self) -> u64 { self.reader.comments() }
 
+    /// The reader, for what it knows about the document as a whole.
+    pub(in crate::formats) const fn reader(&self) -> &R { &self.reader }
+
     async fn read(
         &mut self,
     ) -> Result<Option<(Item, DocumentPosition)>, FormatError> {

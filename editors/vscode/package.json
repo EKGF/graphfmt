@@ -32,6 +32,7 @@
     "rdf-xml",
     "owl",
     "owl-functional",
+    "owl-xml",
     "shacl",
     "formatter",
     "converter",
@@ -159,6 +160,12 @@
           ".ofn"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "xml",
+        "extensions": [
+          ".owx"
+        ]
       }
     ],
     "grammars": [
@@ -178,7 +185,7 @@
             "fibo"
           ],
           "enumDescriptions": [
-            "The canonical layout, for Turtle, TriG, N-Triples, N-Quads, RDF/XML and OWL functional syntax. JSON-LD files keep their shape, and Notation3 files your order.",
+            "The canonical layout, for Turtle, TriG, N-Triples, N-Quads, RDF/XML, OWL functional syntax and OWL/XML. JSON-LD files keep their shape, and Notation3 files your order.",
             "For RDF/XML files: the layout that rdf-toolkit 2.0 writes for FIBO."
           ],
           "default": "canonical",

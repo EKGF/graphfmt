@@ -1,7 +1,17 @@
 //! [`Format`] — the facts about a format.
 
 use {
-    super::{functional, jsonld, lines, n3, rdf_xml, rdfa, trig, turtle},
+    super::{
+        functional,
+        jsonld,
+        lines,
+        n3,
+        owl_xml,
+        rdf_xml,
+        rdfa,
+        trig,
+        turtle,
+    },
     crate::{FormatError, Syntax},
 };
 
@@ -116,6 +126,7 @@ impl Syntax {
             Self::N3 => &n3::FORMAT,
             Self::JsonLd => &jsonld::FORMAT,
             Self::OwlFunctional => &functional::FORMAT,
+            Self::OwlXml => &owl_xml::FORMAT,
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
             Self::TriG => &trig::FORMAT,
@@ -145,7 +156,17 @@ impl Syntax {
 
     /// Whether `graphfmt namespaces` looks for namespaces in it.
     pub(crate) fn is_surveyed(self) -> bool {
-        self == Self::OwlFunctional || self.format().has_form_1()
+        self.is_owl() || self.format().has_form_1()
+    }
+
+    /// Whether it writes the axioms of an ontology, and not a graph.
+    pub(crate) const fn is_owl(self) -> bool {
+        matches!(self, Self::OwlFunctional | Self::OwlXml)
+    }
+
+    /// Whether it is XML, which names its encoding itself.
+    pub(crate) const fn is_xml(self) -> bool {
+        matches!(self, Self::RdfXml | Self::OwlXml | Self::Xhtml)
     }
 
     /// Whether it can say that a graph has no statements.

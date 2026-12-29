@@ -73,7 +73,7 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
                 let opened = JsonLdSource::open(source, settings);
                 Self::JsonLd(Box::new(Box::pin(opened).await?))
             },
-            Syntax::N3 | Syntax::OwlFunctional => {
+            Syntax::N3 | Syntax::OwlFunctional | Syntax::OwlXml => {
                 return Err(FormatError::unconvertible(syntax))
             },
         })

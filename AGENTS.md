@@ -33,7 +33,9 @@ on disk. To convert it (`src/formats/jsonld/convert`), `JsonLdSource` is a reade
 of the other formats, on the `JsonLdReader` of the codec. To make it from another format,
 `JsonLdWriter` writes a `JsonLdDraft`, which goes through the same formatter.
 
-OWL functional syntax (`src/formats/functional`) is formatted as axioms, never as triples:
+OWL functional syntax (`src/formats/functional`) and OWL/XML (`src/formats/owl_xml`) are
+formatted as axioms, never as triples. They share `src/formats/ontology`, and an
+`OntologySyntax` says what differs. For functional syntax:
 `FunctionalReader` (owl-functional-codec) → `Intake`, which gives every comment its axiom →
 `OrderingStage` (owl-canonical-form, sorted on disk when large) → `Printer`, with
 `FunctionalWriter` (owl-functional-codec) → `Digest`, which reads the new text and compares it with
@@ -47,7 +49,8 @@ that takes the square of their number.
 - The order of axioms belongs in
   [owl-canonical-form](https://github.com/legra-ai/owl-canonical-form), and the layout of OWL
   functional syntax in
-  [owl-functional-codec](https://github.com/legra-ai/owl-functional-codec).
+  [owl-functional-codec](https://github.com/legra-ai/owl-functional-codec), and that of OWL/XML in
+  [owl-xml-codec](https://github.com/legra-ai/owl-xml-codec).
 - The order of statements belongs in
   [rdf-canonical-form](https://github.com/legra-ai/rdf-canonical-form), the
   layout of Turtle in
@@ -138,8 +141,8 @@ GRAPHFMT_JSONLD_DIR=target/jsonld cargo test --test w3c_jsonld -- --ignored --no
 ```
 
 `tests/fixtures/form1/out` is the canonical form of `tests/fixtures/form1/in`.
-`tests/fixtures/n3`, `tests/fixtures/jsonld` and `tests/fixtures/functional` are the same for
-Notation3, JSON-LD and OWL functional syntax.
+`tests/fixtures/n3`, `tests/fixtures/jsonld`, `tests/fixtures/functional` and
+`tests/fixtures/owl_xml` are the same for Notation3, JSON-LD, OWL functional syntax and OWL/XML.
 Look at every changed line before you replace a file there.
 
 `tests/fixtures/out` is the output of rdf-toolkit 2.0 for `tests/fixtures/in`:

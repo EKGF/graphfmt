@@ -11,9 +11,9 @@ grapharch:
 
 This is a plan, not a current feature. It has no date.
 
-- **More formats:** OWL/XML and the Manchester syntax of OWL.
-- **Rules (SWRL)** in [OWL functional syntax](owl-functional.md).
-- **Converting [OWL functional syntax](owl-functional.md)** from and to the other formats.
+- **More formats:** the Manchester syntax of OWL.
+- **Rules (SWRL)** in [OWL functional syntax](owl-functional.md) and [OWL/XML](owl-xml.md).
+- **Converting [OWL functional syntax](owl-functional.md) and [OWL/XML](owl-xml.md)** from and to the other formats.
 - **An extension for VS Code**, with graphfmt inside. [Other editors](editors.md) can
   format your files already.
 

@@ -14,6 +14,7 @@ use {
     async_fs_io::FsError,
     owl_canonical_form::OrderingError as AxiomOrderingError,
     owl_functional_codec::WriteError as FunctionalWriteError,
+    owl_xml_codec::{IriReadings, WriteError as OwlXmlWriteError},
     rdf_canonical_form::OrderingError,
     rdf_jsonld_codec::DocumentError as JsonLdDocumentError,
     rdf_line_codec::WriteError,
@@ -60,6 +61,18 @@ pub enum FormatError {
     /// The functional syntax of OWL cannot say what the ontology says.
     #[error(transparent)]
     OwlFunctional(#[from] FunctionalWriteError),
+    /// OWL/XML cannot say what the ontology says.
+    #[error(transparent)]
+    OwlXml(Box<OwlXmlWriteError>),
+    /// A relative IRI in OWL/XML that programs do not agree about.
+    #[error(
+        "\"{}\" is <{}> by the recommendation of the W3C, but <{}> in \
+         Protégé, ROBOT and other programs with the OWL API, so the file stays \
+         as it is; open it in the program that wrote it, and save it as \
+         RDF/XML or in functional syntax, which have full IRIs",
+        .0.written, .0.resolved, .0.owl_api
+    )]
+    TwoReadings(Box<IriReadings>),
     /// The ontology has a rule of SWRL, which is no axiom of OWL 2.
     #[error("rules (SWRL) are not supported yet, so the file stays as it is")]
     Rule {
@@ -242,6 +255,10 @@ impl From<ContextError> for FormatError {
     }
 }
 
+impl From<OwlXmlWriteError> for FormatError {
+    fn from(error: OwlXmlWriteError) -> Self { Self::OwlXml(Box::new(error)) }
+}
+
 impl FormatError {
     /// The error with the place of the context in the document.
     pub(crate) fn at(self, position: DocumentPosition) -> Self {
@@ -257,7 +274,7 @@ impl FormatError {
     /// another format does not become `syntax`.
     pub(crate) const fn unconvertible(syntax: Syntax) -> Self {
         match syntax {
-            Syntax::OwlFunctional => Self::OnlyFormatted(syntax),
+            _ if syntax.is_owl() => Self::OnlyFormatted(syntax),
             _ => Self::NoGraph(syntax),
         }
     }
@@ -283,6 +300,7 @@ impl FormatError {
             Self::NamedGraph { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
             Self::ReplacedComments { lost, .. } => lost.first(),
+            Self::TwoReadings(readings) => Some(readings.position),
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } |
             Self::Rule { position } => Some(*position),
@@ -345,6 +363,8 @@ impl FormatError {
             Self::RdfXml(_) |
             Self::Lines(_) |
             Self::OwlFunctional(_) |
+            Self::OwlXml(_) |
+            Self::TwoReadings(_) |
             Self::Rule { .. } |
             Self::JsonLd(_) |
             Self::ReplacedComments { .. } |

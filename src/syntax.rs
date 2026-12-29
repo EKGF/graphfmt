@@ -42,6 +42,12 @@ pub enum Syntax {
     /// library has no function for it.
     #[value(name = "owl-functional", alias = "ofn")]
     OwlFunctional,
+    /// OWL/XML, the XML syntax of OWL 2. graphfmt cannot convert it yet.
+    ///
+    /// For now, only the command and the language server format it: this
+    /// library has no function for it.
+    #[value(name = "owl-xml", alias = "owx")]
+    OwlXml,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -54,10 +60,11 @@ impl Syntax {
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML, `.trig`
     /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
     /// Notation3, `.jsonld` and `.json` for JSON-LD, `.ofn` for the functional
-    /// syntax of OWL, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
+    /// syntax of OWL, `.owx` for OWL/XML, `.html` and `.htm` for HTML, and
+    /// `.xhtml` for XHTML.
     ///
-    /// An `.owl` file can also be in another format. The command and the
-    /// language server look at its content too.
+    /// An `.owl` file can also be in another format, and an `.owx` file can be
+    /// RDF/XML. The command and the language server look at the content too.
     #[must_use]
     pub fn of_path(path: &Path) -> Option<Self> {
         Self::of_graph(path).or_else(|| {
@@ -74,9 +81,22 @@ impl Syntax {
         Self::find(|it| Self::has(it.format().extensions, extension))
     }
 
-    /// The syntax of a document for which [`Opening::counts_for`] its name.
-    pub(crate) fn of_content(document: &[u8]) -> Result<Self, ContentError> {
-        match Opening::new(document).format() {
+    /// The syntax of a document for whose `name` [`Opening::counts_for`] is
+    /// true. The name `.owx` says OWL/XML, and only RDF/XML is not taken for
+    /// that: any other content is an error to report as OWL/XML.
+    pub(crate) fn of_content(
+        name: &Path,
+        document: &[u8],
+    ) -> Result<Self, ContentError> {
+        let opening = Opening::new(document);
+        if Self::of_graph(name) == Some(Self::OwlXml) {
+            return Ok(if opening.is_rdf() {
+                Self::RdfXml
+            } else {
+                Self::OwlXml
+            });
+        }
+        match opening.format() {
             Ok(format) => Self::of_owl(format),
             Err(Unclear::Utf16(format)) => {
                 Err(ContentError::Utf16(Self::of_owl(format)?))
@@ -90,7 +110,7 @@ impl Syntax {
             OwlFormat::RdfXml => Ok(Self::RdfXml),
             OwlFormat::Functional => Ok(Self::OwlFunctional),
             OwlFormat::Turtle => Ok(Self::Turtle),
-            OwlFormat::OwlXml => Err(ContentError::Planned("OWL/XML")),
+            OwlFormat::OwlXml => Ok(Self::OwlXml),
             OwlFormat::Manchester => {
                 Err(ContentError::Planned("OWL Manchester syntax"))
             },
@@ -140,6 +160,7 @@ mod tests {
             ("a.jsonld", Some(Syntax::JsonLd), true),
             ("a.json", Some(Syntax::JsonLd), false),
             ("a.ofn", Some(Syntax::OwlFunctional), true),
+            ("a.owx", Some(Syntax::OwlXml), true),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),

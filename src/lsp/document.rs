@@ -109,7 +109,7 @@ impl Document {
         if let Some(text) = text &&
             Opening::counts_for(path)
         {
-            return Syntax::of_content(text.as_bytes()).ok();
+            return Syntax::of_content(path, text.as_bytes()).ok();
         }
         Syntax::of_path(path)
             .or_else(|| Syntax::of_language(language))
@@ -212,7 +212,7 @@ impl Document {
         };
         let text = self.text.as_ref().map_err(|reason| *reason)?;
         let syntax = if self.has_opening {
-            Syntax::of_content(text.as_bytes())
+            Syntax::of_content(&self.name, text.as_bytes())
         } else {
             Ok(syntax)
         };

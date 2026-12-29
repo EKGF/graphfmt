@@ -543,6 +543,7 @@ dependencies = [
  "owl-canonical-form",
  "owl-functional-codec",
  "owl-structural-model",
+ "owl-xml-codec",
  "rdf-canonical-form",
  "rdf-jsonld-codec",
  "rdf-line-codec",
@@ -931,9 +932,9 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "owl-canonical-form"
-version = "0.0.9"
+version = "0.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4de15c63791e91cce6646d169ad83a456121bd5626abd19798ebd6c2c9b3a546"
+checksum = "b995d2072b30628a3cf40508f4955a46ea8a7eecf87a265533040923b0eeb50c"
 dependencies = [
  "blake3",
  "futures-util",
@@ -975,6 +976,26 @@ dependencies = [
  "rhusky",
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "owl-xml-codec"
+version = "0.0.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b9b1dbdc15904390262194c34ef56116fc8db8f6955b3481998e43ceb936389"
+dependencies = [
+ "iri-namespace",
+ "iri-rfc3987",
+ "memchr",
+ "memory-budget",
+ "owl-structural-model",
+ "quick-xml",
+ "rdf-structural-model",
+ "rustc-hash",
+ "smallvec",
+ "thiserror",
+ "tokio",
+ "xml-input",
 ]
 
 [[package]]

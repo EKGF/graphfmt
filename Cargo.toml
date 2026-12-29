@@ -44,9 +44,10 @@ ignore = "0.4.35"
 imara-diff = { version = "0.2.0", default-features = false, optional = true }
 iri-namespace = "0.2.52"
 iri-rfc3987 = "0.3.22"
-owl-canonical-form = "0.0.9"
+owl-canonical-form = "0.0.11"
 owl-functional-codec = "0.0.29"
 owl-structural-model = "2.3.52"
+owl-xml-codec = "0.0.36"
 rdf-canonical-form = "0.0.19"
 rdf-jsonld-codec = { version = "0.0.56", features = ["document-writer"] }
 rdf-line-codec = "0.0.39"

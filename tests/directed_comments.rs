@@ -16,7 +16,7 @@ const TURTLE: &str = "PREFIX e: <http://e.x/>\n\ne:a e:p 1 . # \
                       \u{2066}x\u{2069}\n";
 
 /// Each of them has the first such comment on its fourth line.
-fn documents() -> [(&'static str, String); 7] {
+fn documents() -> [(&'static str, String); 8] {
     let lines = "<http://e.x/a> <http://e.x/p> \"1\" .\n# one\u{200B}\n\n\
                  <http://e.x/b> <http://e.x/p> \"2\" . # \u{202E}owt\n\
                  # three \u{2066}x\u{2069}\n";
@@ -29,6 +29,14 @@ fn documents() -> [(&'static str, String); 7] {
                    \u{202E}owt -->\n\n<rdf:Description \
                    rdf:about=\"http://e.x/a\"><e:p>1</e:p></rdf:Description>\n\
                    <!-- three \u{2066}x\u{2069} -->\n</rdf:RDF>\n";
+    let owl_xml = "<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\" \
+                   ontologyIRI=\"http://e.x/o\"><Prefix name=\"e\" \
+                   IRI=\"http://e.x/\"/>\n<Declaration><Class \
+                   IRI=\"http://e.x/a\"/></Declaration> <!-- one\u{200B} \
+                   -->\n<Declaration><Class IRI=\"http://e.x/b\"/>\
+                   </Declaration>\n<!-- \u{202E}owt -->\n<!-- three \
+                   \u{2066}x\u{2069} -->\n<Declaration><Class \
+                   IRI=\"http://e.x/c\"/></Declaration>\n</Ontology>\n";
     [
         ("a.ttl", TURTLE.to_owned()),
         ("a.trig", TURTLE.to_owned()),
@@ -36,6 +44,7 @@ fn documents() -> [(&'static str, String); 7] {
         ("a.nt", lines.to_owned()),
         ("a.nq", lines.to_owned()),
         ("a.ofn", functional.to_owned()),
+        ("a.owx", owl_xml.to_owned()),
         ("a.rdf", rdf_xml.to_owned()),
     ]
 }

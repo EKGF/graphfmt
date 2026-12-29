@@ -10,6 +10,13 @@ use {
         StructureLimits,
         WriteLimits,
     },
+    owl_xml_codec::{
+        CharacterEncoding as OwlXmlEncoding,
+        Config as OwlXmlConfig,
+        OwlXmlReader,
+        OwlXmlWriter,
+        WriteLimits as OwlXmlWriteLimits,
+    },
     rdf_canonical_form::{LabellingStage, OrderingLimits},
     rdf_jsonld_codec::{
         DataLoss,
@@ -52,6 +59,9 @@ impl FormatBudget {
     /// What one axiom may take in memory. Each name in it counts with its
     /// full IRI and 256 bytes for the structure around it.
     const MAX_AXIOM_BYTES: usize = 256 * 1024 * 1024;
+    /// What the structure of one axiom may have in OWL/XML. Each class,
+    /// property or value in it takes up to 256 bytes.
+    const MAX_AXIOM_NODES: usize = Self::MAX_AXIOM_BYTES / 256;
     /// How deep elements may nest in the source. The output never nests
     /// deeper than this for blank nodes within the ordering limits.
     const MAX_ELEMENT_DEPTH: usize = 8 * OrderingLimits::MAX_DEPTH;
@@ -251,6 +261,58 @@ impl FormatBudget {
         };
         FunctionalWriter::new(sink, limits)
             .with_structure_limits(Self::axiom_structure())
+    }
+
+    /// A reader for an ontology in OWL/XML. Anonymous individuals have the
+    /// scope that the ordering stage gives them.
+    pub(crate) fn owl_xml_reader<R: AsyncRead + Unpin>(
+        &self,
+        source: R,
+        base: Option<&DocumentBase>,
+    ) -> OwlXmlReader<R> {
+        let config = match base {
+            Some(base) => {
+                OwlXmlConfig::new(base.as_iri().clone(), NonZeroUsize::MAX)
+            },
+            None => OwlXmlConfig::without_base(NonZeroUsize::MAX),
+        };
+        let (count, depth) = Self::owl_xml_structure();
+        let prefixes = Self::nonzero(self.name_bytes() / Self::PREFIX_BYTES);
+        let config = config
+            .with_state_limits(self.event_bytes, prefixes)
+            .with_structure_limits(depth, count)
+            .with_class_operand_limit(count)
+            .with_property_chain_limit(count)
+            .with_individual_operand_limit(count)
+            .with_axiom_text_limit(Self::nonzero(Self::MAX_AXIOM_BYTES))
+            .with_blank_node_scope(LabellingStage::scope());
+        let config = if self.is_decoded {
+            config.with_encoding(OwlXmlEncoding::UTF_8)
+        } else {
+            config
+        };
+        OwlXmlReader::new(source, config)
+    }
+
+    /// A writer that allows what the reader does.
+    pub(crate) fn owl_xml_writer<W: AsyncWrite + Unpin>(
+        &self,
+        sink: W,
+    ) -> OwlXmlWriter<W> {
+        let limits = OwlXmlWriteLimits {
+            event_bytes: Self::nonzero(Self::MAX_AXIOM_BYTES),
+            prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
+        };
+        let (_, depth) = Self::owl_xml_structure();
+        OwlXmlWriter::new(sink, limits).with_depth_limit(depth)
+    }
+
+    /// The most parts of an axiom, and how deep they may nest.
+    const fn owl_xml_structure() -> (NonZeroUsize, NonZeroUsize) {
+        (
+            Self::nonzero(Self::MAX_AXIOM_NODES),
+            Self::nonzero(OwlXmlConfig::MAX_DEPTH),
+        )
     }
 
     /// The size of an axiom is limited in bytes, so only the depth has a limit

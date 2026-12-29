@@ -16,8 +16,7 @@ use {
         FormatError,
         ProjectLookup,
         ProjectPrefixes,
-        Syntax,
-        tool::{Layout, Workshop},
+        tool::{Layout, Reporter, Workshop},
     },
     async_fs_io::{AsyncFile, FsError, Operation},
     async_lsp::lsp_types::{MessageType, TextEdit, Url},
@@ -77,7 +76,7 @@ impl Press {
         let (new, remarks) =
             project.write(workshop, name, &text, order.layout).await?;
         let lines = remarks.into_lines_to_save()?;
-        if syntax == Syntax::RdfXml && project.is_in_utf_16().await? {
+        if syntax.is_xml() && project.is_in_utf_16().await? {
             return Err(Failure::Utf16);
         }
         let edits = Edits::between(&text, &new, order.encoding);
@@ -206,9 +205,12 @@ impl Project {
         layout: Layout,
     ) -> Result<(String, Remarks), Failure> {
         let source = (Input::new(Arc::clone(text)), text.len() as u64);
-        let mut remarks = Remarks::about(name);
+        let mut remarks = Remarks::about(name.clone());
         let mut output = Output::default();
         let syntax = layout.source();
+        remarks.misnamed(&name, syntax).await.map_err(|error| {
+            Failure::format(FormatError::Write(error), text, syntax)
+        })?;
         let formatted = layout.format(
             workshop.formatters(),
             source,

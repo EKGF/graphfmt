@@ -200,7 +200,7 @@ async fn it_agrees_with_the_command_for_rdf_xml() {
 
 /// The prefixes, comments, errors and refusals.
 #[tokio::test]
-async fn it_agrees_with_the_command_for_owl_functional_syntax() {
+async fn it_agrees_with_the_command_for_ontologies() {
     let all = json!({ "comments": "remove", "overridePrefixes": true });
     let flags = ["--remove-comments", "--override-prefixes"];
     for (settings, flags, units) in [
@@ -240,6 +240,38 @@ async fn it_agrees_with_the_command_for_owl_functional_syntax() {
                 "Ontology(\nDLSafeRule(Body() Head())\n)\n",
             ),
             ("f.ofn", ""),
+            (
+                "a.owx",
+                include_str!("fixtures/owl_xml/in/shop.owx"),
+            ),
+            (
+                "b.owx",
+                "<!-- \u{1F600} -->\n<Ontology \
+                 xmlns='http://www.w3.org/2002/07/owl#'>\n\
+                 <Declaration><Class IRI='http://e.x/\u{E9}'/></Declaration> \
+                 <!-- \u{1F601} --></Ontology>",
+            ),
+            (
+                "c.owx",
+                "<Ontology xmlns='http://www.w3.org/2002/07/owl#'>\n\
+                 <!-- \u{1F600} --><Teapot/></Ontology>",
+            ),
+            (
+                "d.owx",
+                "<Ontology xmlns='http://www.w3.org/2002/07/owl#'>\n\
+                 <Declaration><Class IRI='#A'/></Declaration></Ontology>",
+            ),
+            (
+                "e.owx",
+                "<Ontology xmlns='http://www.w3.org/2002/07/owl#' \
+                 xml:base='http://e.x/o#'>\n\
+                 <Declaration><Class IRI='A'/></Declaration></Ontology>",
+            ),
+            (
+                "f.owx",
+                "<?page a?>\n<Ontology \
+                 xmlns='http://www.w3.org/2002/07/owl#'/>",
+            ),
         ] {
             agrees(&mut editor, &folder, file, flags, units).await;
         }
@@ -267,6 +299,8 @@ async fn it_agrees_with_the_command_about_owl_files() {
             "i.owl",
             "<Ontology xmlns='http://www.w3.org/2002/07/owl#'/>",
         ),
+        ("j.owx", TURTLE_IN_XML),
+        ("k.owx", TURTLE),
     ] {
         let file = (name, text);
         agrees(&mut editor, &folder, file, &[], Units::Utf16).await;

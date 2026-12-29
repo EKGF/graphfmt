@@ -54,6 +54,7 @@ impl Top {
             Syntax::JsonLd => Some(Self::JsonLd(NoComments)),
             Syntax::N3 |
             Syntax::OwlFunctional |
+            Syntax::OwlXml |
             Syntax::Html |
             Syntax::Xhtml => None,
         }
