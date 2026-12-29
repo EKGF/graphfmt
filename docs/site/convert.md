@@ -124,6 +124,14 @@ graphfmt stops with an error and writes no file:
 orders.trig: error: the document has the graph <http://example.com/shop#week-52>, and Turtle has no named graphs
 ```
 
+The message has the name from your file. A graph can also have none, such as `[] { … }` in TriG,
+or an object with `@graph` and without `@id` in JSON-LD. Then the message says where it is, if
+that is certain:
+
+```text
+orders.trig:12:4: error: the document has a named graph without a name of its own, and Turtle has no named graphs
+```
+
 **N-Quads and JSON-LD have no empty graphs.** If a TriG file has one, that is an error too.
 
 **JSON-LD has no comments and no triple terms.** See [Make

@@ -3,12 +3,14 @@
 use {
     super::{
         document_comments::DocumentComments,
+        graph_names::GraphNames,
         loose_comments::LooseComments,
         parts::Parts,
     },
     crate::{
         FormatError,
         Syntax,
+        formats::Reader,
         notes::{NoteTaker, Taken},
         prefixes::PrefixCollector,
     },
@@ -27,6 +29,9 @@ pub(super) struct Intake {
     /// The schemes of the IRIs, if JSON-LD is written: there a prefix cannot
     /// be one of them.
     pub(super) schemes:  IriSchemes,
+    /// The graphs, if the source can have an empty one and the new document
+    /// cannot. They have the names of the source: later they have others.
+    pub(super) graphs:   Option<GraphNames>,
     /// Those at the top. They wait until it is known whether the document
     /// has an ontology.
     pub(super) top:      LooseComments,
@@ -35,12 +40,11 @@ pub(super) struct Intake {
 }
 
 impl Intake {
-    /// Take in a statement or a graph.
+    /// Take in a statement or a graph that the format can have.
     pub(super) async fn item(
         &mut self,
         item: DatasetItem,
     ) -> Result<(), FormatError> {
-        self.syntax.refuse_graph(item.graph())?;
         match item {
             DatasetItem::Quad(quad) => {
                 if let Some(notes) = &mut self.notes {
@@ -49,6 +53,9 @@ impl Intake {
                 self.insert(quad).await
             },
             DatasetItem::Graph(graph) => {
+                if let Some(graphs) = &mut self.graphs {
+                    graphs.add(&graph, false).await?;
+                }
                 self.prefixes.observe_graph(&graph).await?;
                 self.note_graph(&graph);
                 self.stage.declare_graph(graph).await
@@ -57,6 +64,9 @@ impl Intake {
     }
 
     async fn insert(&mut self, quad: Quad) -> Result<(), FormatError> {
+        if let Some(graphs) = &mut self.graphs {
+            graphs.add(quad.graph(), true).await?;
+        }
         self.prefixes.observe(quad.triple()).await?;
         self.prefixes.observe_graph(quad.graph()).await?;
         if self.syntax == Syntax::JsonLd {
@@ -143,31 +153,59 @@ impl Intake {
 impl Syntax {
     /// No graph is dropped, not even an empty one: refuse it in a format that
     /// has only the default graph.
-    fn refuse_graph(self, graph: &GraphName) -> Result<(), FormatError> {
+    pub(super) async fn refuse_graph(
+        self,
+        graph: &GraphName,
+        source: &mut impl Reader,
+    ) -> Result<(), FormatError> {
         if *graph == GraphName::Default || self.format().has_named_graphs {
             return Ok(());
         }
-        let graph = Box::new(graph.clone());
-        Err(FormatError::NamedGraph { graph, syntax: self })
+        let (graph, position) = source.graph(graph).await?;
+        Err(FormatError::NamedGraph { graph, syntax: self, position })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use {
-        crate::{ExitCode, Syntax},
+        crate::{ExitCode, FormatError, Omissions, Syntax, formats::Reader},
         clap::ValueEnum,
+        iri_namespace::PrefixBinding,
         iri_rfc3987::Iri,
-        rdf_structural_model::GraphName,
+        rdf_canonical_form::{Comment, DocumentPlace},
+        rdf_structural_model::{DatasetItem, GraphName},
     };
 
+    struct NoDocument;
+
+    impl Reader for NoDocument {
+        fn next(
+            &mut self,
+        ) -> impl Future<Output = Result<Option<DatasetItem>, FormatError>> + Send
+        {
+            std::future::ready(Ok(None))
+        }
+
+        fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {
+            Vec::new()
+        }
+
+        fn omissions(&self) -> Omissions { Omissions::default() }
+
+        fn prefixes(&self) -> Vec<PrefixBinding> { Vec::new() }
+    }
+
     /// No graph is dropped, not even an empty one.
-    #[test]
-    fn a_named_graph_is_refused_by_a_format_without_them() {
+    #[tokio::test]
+    async fn a_named_graph_is_refused_by_a_format_without_them() {
         for syntax in Syntax::value_variants() {
-            assert!(syntax.refuse_graph(&GraphName::Default).is_ok());
+            let default = GraphName::Default;
+            let taken = syntax.refuse_graph(&default, &mut NoDocument).await;
+            assert!(taken.is_ok());
             let name = Iri::parse_owned("urn:g".to_owned()).unwrap();
-            let refused = syntax.refuse_graph(&GraphName::Iri(name));
+            let name = GraphName::Iri(name);
+            let refused = syntax.refuse_graph(&name, &mut NoDocument).await;
             if syntax.format().has_named_graphs {
                 assert!(refused.is_ok());
                 continue;

@@ -2,15 +2,16 @@
 
 use {
     crate::{
+        DocumentGraph,
         FormatError,
         Omissions,
         SourceError,
-        formats::{ReadSettings, Reader},
+        formats::{ReadSettings, Reader, reader::PlacedGraph},
     },
     iri_namespace::{PrefixBinding, PrefixLabel},
     iri_rfc3987::IriRef,
     rdf_canonical_form::{Comment, DocumentPlace},
-    rdf_structural_model::{DatasetItem, DocumentPosition},
+    rdf_structural_model::{DatasetItem, DocumentPosition, GraphName},
     rdf_turtle_codec::{ReadError, Syntax, TurtleReader},
     tokio::io::AsyncRead,
 };
@@ -46,6 +47,18 @@ impl<R: AsyncRead + Unpin + Send> Reader for TurtleReader<R> {
         self.next_item()
             .await
             .map_err(|error| refused(error, self.error_position()))
+    }
+
+    /// The place of its `{`: the reader returns each graph before what is in
+    /// it.
+    fn graph(
+        &mut self,
+        graph: &GraphName,
+    ) -> impl Future<Output = Result<PlacedGraph, FormatError>> + Send {
+        let graph = DocumentGraph::from(graph);
+        let is_nameless = graph == DocumentGraph::Nameless;
+        let place = is_nameless.then(|| self.position());
+        std::future::ready(Ok((graph, place)))
     }
 
     fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {

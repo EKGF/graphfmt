@@ -148,6 +148,9 @@ impl Syntax {
         self == Self::OwlFunctional || self.format().has_form_1()
     }
 
+    /// Whether it can say that a graph has no statements.
+    pub(crate) fn has_empty_graphs(self) -> bool { self == Self::TriG }
+
     /// Whether each statement has a line of its own.
     pub(crate) fn has_lines(self) -> bool { self.format().unit == Unit::Line }
 }

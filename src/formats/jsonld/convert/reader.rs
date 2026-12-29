@@ -16,12 +16,13 @@ use {
     },
     crate::{
         DocumentBase,
+        DocumentGraph,
         FormatBudget,
         FormatError,
         Omissions,
         ProjectPrefixes,
         SourceRemark,
-        formats::{ReadSettings, Reader, store::Store},
+        formats::{ReadSettings, Reader, reader::PlacedGraph, store::Store},
     },
     iri_namespace::{PrefixBinding, PrefixLabel},
     iri_rfc3987::IriRef,
@@ -34,7 +35,7 @@ use {
         ReadLimits,
         ResourceLimit,
     },
-    rdf_structural_model::{DatasetItem, DocumentPosition},
+    rdf_structural_model::{DatasetItem, DocumentPosition, GraphName},
     sort_governor::SorterHandle,
     std::path::PathBuf,
     tokio::io::AsyncRead,
@@ -258,6 +259,20 @@ impl Reader for JsonLdSource {
             Ok(quad) => Ok(quad.map(DatasetItem::Quad)),
             Err(error) => Err(Box::pin(self.explain(error)).await),
         }
+    }
+
+    async fn graph(
+        &mut self,
+        graph: &GraphName,
+    ) -> Result<PlacedGraph, FormatError> {
+        let GraphName::BlankNode(node) = graph else {
+            return Ok((DocumentGraph::from(graph), None));
+        };
+        if let Some(label) = self.reader.document_label(node) {
+            return Ok((DocumentGraph::Named(format!("_:{label}")), None));
+        }
+        let place = self.second_look().nameless_graph().await?;
+        Ok((DocumentGraph::Nameless, place))
     }
 
     fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> { Vec::new() }

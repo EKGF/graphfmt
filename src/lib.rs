@@ -4,6 +4,7 @@ mod base;
 mod budget;
 mod canonical;
 mod directed_comments;
+mod document_graph;
 mod error;
 mod formats;
 mod formatter;
@@ -33,6 +34,7 @@ pub use {
         PreparedDocument,
     },
     directed_comments::DirectedComments,
+    document_graph::DocumentGraph,
     error::FormatError,
     formats::{ContextError, ContextProblem, SourceRemark, UnmappedNames},
     formatter::FiboFormatter,

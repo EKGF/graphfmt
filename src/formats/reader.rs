@@ -5,6 +5,7 @@ use {
     crate::{
         Comments,
         DocumentBase,
+        DocumentGraph,
         FormatBudget,
         FormatError,
         Omissions,
@@ -12,10 +13,13 @@ use {
     },
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
-    rdf_structural_model::DatasetItem,
+    rdf_structural_model::{DatasetItem, DocumentPosition, GraphName},
     sort_governor::SorterHandle,
     std::path::Path,
 };
+
+/// A graph, and where it is.
+pub(crate) type PlacedGraph = (DocumentGraph, Option<DocumentPosition>);
 
 /// Reads the statements of a document in one format.
 ///
@@ -27,6 +31,15 @@ pub(crate) trait Reader {
     fn next(
         &mut self,
     ) -> impl Future<Output = Result<Option<DatasetItem>, FormatError>> + Send;
+
+    /// How the document has the graph of the item returned last, and the place
+    /// of one without a name, if it is known.
+    fn graph(
+        &mut self,
+        graph: &GraphName,
+    ) -> impl Future<Output = Result<PlacedGraph, FormatError>> + Send {
+        std::future::ready(Ok((DocumentGraph::from(graph), None)))
+    }
 
     /// The comments that were read since the last call, in the order of the
     /// document, with what they belong to. Without

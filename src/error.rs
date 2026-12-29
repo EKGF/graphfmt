@@ -3,6 +3,7 @@
 use {
     crate::{
         ContentError,
+        DocumentGraph,
         ExitCode,
         LeftOutComments,
         Omissions,
@@ -16,7 +17,7 @@ use {
     rdf_canonical_form::OrderingError,
     rdf_jsonld_codec::DocumentError as JsonLdDocumentError,
     rdf_line_codec::WriteError,
-    rdf_structural_model::{DocumentPosition, GraphName},
+    rdf_structural_model::DocumentPosition,
     rdf_turtle_codec::DocumentError as TurtleDocumentError,
     rdf_xml_codec::{DocumentError as RdfXmlDocumentError, Form1Error},
     sort_governor::SorterError,
@@ -90,26 +91,24 @@ pub enum FormatError {
     )]
     UnusedBase(Syntax),
     /// The document has a named graph, and the new format has none.
-    #[error(
-        "the document has the graph {}, and {} has no named graphs",
-        Self::graph_name(.graph),
-        .syntax
-    )]
+    #[error("the document has {graph}, and {syntax} has no named graphs")]
     NamedGraph {
-        /// The name of the first one.
-        graph:  Box<GraphName>,
+        /// The first one.
+        graph:    DocumentGraph,
         /// The format to write.
-        syntax: Syntax,
+        syntax:   Syntax,
+        /// The place of a graph without a name, if it is known.
+        position: Option<DocumentPosition>,
     },
     /// The document has a graph without statements, and the new format has only
     /// graphs with statements.
     #[error(
-        "the graph {graph} has no statements, and {syntax} cannot say that a \
-         graph is empty"
+        "{graph} has no statements, and {syntax} cannot say that a graph is \
+         empty"
     )]
     EmptyGraph {
-        /// The name of the first one, as N-Quads writes it.
-        graph:  String,
+        /// The first one.
+        graph:  DocumentGraph,
         /// The format to write.
         syntax: Syntax,
     },
@@ -273,15 +272,6 @@ impl FormatError {
         self
     }
 
-    fn graph_name(graph: &GraphName) -> String {
-        match graph {
-            GraphName::Default => String::from("without a name"),
-            GraphName::Iri(iri) => format!("<{iri}>"),
-            GraphName::BlankNode(node) => format!("_:{}", node.label()),
-            GraphName::Extension(never) => match *never {},
-        }
-    }
-
     /// Where in the source the failure is, if it is in one place.
     #[must_use]
     pub const fn position(&self) -> Option<DocumentPosition> {
@@ -290,6 +280,7 @@ impl FormatError {
             Self::Changed { position } |
             Self::Context { position, .. } |
             Self::NoBase { position, .. } |
+            Self::NamedGraph { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
             Self::ReplacedComments { lost, .. } => lost.first(),
             Self::Omissions { first: position, .. } |

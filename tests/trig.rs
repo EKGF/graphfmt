@@ -182,6 +182,56 @@ async fn a_named_graph_is_never_dropped() {
     assert_eq!(folder.run(&to, FORMATTED).await.code, 0);
 }
 
+/// A message calls a graph what the document calls it.
+#[tokio::test]
+async fn a_message_has_the_name_that_the_document_has() {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    for (text, output, expected) in [
+        (
+            "\n[] { <urn:a> <urn:b> 1 }",
+            "a.ttl",
+            "a.trig:2:4: error: the document has a named graph without a name \
+             of its own, and Turtle has no named graphs\n",
+        ),
+        (
+            "_:x { <urn:a> <urn:b> 1 }",
+            "a.ttl",
+            "a.trig: error: the document has the graph _:x, and Turtle has no \
+             named graphs\n",
+        ),
+        (
+            "[] { }",
+            "a.nq",
+            "a.trig: error: a named graph without a name of its own has no \
+             statements, and N-Quads cannot say that a graph is empty\n",
+        ),
+        (
+            "_:x { }",
+            "a.nq",
+            "a.trig: error: the graph _:x has no statements, and N-Quads \
+             cannot say that a graph is empty\n",
+        ),
+        (
+            "[] { }",
+            "a.jsonld",
+            "a.trig: error: a named graph without a name of its own has no \
+             statements, and JSON-LD cannot say that a graph is empty\n",
+        ),
+        (
+            "_:x { }",
+            "a.jsonld",
+            "a.trig: error: the graph _:x has no statements, and JSON-LD \
+             cannot say that a graph is empty\n",
+        ),
+    ] {
+        folder.write("a.trig", text).await;
+        let ran = folder.run(&["a.trig", "-o", output], "").await;
+        assert_eq!(ran.code, ExitCode::Form as i32, "{text}");
+        assert_eq!(ran.errors, expected, "{text}");
+    }
+}
+
 /// The names of graphs count for `.namespaces`, as links do.
 #[tokio::test]
 async fn graph_names_take_the_prefixes_of_the_project() {

@@ -1,7 +1,7 @@
 //! [`GraphNames`] — which graphs have no statements.
 
 use {
-    crate::{FormatError, Syntax},
+    crate::{DocumentGraph, FormatError, Syntax},
     futures_util::TryStreamExt,
     rdf_structural_model::GraphName,
     sort_governor::{SortSession, SortSpec, SorterHandle},
@@ -62,11 +62,8 @@ impl GraphNames {
         graph: &GraphName,
         has_statement: bool,
     ) -> Result<(), FormatError> {
-        let name = match graph {
-            GraphName::Default => return Ok(()),
-            GraphName::Iri(iri) => format!("<{iri}>"),
-            GraphName::BlankNode(node) => format!("_:{}", node.label()),
-            GraphName::Extension(never) => match *never {},
+        let Some(name) = DocumentGraph::name(graph) else {
+            return Ok(());
         };
         let key = (name, has_statement);
         if !self.recent.insert(&key) {
@@ -96,7 +93,10 @@ impl GraphNames {
         }
         rows.close().await?;
         match empty {
-            Some(graph) => Err(FormatError::EmptyGraph { graph, syntax }),
+            Some(name) => {
+                let graph = DocumentGraph::from_name(name);
+                Err(FormatError::EmptyGraph { graph, syntax })
+            },
             None => Ok(()),
         }
     }

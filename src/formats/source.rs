@@ -9,12 +9,13 @@ use {
         lines::LinesReader,
         rdf_xml,
         rdfa::{Host, RdfaReader},
+        reader::PlacedGraph,
         turtle,
     },
     crate::{FormatError, Omissions, Syntax},
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
-    rdf_structural_model::DatasetItem,
+    rdf_structural_model::{DatasetItem, GraphName},
     rdf_turtle_codec::{Syntax as TurtleSyntax, TurtleReader},
     rdf_xml_codec::RdfXmlReader,
     tokio::io::AsyncRead,
@@ -86,6 +87,13 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
 impl<R: AsyncRead + Unpin + Send> Reader for Source<R> {
     async fn next(&mut self) -> Result<Option<DatasetItem>, FormatError> {
         each!(self, reader => Reader::next(&mut **reader).await)
+    }
+
+    async fn graph(
+        &mut self,
+        graph: &GraphName,
+    ) -> Result<PlacedGraph, FormatError> {
+        each!(self, reader => Reader::graph(&mut **reader, graph).await)
     }
 
     fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {
