@@ -27,6 +27,7 @@ use {
             Source,
             functional::FunctionalFormatter,
             jsonld::JsonLdFormatter,
+            owl_xml::OwlXmlFormatter,
         },
         notes::NoteTaker,
         prefixes::{ChosenPrefixes, PrefixCollector},
@@ -262,6 +263,12 @@ impl CanonicalFormatter {
         if syntax == Syntax::OwlFunctional {
             let (sorter, scratch) = (self.sorter.clone(), self.scratch.clone());
             return FunctionalFormatter::new(sorter, scratch, self.budget)
+                .survey(source, name, project, survey)
+                .await;
+        }
+        if syntax == Syntax::OwlXml {
+            let (sorter, scratch) = (self.sorter.clone(), self.scratch.clone());
+            return OwlXmlFormatter::new(sorter, scratch, self.budget)
                 .survey(source, name, project, survey)
                 .await;
         }

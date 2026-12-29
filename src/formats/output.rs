@@ -47,7 +47,7 @@ impl<'a> Output<'a> {
             Syntax::JsonLd => {
                 Self::JsonLd(JsonLdWriter::new(prefixes, schemes))
             },
-            Syntax::N3 | Syntax::OwlFunctional => {
+            Syntax::N3 | Syntax::OwlFunctional | Syntax::OwlXml => {
                 return Err(FormatError::unconvertible(syntax))
             },
             Syntax::NTriples | Syntax::NQuads => {

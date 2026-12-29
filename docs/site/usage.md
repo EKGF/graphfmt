@@ -1,6 +1,6 @@
 ---
 title: "Usage"
-description: "How to format Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD, Notation3 and OWL functional syntax files with graphfmt, check them without changing them, and use standard input and output."
+description: "How to format Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD, Notation3, OWL functional syntax and OWL/XML files with graphfmt, check them without changing them, and use standard input and output."
 permalink: /usage/
 nav_order: 4
 grapharch:
@@ -36,12 +36,13 @@ touched, so its modification time stays the same.
 | JSON-LD | `graphfmt shop.jsonld` | [The layout for JSON-LD](json-ld.md) |
 | Notation3 | `graphfmt rules.n3` | [The layout for Notation3](notation3.md) |
 | OWL functional syntax | `graphfmt shop.ofn` | [The layout for OWL functional syntax](owl-functional.md) |
+| OWL/XML | `graphfmt shop.owx` | [The layout for OWL/XML](owl-xml.md) |
 | RDF/XML | `graphfmt --fibo ontology.rdf` | [The FIBO layout](fibo-layout.md) |
 
 ### Which syntax
 
 The name of the file tells: `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq`
-is N-Quads, `.n3` is Notation3, `.jsonld` is JSON-LD, `.ofn` is OWL functional syntax, and
+is N-Quads, `.n3` is Notation3, `.jsonld` is JSON-LD, `.ofn` is OWL functional syntax, `.owx` is OWL/XML, and
 `.rdf` and `.xml` are RDF/XML. For `.owl`, [the content tells](#owl-files). `.json` is JSON-LD if the file [looks like it](json-ld.md#files-that-end-in-json).
 `.html`, `.htm` and `.xhtml` are web pages, which graphfmt can
 [only read](convert.md#get-the-graph-of-a-web-page). If a name says something else, or
@@ -60,18 +61,21 @@ An `.owl` file can be in several formats. graphfmt looks at how it starts, after
 
 | The file starts with | It is |
 | --- | --- |
-| `<?xml`, `<!--` or `<rdf:RDF xmlns` | RDF/XML |
+| `<?xml`, `<!--` or `<rdf:RDF xmlns` | RDF/XML, or [OWL/XML](owl-xml.md) if the first element is its `Ontology` |
 | `Prefix(` or `Ontology(` | [OWL functional syntax](owl-functional.md) |
 | `@prefix`, `PREFIX`, `<http://example.com/shop>`, `[` or `_:shop` | Turtle |
 
-The file keeps that format. OWL/XML and OWL Manchester syntax are [planned](planned.md): graphfmt
-names them and leaves such a file alone. If it starts with something else, graphfmt says so and leaves it alone:
+The file keeps that format. OWL Manchester syntax is [planned](planned.md): graphfmt
+names it and leaves such a file alone. If it starts with something else, graphfmt says so and leaves it alone:
 
 ```text
-shop.owl:1:1: error: the start of the file does not tell its format: it is not RDF/XML, OWL functional syntax or Turtle. If it has another one, add --syntax
+shop.owl:1:1: error: the start of the file does not tell its format: it is not RDF/XML, OWL/XML, OWL functional syntax or Turtle. If it has another one, add --syntax
 ```
 
 `--syntax` always wins. If you make a new file, as in `--output shop.owl`, it is RDF/XML.
+
+Some `.owx` files are RDF/XML too. If the first element is `rdf:RDF`, graphfmt formats the file as
+RDF/XML, with a note.
 
 ### All files in a directory
 
@@ -195,7 +199,7 @@ The same goes for [JSON-LD](json-ld.md), and what is sorted there is sorted on d
 long. On Linux, we measured 178 MiB for a file of 5 GB with one very large node. One text or
 name can have 16 MiB.
 
-In [OWL functional syntax](owl-functional.md), the axioms are sorted in the same way, and one axiom
+In [OWL functional syntax](owl-functional.md) and [OWL/XML](owl-xml.md), the axioms are sorted in the same way, and one axiom
 has to fit in 64 MiB.
 
 ## Options
@@ -207,8 +211,8 @@ has to fit in 64 MiB.
 | --- | --- |
 | `--fibo` | Write the RDF/XML layout that rdf-toolkit 2.0 writes for FIBO |
 | `-o`, `--output <FILE>` | Write the result to this file, or to standard output with `-`: use this to [convert a file](convert.md) |
-| `--to <SYNTAX>` | The syntax of the output, `turtle`, `trig`, `n-triples`, `n-quads`, `rdf-xml`, `json-ld`, `n3` or `owl-functional`, if its name does not tell |
-| `--syntax <SYNTAX>` | Read `turtle`, `trig`, `n-triples`, `n-quads`, `rdf-xml`, `json-ld`, `n3` or `owl-functional`, whatever the name of the file. Not with `--fibo` |
+| `--to <SYNTAX>` | The syntax of the output, `turtle`, `trig`, `n-triples`, `n-quads`, `rdf-xml`, `json-ld`, `n3`, `owl-functional` or `owl-xml`, if its name does not tell |
+| `--syntax <SYNTAX>` | Read `turtle`, `trig`, `n-triples`, `n-quads`, `rdf-xml`, `json-ld`, `n3`, `owl-functional` or `owl-xml`, whatever the name of the file. Not with `--fibo` |
 | `--base <IRI>` | The address of the file that is read, for its [relative IRIs](#relative-iris). For one file. Not with `--fibo`, not for N-Triples, N-Quads, Notation3 and OWL functional syntax, and for JSON-LD only to [convert it](json-ld.md#convert-json-ld) |
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |

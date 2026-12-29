@@ -2,7 +2,16 @@
 
 use {
     super::entry::Item,
-    crate::{FormatBudget, FormatError, LeftOutComments, SourceError, Syntax},
+    crate::{
+        DocumentBase,
+        FormatBudget,
+        FormatError,
+        LeftOutComments,
+        Omissions,
+        SourceError,
+        SourceRemark,
+        Syntax,
+    },
     iri_namespace::StandardPrefix,
     owl_structural_model::{Comment, CommentPlace, EventComments},
     rdf_structural_model::DocumentPosition,
@@ -13,6 +22,10 @@ use {
 /// A syntax of OWL 2, with its reader and its writer.
 pub(crate) trait OntologySyntax {
     const SYNTAX: Syntax;
+    /// What a document starts with, before everything else.
+    const OPENING: &'static str = "";
+    /// Whether the header of the ontology comes before the prefixes.
+    const HAS_HEADER_FIRST: bool = false;
     /// The prefixes that every document has without declaring them.
     const STANDARD: &'static [StandardPrefix];
 
@@ -22,10 +35,12 @@ pub(crate) trait OntologySyntax {
 
     /// Read `source`. Anonymous individuals have the scope that the ordering
     /// stage gives them, so that a new document can be compared with what was
-    /// written.
+    /// written. Relative IRIs are resolved against `base`, if the syntax has
+    /// any.
     fn reader<R: AsyncRead + Unpin + Send>(
         source: R,
         budget: &FormatBudget,
+        base: Option<&DocumentBase>,
         keeps_comments: bool,
     ) -> Self::Reader<R>;
 
@@ -53,6 +68,13 @@ pub(crate) trait OntologyReader: Send {
 
     /// The number of comments that were read, kept or not.
     fn comments(&self) -> u64;
+
+    /// What the document has that is never kept, although a person may have
+    /// written it.
+    fn lost(&self) -> Omissions { Omissions::default() }
+
+    /// What a person should know about the document.
+    fn remark(&self) -> Option<SourceRemark> { None }
 }
 
 /// Writes the prefixes and the parts of a document one by one.
@@ -78,6 +100,9 @@ pub(crate) trait OntologyWriter: Send {
 pub(crate) trait GeneratedComments: Default + Send {
     /// Leave them out of the comments above one part.
     fn sift(&mut self, comments: &mut Vec<Comment>);
+
+    /// Leave them out of the comments below the ontology.
+    fn sift_end(&mut self, _comments: &mut Vec<Comment>) {}
 
     /// Those that were left out.
     fn left_out(&self) -> LeftOutComments;

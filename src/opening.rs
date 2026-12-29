@@ -35,7 +35,7 @@ pub(crate) enum Unclear {
 
 /// The start of a document whose name does not tell its format, although it
 /// looks like it: most ontologies are in files that end in `.owl`, in every
-/// format of OWL.
+/// format of OWL. Some that end in `.owx` are RDF/XML.
 ///
 /// The command and the language server both decide with this, so that they
 /// never differ.
@@ -44,8 +44,8 @@ pub(crate) struct Opening<'a>(&'a [u8]);
 
 impl<'a> Opening<'a> {
     const BYTE_ORDER_MARK: &'static [u8] = b"\xEF\xBB\xBF";
-    /// The extensions that every format of OWL shares, in lower case.
-    const EXTENSIONS: [&'static str; 1] = ["owl"];
+    /// The extensions that do not tell the format, in lower case.
+    const EXTENSIONS: [&'static str; 2] = ["owl", "owx"];
     /// How far to look. Only comments and blanks can be this long.
     const LIMIT: usize = 64 * 1024;
 
@@ -87,6 +87,17 @@ impl<'a> Opening<'a> {
             Ok(format) if format.needs_utf_8() => Err(Unclear::Utf16(format)),
             found => found,
         }
+    }
+
+    /// Whether the first element is that of RDF/XML, which OWL/XML does not
+    /// have.
+    pub(crate) fn is_rdf(self) -> bool {
+        let text = self
+            .utf_16()
+            .map_or_else(|| String::from_utf8_lossy(self.0), Cow::Owned);
+        let text = text.trim_start_matches('\u{FEFF}').trim_start();
+        let root = text.strip_prefix('<').and_then(RootElement::find);
+        root.is_some_and(|root| RootElement::split(root.name).1 == "RDF")
     }
 
     /// The text, if it is in UTF-16. A byte order mark tells, or the zero in

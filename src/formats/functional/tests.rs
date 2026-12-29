@@ -25,7 +25,7 @@ fn intake<'a>(
 ) -> Intake<impl OntologyReader + 'a> {
     let source = document.as_bytes();
     Intake::new(
-        FunctionalSyntax::reader(source, budget, true),
+        FunctionalSyntax::reader(source, budget, None, true),
         budget,
     )
 }

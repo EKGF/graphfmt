@@ -67,7 +67,7 @@ With Neovim 0.11 or later, add this to your `init.lua`:
 vim.filetype.add({
   extension = {
     ttl = 'turtle', trig = 'trig', nt = 'ntriples', nq = 'nquads', n3 = 'n3',
-    rdf = 'xml', owl = 'xml', ofn = 'ofn',
+    rdf = 'xml', owl = 'xml', ofn = 'ofn', owx = 'xml',
   },
 })
 
@@ -82,6 +82,7 @@ vim.lsp.enable('graphfmt')
 vim.api.nvim_create_autocmd('BufWritePre', {
   pattern = {
     '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.jsonld', '*.rdf', '*.owl', '*.ofn',
+    '*.owx',
   },
   callback = function()
     vim.lsp.buf.format({ name = 'graphfmt' })
@@ -89,7 +90,7 @@ vim.api.nvim_create_autocmd('BufWritePre', {
 })
 ```
 
-The first line is needed because Neovim does not know `.owl` and `.ofn`, and takes some `.ttl` files
+The first line is needed because Neovim does not know `.owl`, `.ofn` and `.owx`, and takes some `.ttl` files
 for something else.
 
 ## Helix
@@ -114,7 +115,7 @@ name = "rdf-xml"
 language-id = "xml"
 scope = "text.xml.rdf"
 grammar = "xml"
-file-types = ["rdf", "owl"]
+file-types = ["rdf", "owl", "owx"]
 block-comment-tokens = { start = "<!--", end = "-->" }
 language-servers = ["graphfmt"]
 auto-format = true
@@ -172,7 +173,7 @@ We have not run these yet either.
 - **JetBrains** IDEs need the plugin
   [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij). Add a new language server
   there with the command `graphfmt lsp`, and the file name patterns `*.ttl`, `*.rdf`,
-  `*.owl` and `*.ofn`.
+  `*.owl`, `*.ofn` and `*.owx`.
 
 ## Other editors
 
@@ -235,10 +236,10 @@ config = { comments = "keep" }
   one, the first one is marked. There is no mark if your settings remove the comments.
 - **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
   N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, `.jsonld` files are JSON-LD,
-  `.ofn` files are OWL functional syntax, and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
+  `.ofn` files are OWL functional syntax, `.owx` files are OWL/XML, and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
   command. A document with another name, or without one, is
   formatted if your editor says that its language is `turtle`, `trig`, `ntriples`, `nquads`,
-  `n3`, `jsonld`, `owl-functional` or `ofn`. `.xml` and `.json` files are left alone, because most of them have no
+  `n3`, `jsonld`, `owl-functional`, `ofn`, `owl-xml` or `owx`. `.xml` and `.json` files are left alone, because most of them have no
   graph. Use the command for those that do. Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.

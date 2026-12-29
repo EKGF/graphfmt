@@ -60,6 +60,7 @@ impl PrefixCollector {
         }
         let names = match syntax {
             Syntax::OwlFunctional => NameSyntax::OwlFunctional,
+            Syntax::OwlXml => NameSyntax::OwlXml,
             _ if place == Some(PrefixUse::Elements) => NameSyntax::RdfXml,
             _ => NameSyntax::Turtle,
         };
@@ -168,10 +169,18 @@ impl PrefixCollector {
         let names = self.names;
         part.iris(limits, |role, iri| {
             let is_link = match role {
-                IriRole::Address => return,
+                // No writer writes the second.
+                IriRole::Address | IriRole::ImpliedOperand => return,
                 IriRole::Value => true,
                 IriRole::Subject => Some(iri) == ontology,
-                IriRole::Term => false,
+                // OWL/XML always writes these in full.
+                IriRole::LiteralDatatype | IriRole::Facet
+                    if names == NameSyntax::OwlXml =>
+                {
+                    return;
+                },
+                // Terms, and what else has to be short.
+                _ => false,
             };
             let Some(split) = Self::split_name(names, iri) else {
                 return;

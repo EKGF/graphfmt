@@ -4,9 +4,19 @@ use {
     crate::{
         ExitCode,
         Syntax,
-        formats::{functional, jsonld, lines, n3, rdf_xml, rdfa, turtle},
+        formats::{
+            functional,
+            jsonld,
+            lines,
+            n3,
+            owl_xml,
+            rdf_xml,
+            rdfa,
+            turtle,
+        },
     },
     owl_functional_codec::ReadError as FunctionalReadError,
+    owl_xml_codec::Error as OwlXmlReadError,
     rdf_jsonld_codec::DecodeError as JsonLdReadError,
     rdf_line_codec::LineError,
     rdf_n3_codec::ReadError as N3ReadError,
@@ -37,9 +47,16 @@ pub enum SourceError {
     /// It is not in the functional syntax of OWL, or reading failed.
     #[error(transparent)]
     OwlFunctional(Box<FunctionalReadError>),
+    /// It is not OWL/XML, or reading failed.
+    #[error(transparent)]
+    OwlXml(Box<OwlXmlReadError>),
     /// The page or its RDFa is not valid, or reading failed.
     #[error(transparent)]
     Rdfa(#[from] RdfaReadError),
+}
+
+impl From<OwlXmlReadError> for SourceError {
+    fn from(error: OwlXmlReadError) -> Self { Self::OwlXml(Box::new(error)) }
 }
 
 impl From<FunctionalReadError> for SourceError {
@@ -59,6 +76,7 @@ impl SourceError {
             Self::Lines(error) => lines::exit_code(error),
             Self::JsonLd(error) => jsonld::exit_code(error),
             Self::OwlFunctional(error) => functional::exit_code(error),
+            Self::OwlXml(error) => owl_xml::exit_code(error),
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
@@ -71,6 +89,7 @@ impl SourceError {
             Self::Turtle(error) => turtle::unresolved(error),
             Self::RdfXml(error) => rdf_xml::unresolved(error),
             Self::Rdfa(error) => rdfa::unresolved(error),
+            Self::OwlXml(error) => owl_xml::unresolved(error),
             Self::JsonLd(error) => jsonld::unresolved(error),
             Self::Lines(_) | Self::N3(_) | Self::OwlFunctional(_) => None,
         }
@@ -94,7 +113,8 @@ pub enum ContentError {
     /// It is no format that such a file usually has.
     #[error(
         "the start of the file does not tell its format: it is not RDF/XML, \
-         OWL functional syntax or Turtle. If it has another one, add --syntax"
+         OWL/XML, OWL functional syntax or Turtle. If it has another one, add \
+         --syntax"
     )]
     Unknown,
 }

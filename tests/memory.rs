@@ -94,6 +94,40 @@ fn functional() -> String {
     text
 }
 
+/// The same in OWL/XML.
+fn owl_xml() -> String {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::from(
+        "<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\" \
+         xml:base=\"http://e.x/o\" ontologyIRI=\"http://e.x/o\">\n",
+    );
+    for id in ids {
+        writeln!(
+            text,
+            "<!-- about number {id} --><AnnotationAssertion>\
+             <AnnotationProperty \
+             IRI=\"http://www.w3.org/2000/01/rdf-schema#label\"/>\
+             <IRI>#c{id}</IRI><Literal>class number {id}</Literal>\
+             </AnnotationAssertion>\n<SubClassOf><Class IRI=\"#c{id}\"/>\
+             <ObjectUnionOf><Class IRI=\"#c{}\"/><Class IRI=\"#c{}\"/>\
+             </ObjectUnionOf></SubClassOf> <!-- a class -->\n\
+             <ClassAssertion><Class IRI=\"#c{id}\"/><AnonymousIndividual \
+             nodeID=\"s{id}\"/></ClassAssertion>\n\
+             <ObjectPropertyAssertion><ObjectProperty IRI=\"#p\"/>\
+             <AnonymousIndividual nodeID=\"s{id}\"/><AnonymousIndividual \
+             nodeID=\"s{}\"/></ObjectPropertyAssertion>\n<Declaration>\
+             <Class IRI=\"#c{id}\"/></Declaration>",
+            id / 2,
+            id / 3,
+            id / 7 * 7,
+        )
+        .unwrap();
+    }
+    text.push_str("</Ontology>\n");
+    text
+}
+
 async fn resident_kib(id: u32) -> Option<u64> {
     let id = id.to_string();
     let output = Command::new("ps")
@@ -171,6 +205,13 @@ async fn a_large_turtle_document_is_sorted_on_disk() {
 #[ignore = "takes minutes, and needs a release build"]
 async fn a_large_ontology_is_sorted_on_disk() {
     let peak = peak("large.ofn", &functional(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_ontology_in_xml_is_sorted_on_disk() {
+    let peak = peak("large.owx", &owl_xml(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
 

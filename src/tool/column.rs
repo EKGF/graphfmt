@@ -29,7 +29,7 @@ impl Place {
         source.seek(SeekFrom::Start(0)).await?;
         let encoding = match syntax {
             // As their XML declaration says.
-            Syntax::RdfXml | Syntax::Xhtml => None,
+            _ if syntax.is_xml() => None,
             Syntax::Html => {
                 let encoding = rdfa::html_encoding(&mut *source).await;
                 source.seek(SeekFrom::Start(0)).await?;

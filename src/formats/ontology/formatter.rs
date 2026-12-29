@@ -7,11 +7,12 @@ use {
         entry::Item,
         intake::Intake,
         printer::{Printed, Printer},
-        syntax::{GeneratedComments, OntologySyntax},
+        syntax::{GeneratedComments, OntologyReader, OntologySyntax},
     },
     crate::{
         Comments,
         DirectedComments,
+        DocumentBase,
         DocumentSink,
         FormatBudget,
         FormatError,
@@ -19,6 +20,7 @@ use {
         NamespacesSurvey,
         PrefixPrecedence,
         ProjectPrefixes,
+        SourceRemark,
         formats::store::Store,
         prefixes::{ChosenPrefixes, PrefixCollector},
         tool::Reporter,
@@ -38,12 +40,14 @@ use {
         marker::PhantomData,
         path::{Path, PathBuf},
     },
-    tokio::io::AsyncRead,
+    tokio::io::{AsyncRead, AsyncWriteExt},
 };
 
 /// What a caller can choose about the syntaxes of OWL 2.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OntologyOptions {
+    /// The address of the document, for its relative IRIs.
+    pub(crate) base:       Option<DocumentBase>,
     pub(crate) comments:   Comments,
     pub(crate) precedence: PrefixPrecedence,
 }
@@ -77,6 +81,7 @@ struct Arranged {
     comments:     u64,
     generated:    LeftOutComments,
     directed:     DirectedComments,
+    remark:       Option<SourceRemark>,
 }
 
 impl Names {
@@ -144,6 +149,10 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
             return Err(FormatError::Changed { position: None });
         }
         reporter
+            .source(arranged.remark.as_slice())
+            .await
+            .map_err(FormatError::Write)?;
+        reporter
             .directed(arranged.directed)
             .await
             .map_err(FormatError::Write)?;
@@ -190,9 +199,10 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     fn intake<R: AsyncRead + Unpin + Send>(
         &self,
         source: R,
+        base: Option<&DocumentBase>,
         keeps_comments: bool,
     ) -> Intake<S::Reader<R>> {
-        let reader = S::reader(source, &self.budget, keeps_comments);
+        let reader = S::reader(source, &self.budget, base, keeps_comments);
         Intake::new(reader, &self.budget)
     }
 
@@ -215,7 +225,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         project: &ProjectPrefixes,
         survey: &mut NamespacesSurvey,
     ) -> Result<(), FormatError> {
-        let mut intake = self.intake(source, false);
+        let mut intake = self.intake(source, None, false);
         let mut declarations = Declarations::new(0, S::STANDARD);
         let mut names = self.names().await?;
         while let Some(entry) = intake.next().await? {
@@ -239,10 +249,10 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         project: &ProjectPrefixes,
         options: OntologyOptions,
     ) -> Result<Arranged, FormatError> {
-        let OntologyOptions { comments, precedence } = options;
+        let OntologyOptions { base, comments, precedence } = options;
         let keeps_comments = comments != Comments::Remove;
         let limit = self.budget.comment_bytes().get();
-        let mut intake = self.intake(source, keeps_comments);
+        let mut intake = self.intake(source, base.as_ref(), keeps_comments);
         let mut stage = OrderingStage::open(&self.sorter, self.limits).await?;
         let mut declarations = Declarations::new(limit, S::STANDARD);
         let mut names = self.names().await?;
@@ -280,7 +290,13 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 Item::End => above_end = entry.comments,
             }
         }
-        let below = intake.take_end();
+        let mut below = intake.take_end();
+        if keeps_comments {
+            Self::refuse_losses(intake.reader())?;
+        }
+        if comments == Comments::ToNotes {
+            generated.sift_end(&mut below);
+        }
         look_at(&below);
         let document = declarations.bindings();
         let chosen = names
@@ -298,7 +314,17 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
             comments: intake.comments(),
             generated: generated.left_out(),
             directed,
+            remark: intake.reader().remark(),
         })
+    }
+
+    /// Refuse a document that has what the new one would lose.
+    fn refuse_losses(reader: &impl OntologyReader) -> Result<(), FormatError> {
+        let omissions = reader.lost();
+        match omissions.first() {
+            Some(first) => Err(FormatError::Omissions { omissions, first }),
+            None => Ok(()),
+        }
     }
 
     /// Write the document to a store.
@@ -308,16 +334,24 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     ) -> Result<(Store, Printed), FormatError> {
         let none = Declarations::new(0, S::STANDARD);
         let declarations = std::mem::replace(&mut arranged.declarations, none);
-        let (text, rest) = tokio::io::duplex(Self::TEXT_BYTES);
-        let writer = S::writer(text, &self.budget);
-        let printer = Printer::new(writer, self.limits);
+        let (mut text, rest) = tokio::io::duplex(Self::TEXT_BYTES);
+        let above_end = std::mem::take(&mut arranged.above_end);
+        let around_end = (above_end, arranged.below.as_slice());
+        let ontology = &mut arranged.ontology;
         // The printer drops its end when it is done or fails.
-        let printing = printer.print(
-            declarations,
-            &mut arranged.ontology,
-            std::mem::take(&mut arranged.above_end),
-            &arranged.below,
-        );
+        let printing = async {
+            let opening = S::OPENING.as_bytes();
+            text.write_all(opening).await.map_err(FormatError::Write)?;
+            let writer = S::writer(text, &self.budget);
+            Printer::new(writer, self.limits)
+                .print(
+                    declarations,
+                    ontology,
+                    around_end,
+                    S::HAS_HEADER_FIRST,
+                )
+                .await
+        };
         let storing = Store::filled(&self.scratch, rest, S::unreadable);
         let (outcome, stored) = tokio::join!(printing, storing);
         // If the store fails, the printer fails too, but it cannot tell why.
@@ -330,7 +364,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         &self,
         document: &mut Store,
     ) -> Result<blake3::Hash, FormatError> {
-        let mut intake = self.intake(document.read().await?, true);
+        let mut intake = self.intake(document.read().await?, None, true);
         let mut digest = Digest::new(self.limits);
         while let Some(entry) = intake.next().await? {
             for comment in intake.take_start() {
@@ -356,7 +390,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let keeps_comments = comments != Comments::Remove;
-        let mut intake = self.intake(source, keeps_comments);
+        let mut intake = self.intake(source, None, keeps_comments);
         loop {
             let mut entry = intake.next().await;
             let mut comments = intake.take_rest();
@@ -368,7 +402,11 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 directed.add(DirectedComments::of(it.text(), it.position()));
             }
             if entry?.is_none() {
-                return Ok(());
+                return if keeps_comments {
+                    Self::refuse_losses(intake.reader())
+                } else {
+                    Ok(())
+                };
             }
         }
     }

@@ -84,13 +84,8 @@ async fn what_fits_nothing_is_left_alone() {
         (
             "{}",
             "the start of the file does not tell its format: it is not \
-             RDF/XML, OWL functional syntax or Turtle. If it has another one, \
-             add --syntax",
-        ),
-        (
-            "<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\"/>",
-            "this is OWL/XML, which graphfmt cannot format yet. If it is \
-             something else, add --syntax",
+             RDF/XML, OWL/XML, OWL functional syntax or Turtle. If it has \
+             another one, add --syntax",
         ),
         (
             "Prefix: ex: <http://e.x/>\nOntology: <http://e.x/o>\n",
@@ -132,29 +127,31 @@ async fn utf_16_is_decoded_before_it_is_judged() {
         folder.read("a.rdf").await
     );
 
-    for (text, message) in [
-        (
-            "<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\"/>",
-            "this is OWL/XML, which graphfmt cannot format yet. If it is \
-             something else, add --syntax",
-        ),
-        (
-            FUNCTIONAL,
-            "this is OWL functional syntax in UTF-16, but OWL functional \
-             syntax is always in UTF-8; save it so",
-        ),
-    ] {
-        let bytes = utf_16(text);
-        async_fs_io::write_bytes(&path, &bytes).await.unwrap();
-        let ran = folder.run(&["a.owl"], "").await;
-        assert_eq!(ran.code, 3);
-        assert_eq!(
-            ran.errors,
-            format!("a.owl:1:1: error: {message}\n")
-        );
-        let left = async_fs_io::read_bounded(&path, 1 << 20).await.unwrap();
-        assert!(left == bytes, "the file changed");
-    }
+    let xml = "<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\"/>";
+    async_fs_io::write_bytes(&path, &utf_16(xml)).await.unwrap();
+    let ran = folder.run(&["a.owl"], "").await;
+    assert_eq!(ran.code, 0, "{}", ran.errors);
+    assert_eq!(
+        ran.errors.lines().next(),
+        Some("a.owl: note: the file is in UTF-16LE; graphfmt writes UTF-8")
+    );
+    let expected = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{}\n</Ontology>\n",
+        xml.replace("/>", ">")
+    );
+    assert_eq!(folder.read("a.owl").await, expected);
+
+    let bytes = utf_16(FUNCTIONAL);
+    async_fs_io::write_bytes(&path, &bytes).await.unwrap();
+    let ran = folder.run(&["a.owl"], "").await;
+    assert_eq!(ran.code, 3);
+    assert_eq!(
+        ran.errors,
+        "a.owl:1:1: error: this is OWL functional syntax in UTF-16, but OWL \
+         functional syntax is always in UTF-8; save it so\n"
+    );
+    let left = async_fs_io::read_bounded(&path, 1 << 20).await.unwrap();
+    assert!(left == bytes, "the file changed");
 }
 
 #[tokio::test]
@@ -177,6 +174,50 @@ async fn the_option_wins() {
             ran.errors
         );
     }
+}
+
+/// Such a file is formatted as what it is, with a note.
+#[tokio::test]
+async fn rdf_xml_can_have_the_name_of_owl_xml() {
+    let folder = repository().await;
+    folder.write("a.owx", XML).await;
+    folder.write("a.rdf", XML).await;
+    let expected = folder.run(&["a.rdf"], "").await;
+    assert_eq!(expected.code, 0, "{}", expected.errors);
+    let ran = folder.run(&["a.owx"], "").await;
+    let note = "a.owx: note: this is RDF/XML, although the name says OWL/XML; \
+                it stays RDF/XML\n";
+    let errors = expected.errors.replace("a.rdf", "a.owx");
+    assert_eq!(ran.code, 0, "{}", ran.errors);
+    assert_eq!(ran.errors, format!("{note}{errors}"));
+    assert_eq!(
+        folder.read("a.owx").await,
+        folder.read("a.rdf").await
+    );
+    let ran = folder.run(&["--check", "a.owx"], "").await;
+    assert_eq!((ran.code, ran.output.as_str()), (0, ""));
+
+    for output in ["x.ttl", "r.ttl"] {
+        let input = if output == "x.ttl" { "a.owx" } else { "a.rdf" };
+        let ran = folder.run(&[input, "-o", output], "").await;
+        assert_eq!(ran.code, 0, "{}", ran.errors);
+    }
+    assert_eq!(
+        folder.read("x.ttl").await,
+        folder.read("r.ttl").await
+    );
+
+    // The option wins, and any other content is an error in OWL/XML.
+    let ran = folder.run(&["--syntax", "owl-xml", "a.owx"], "").await;
+    assert_eq!(ran.code, 3, "{}", ran.errors);
+    folder.write("a.owx", TURTLE).await;
+    let ran = folder.run(&["a.owx"], "").await;
+    assert_eq!(ran.code, 3);
+    assert_eq!(
+        ran.errors,
+        "a.owx:1:1: error: the document does not start with an element of XML \
+         but with text: \"@prefix ex:\"\n"
+    );
 }
 
 /// `graphfmt namespaces` reads each file in its own format.

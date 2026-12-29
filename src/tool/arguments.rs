@@ -52,10 +52,10 @@ pub struct Arguments {
     /// The syntax of the input. Without this option, the file name tells:
     /// `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq` is
     /// N-Quads, `.n3` is Notation3, `.jsonld` and `.json` are JSON-LD,
-    /// `.ofn` is OWL functional syntax,
+    /// `.ofn` is OWL functional syntax, `.owx` is OWL/XML,
     /// `.rdf` and `.xml` are RDF/XML, and `.html`, `.htm` and `.xhtml` are web
-    /// pages with RDFa. An `.owl` file is RDF/XML, OWL functional syntax or
-    /// Turtle, by how it starts
+    /// pages with RDFa. An `.owl` file is RDF/XML, OWL/XML, OWL functional
+    /// syntax or Turtle, by how it starts
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
     /// Write the result to this file, or with `-` to standard output, and
@@ -238,7 +238,7 @@ impl Arguments {
         }
         let mut source = AsyncFile::open(path).await?;
         let start = Opening::read(&mut source).await?;
-        match Syntax::of_content(&start) {
+        match Syntax::of_content(name, &start) {
             Ok(syntax) => Ok(Some(syntax)),
             Err(error) => {
                 let (error, advice) = (error.into(), BaseAdvice::None);

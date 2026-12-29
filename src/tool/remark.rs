@@ -106,6 +106,24 @@ pub(crate) trait Reporter: Send {
         }
     }
 
+    /// That the document called `name` is RDF/XML, if the name says OWL/XML.
+    fn misnamed(
+        &mut self,
+        name: &Path,
+        syntax: Syntax,
+    ) -> impl Future<Output = io::Result<()>> + Send {
+        let is_misnamed = syntax == Syntax::RdfXml &&
+            Syntax::of_graph(name) == Some(Syntax::OwlXml);
+        async move {
+            if !is_misnamed {
+                return Ok(());
+            }
+            let text = "this is RDF/XML, although the name says OWL/XML; it \
+                        stays RDF/XML";
+            self.report(Remark::note(None, text.to_owned())).await
+        }
+    }
+
     /// What the reader found. It is a warning if statements can be missing.
     fn source(
         &mut self,

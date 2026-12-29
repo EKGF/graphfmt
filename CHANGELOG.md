@@ -60,8 +60,14 @@
   vocabularies, as in Turtle. Imports are never opened. Rules (SWRL) are refused for now. The
   language server formats these files too, and VS Code knows `.ofn`. See
   [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/).
+- **Ontologies in OWL/XML.** `graphfmt shop.owx` puts them in the same order as OWL functional
+  syntax, with comments, prefixes and repetitions handled in the same way. An axiom is on one line if
+  it fits. Relative IRIs become full ones. If programs disagree about what such an IRI means, graphfmt
+  leaves the file alone and shows both. Rules (SWRL) are refused for now. The language server and VS
+  Code know `.owx` too. See [OWL/XML](https://ekgf.org/graphfmt/owl-xml/).
 - **`.owl` files in every format that graphfmt knows for them.** `graphfmt shop.owl` looks at how the
-  file starts, and takes it for RDF/XML, OWL functional syntax or Turtle. The file keeps its format.
+  file starts, and takes it for RDF/XML, OWL/XML, OWL functional syntax or Turtle. The file keeps its
+  format. RDF/XML in a file that ends in `.owx` is formatted as RDF/XML, with a note.
   See [which syntax](https://ekgf.org/graphfmt/usage/#owl-files).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the

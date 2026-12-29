@@ -4,6 +4,7 @@
 use {
     super::{error::unreadable, generated::OwlApiComments},
     crate::{
+        DocumentBase,
         FormatBudget,
         FormatError,
         SourceError,
@@ -54,6 +55,8 @@ impl OntologySyntax for FunctionalSyntax {
     fn reader<R: AsyncRead + Unpin + Send>(
         source: R,
         budget: &FormatBudget,
+        // It has no relative IRIs.
+        _base: Option<&DocumentBase>,
         keeps_comments: bool,
     ) -> Self::Reader<R> {
         let reader = budget.functional_reader(source);
