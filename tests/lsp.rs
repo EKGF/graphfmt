@@ -198,6 +198,55 @@ async fn it_agrees_with_the_command_for_rdf_xml() {
     all_agree(root, fibo, &["--fibo"], Units::Utf16).await;
 }
 
+/// The prefixes, comments, errors and refusals.
+#[tokio::test]
+async fn it_agrees_with_the_command_for_owl_functional_syntax() {
+    let all = json!({ "comments": "remove", "overridePrefixes": true });
+    let flags = ["--remove-comments", "--override-prefixes"];
+    for (settings, flags, units) in [
+        (Value::Null, &[][..], Units::Utf16),
+        (all, &flags, Units::Utf8),
+        (
+            json!({ "comments": "keep" }),
+            &["--keep-comments"],
+            Units::Utf16,
+        ),
+    ] {
+        let folder = Folder::new().await;
+        folder.write(".git", "").await;
+        let table = "store http://example.com/shop#\n";
+        folder.write(".namespaces", table).await;
+        let mut editor = Editor::start(&folder, settings, units).await;
+        for file in [
+            (
+                "a.ofn",
+                include_str!("fixtures/functional/in/shop.ofn"),
+            ),
+            (
+                "b.ofn",
+                include_str!("fixtures/functional/in/owl_api.ofn"),
+            ),
+            (
+                "c.ofn",
+                "# \u{1F600}\nOntology(<http://e.x/o>\n\
+                 SubClassOf(<http://e.x/\u{E9}> <http://e.x/A>) # \u{1F601}\n)",
+            ),
+            (
+                "d.ofn",
+                "Ontology(\nSubClassOf(<http://e.x/A> \u{1F600}))",
+            ),
+            (
+                "e.ofn",
+                "Ontology(\nDLSafeRule(Body() Head())\n)\n",
+            ),
+            ("f.ofn", ""),
+        ] {
+            agrees(&mut editor, &folder, file, flags, units).await;
+        }
+        editor.quit().await;
+    }
+}
+
 /// The content of an `.owl` file tells its format, here as there.
 #[tokio::test]
 async fn it_agrees_with_the_command_about_owl_files() {
