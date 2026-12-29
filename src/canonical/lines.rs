@@ -1,7 +1,6 @@
 //! [`LineSorter`] — puts the lines of N-Triples and N-Quads in order.
 
 use {
-    super::graph_names::GraphNames,
     crate::{FormatError, Syntax, formats::LineText},
     futures_util::TryStreamExt,
     rdf_canonical_form::{
@@ -65,9 +64,6 @@ pub(super) struct LineSorter {
     text:   LineText,
     labels: LabellingStage,
     rows:   SortSession<Key, Row>,
-    /// The graphs, if the source can have an empty one.
-    graphs: Option<GraphNames>,
-    syntax: Syntax,
 }
 
 impl LineSorter {
@@ -77,20 +73,13 @@ impl LineSorter {
     pub(super) async fn open(
         sorter: &SorterHandle,
         limits: OrderingLimits,
-        (from, to): (Syntax, Syntax),
+        to: Syntax,
     ) -> Result<Self, FormatError> {
         let spec = SortSpec::new(0, 0).with_dedup(true).labelled("lines");
-        let has_blocks = from.format().has_named_graphs && !from.has_lines();
         Ok(Self {
             text:   LineText::new(to),
             labels: LabellingStage::new(sorter.clone(), limits),
             rows:   sorter.submit(spec).await?.into_session(true),
-            syntax: to,
-            graphs: if has_blocks {
-                Some(GraphNames::open(sorter).await?)
-            } else {
-                None
-            },
         })
     }
 
@@ -98,23 +87,8 @@ impl LineSorter {
         &mut self,
         quad: Quad,
     ) -> Result<(), FormatError> {
-        if let Some(graphs) = &mut self.graphs {
-            graphs.add(quad.graph(), true).await?;
-        }
         match self.labels.insert(Part::Statement(quad)).await? {
             Some(part) => Self::add(&self.text, &mut self.rows, part).await,
-            None => Ok(()),
-        }
-    }
-
-    /// The format has no way to say that a graph is empty, so there has to be
-    /// a statement in it.
-    pub(super) async fn declare_graph(
-        &mut self,
-        graph: &GraphName,
-    ) -> Result<(), FormatError> {
-        match &mut self.graphs {
-            Some(graphs) => graphs.add(graph, false).await,
             None => Ok(()),
         }
     }
@@ -223,10 +197,7 @@ impl LineSorter {
     }
 
     pub(super) async fn finish(self) -> Result<SortedLines, FormatError> {
-        let Self { text, labels, mut rows, graphs, syntax } = self;
-        if let Some(graphs) = graphs {
-            graphs.refuse_empty(syntax).await?;
-        }
+        let Self { text, labels, mut rows } = self;
         let mut labelled = labels.finish().await?;
         while let Some(part) = labelled.next().await? {
             Self::add(&text, &mut rows, part).await?;

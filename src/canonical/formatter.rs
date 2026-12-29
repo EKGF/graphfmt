@@ -6,6 +6,7 @@ use {
         Comments,
         PreparedDocument,
         document_comments::DocumentComments,
+        graph_names::GraphNames,
         intake::Intake,
         lines::LineSorter,
         loose_comments::LooseComments,
@@ -108,7 +109,8 @@ impl CanonicalFormatter {
         let read = Self::read(&mut source, &mut intake);
         let version = Box::pin(read).await?;
         let has_ontology = Box::pin(intake.finish_top()).await?;
-        let Intake { held, stage, prefixes, schemes, notes, .. } = intake;
+        let Intake { held, stage, prefixes, schemes, graphs, notes, .. } =
+            intake;
         let (converted, notes, generated) = match notes {
             Some(notes) => notes.close().await?,
             None => (0, EditorialNotes::NONE, LeftOutComments::NONE),
@@ -126,6 +128,9 @@ impl CanonicalFormatter {
         remarks.retain(|remark| {
             to == from || !matches!(remark, SourceRemark::DeclaredEncoding(_))
         });
+        if let Some(graphs) = graphs {
+            graphs.refuse_empty(to).await?;
+        }
         Ok(PreparedDocument {
             parts: Box::pin(stage.finish()).await?,
             prefixes: resolution,
@@ -160,36 +165,42 @@ impl CanonicalFormatter {
         (from, to): (Syntax, Syntax),
         comments: Comments,
     ) -> Result<Intake, FormatError> {
+        let needs_statements = from.has_empty_graphs() &&
+            !to.has_empty_graphs() &&
+            to.format().has_named_graphs;
+        let graphs = if needs_statements {
+            Some(GraphNames::open(&self.sorter).await?)
+        } else {
+            None
+        };
         Ok(Intake {
-            held:     DocumentComments::new(
+            graphs,
+            held: DocumentComments::new(
                 &self.sorter,
                 self.budget.name_bytes(),
                 (from, to),
             ),
-            syntax:   to,
-            top:      LooseComments::new(self.sorter.clone()),
-            stage:    self.stage((from, to)).await?,
+            syntax: to,
+            top: LooseComments::new(self.sorter.clone()),
+            stage: self.stage(to).await?,
             prefixes: PrefixCollector::open(
                 &self.sorter,
                 self.budget.name_bytes(),
                 to,
             )
             .await?,
-            schemes:  IriSchemes::default(),
-            notes:    (comments == Comments::ToNotes &&
+            schemes: IriSchemes::default(),
+            notes: (comments == Comments::ToNotes &&
                 !(from.has_lines() && to.has_lines()))
             .then(|| NoteTaker::new(self.sorter.clone(), (from, to))),
         })
     }
 
     /// The sorts of one graph, or of a whole dataset if `to` has them.
-    async fn stage(
-        &self,
-        (from, to): (Syntax, Syntax),
-    ) -> Result<Parts, FormatError> {
+    async fn stage(&self, to: Syntax) -> Result<Parts, FormatError> {
         let (sorter, limits) = (self.sorter.clone(), self.budget.ordering());
         if to.has_lines() {
-            let lines = LineSorter::open(&sorter, limits, (from, to));
+            let lines = LineSorter::open(&sorter, limits, to);
             return Ok(Parts::Lines(Box::new(Box::pin(lines).await?)));
         }
         let stage = if to.format().has_named_graphs {
@@ -213,6 +224,7 @@ impl CanonicalFormatter {
             {
                 version = RdfVersion::V12;
             }
+            intake.syntax.refuse_graph(item.graph(), source).await?;
             intake.item(item).await?;
             for comment in source.take_comments() {
                 intake.comment(comment).await?;

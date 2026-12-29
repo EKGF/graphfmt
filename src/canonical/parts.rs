@@ -47,7 +47,8 @@ impl Parts {
     ) -> Result<(), FormatError> {
         match self {
             Self::Subjects(stage) => Ok(stage.declare_graph(graph).await?),
-            Self::Lines(lines) => Box::pin(lines.declare_graph(&graph)).await,
+            // A line has the name of its graph, and an empty one is refused.
+            Self::Lines(_) => Ok(()),
         }
     }
 

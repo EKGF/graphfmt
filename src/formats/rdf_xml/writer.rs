@@ -2,6 +2,7 @@
 
 use {
     crate::{
+        DocumentGraph,
         FormatError,
         Syntax,
         formats::{TopWriter, Writer},
@@ -19,8 +20,11 @@ impl Writer for Form1Writer<'_> {
 
     /// The document was refused before: RDF/XML has no named graphs.
     fn begin_graph(&mut self, graph: &GraphBlock) -> Result<(), FormatError> {
-        let graph = Box::new(graph.name().to_graph_name());
-        Err(FormatError::NamedGraph { graph, syntax: Syntax::RdfXml })
+        Err(FormatError::NamedGraph {
+            graph:    DocumentGraph::from(&graph.name().to_graph_name()),
+            syntax:   Syntax::RdfXml,
+            position: None,
+        })
     }
 
     fn end_graph(&mut self, _graph: &GraphBlock) -> Result<(), FormatError> {

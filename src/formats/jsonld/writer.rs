@@ -2,6 +2,7 @@
 
 use {
     crate::{
+        DocumentGraph,
         FormatError,
         Syntax,
         formats::{TopWriter, Writer},
@@ -104,6 +105,7 @@ impl From<DocumentError> for FormatError {
     fn from(error: DocumentError) -> Self {
         match error {
             DocumentError::EmptyGraph { graph } => {
+                let graph = DocumentGraph::from_name(graph);
                 Self::EmptyGraph { graph, syntax: Syntax::JsonLd }
             },
             error => Self::JsonLd(error),
