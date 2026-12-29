@@ -184,10 +184,16 @@ impl LanguageServer {
             )
             .notification::<notification::DidChangeConfiguration>(
                 |server, params| {
-                    if let Some(settings) = Settings::in_all(params.settings) {
-                        server.set(settings);
+                    let Some(settings) = Settings::in_all(params.settings)
+                    else {
+                        return Next::Continue(());
+                    };
+                    let last = server.settings.clone();
+                    server.set(settings);
+                    if server.settings == last {
+                        return Next::Continue(());
                     }
-                    Next::Continue(())
+                    server.plan_all()
                 },
             )
             // An editor may send what this server has no use for.

@@ -212,14 +212,31 @@ impl FunctionalFormatter {
     }
 
     /// Find the first error for which [`Self::format`] refuses the document in
-    /// `source`, and write nothing.
+    /// `source`, and write nothing. The comments that can look different from
+    /// what they say are added to `directed`, up to the first error, unless
+    /// `comments` removes them.
     #[cfg(feature = "lsp")]
     pub(crate) async fn check(
         &self,
         source: impl AsyncRead + Unpin + Send,
+        comments: Comments,
+        directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
-        let mut intake = Intake::new(source, &self.budget, false);
-        while intake.next().await?.is_some() {}
-        Ok(())
+        let keeps_comments = comments != Comments::Remove;
+        let mut intake = Intake::new(source, &self.budget, keeps_comments);
+        loop {
+            let mut entry = intake.next().await;
+            let mut comments = intake.take_rest();
+            if let Ok(Some(entry)) = &mut entry {
+                comments.append(&mut entry.comments.above);
+                comments.append(&mut entry.comments.beside);
+            }
+            for it in comments {
+                directed.add(DirectedComments::of(it.text(), it.position()));
+            }
+            if entry?.is_none() {
+                return Ok(());
+            }
+        }
     }
 }

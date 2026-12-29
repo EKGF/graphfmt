@@ -156,27 +156,10 @@ pub(crate) trait Reporter: Send {
         directed: DirectedComments,
     ) -> impl Future<Output = io::Result<()>> + Send {
         async move {
-            let Some((line, character)) = directed.first() else {
+            let Some((line, _)) = directed.first() else {
                 return Ok(());
             };
-            let code = u32::from(character);
-            let text = match directed.count() {
-                1 => {
-                    format!(
-                        "this comment has a character that changes the \
-                         direction of the text (U+{code:04X}), so it can look \
-                         different from what it says"
-                    )
-                },
-                count => {
-                    format!(
-                        "{count} comments have a character that changes the \
-                         direction of the text, so they can look different \
-                         from what they say; this is the first one \
-                         (U+{code:04X})"
-                    )
-                },
-            };
+            let text = directed.to_string();
             self.report(Remark::warning(Some(line), text)).await
         }
     }

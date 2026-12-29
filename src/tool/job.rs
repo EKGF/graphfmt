@@ -110,21 +110,28 @@ impl Formatters {
     }
 
     /// Find the first error in the document in `source`, of `length` bytes,
-    /// and write nothing.
+    /// and write nothing. The comments before it that can look different from
+    /// what they say are added to `directed`. There are none if `comments`
+    /// says that they are removed, and then they are not kept in memory
+    /// either, as when the document is formatted.
     #[cfg(feature = "lsp")]
     pub(crate) async fn check(
         &self,
-        source: impl AsyncRead + Unpin + Send,
-        length: u64,
+        (source, length): (impl AsyncRead + Unpin + Send, u64),
         syntax: Syntax,
+        comments: Comments,
+        directed: &mut crate::DirectedComments,
     ) -> Result<(), FormatError> {
         if syntax == Syntax::JsonLd {
             return self.json_ld.check(source).await;
         }
         if syntax == Syntax::OwlFunctional {
-            return self.functional.check(source).await;
+            return self.functional.check(source, comments, directed).await;
         }
-        self.canonical.check(source, length, syntax).await
+        let source = (source, length);
+        self.canonical
+            .check(source, syntax, comments, directed)
+            .await
     }
 }
 
@@ -176,6 +183,18 @@ impl Layout {
             Self::N3(_) => Syntax::N3,
             Self::JsonLd { .. } => Syntax::JsonLd,
             Self::Functional(_) => Syntax::OwlFunctional,
+        }
+    }
+
+    /// What happens to the comments of the document.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn comments(&self) -> Comments {
+        match self {
+            Self::Canonical { options, .. } => options.comments,
+            Self::Functional(comments) => *comments,
+            Self::N3(N3Options { keeps_comments: true, .. }) => Comments::Keep,
+            // JSON-LD has none.
+            Self::Fibo | Self::N3(_) | Self::JsonLd { .. } => Comments::Remove,
         }
     }
 

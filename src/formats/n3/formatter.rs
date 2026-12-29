@@ -24,7 +24,7 @@ use {
 };
 
 #[cfg(feature = "lsp")]
-use super::tokens::Tokens;
+use crate::DirectedComments;
 
 /// What a caller can choose about Notation3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,13 +121,22 @@ impl N3Formatter {
         keeps_comments: bool,
     ) -> Result<(Header, Survey), FormatError> {
         let source = source.read().await?;
-        let survey = Survey::new(self.budget.name_bytes());
         let mut split =
-            Split::new(source, &self.budget, names, keeps_comments, true)
-                .with_survey(survey);
+            Self::surveyed(source, &self.budget, names, keeps_comments);
         while split.next().await?.is_some() {}
         let (header, survey) = split.finish();
         Ok((header, survey.expect("it was given one")))
+    }
+
+    /// The document in `source`, for the first time it is read.
+    fn surveyed<'a, R: AsyncRead + Unpin + Send>(
+        source: R,
+        budget: &FormatBudget,
+        names: &'a Renames,
+        keeps_comments: bool,
+    ) -> Split<'a, R> {
+        Split::new(source, budget, names, keeps_comments, true)
+            .with_survey(Survey::new(budget.name_bytes()))
     }
 
     async fn report(
@@ -144,15 +153,28 @@ impl N3Formatter {
             .map_err(FormatError::Write)
     }
 
-    /// Read the document in `source`, and keep nothing.
+    /// Read the document in `source` as [`Self::format`] does first, with the
+    /// same limits, and keep nothing. The comments that can
+    /// look different from what they say are added to `directed`, if they are
+    /// kept.
     #[cfg(feature = "lsp")]
     pub(crate) async fn check(
         source: impl AsyncRead + Unpin + Send,
         budget: &FormatBudget,
+        keeps_comments: bool,
+        directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let names = Renames::default();
-        let mut tokens = Tokens::new(source, budget, &names, false);
-        while tokens.next().await?.is_some() {}
-        Ok(())
+        let mut split = Self::surveyed(source, budget, &names, keeps_comments);
+        let read = loop {
+            match split.next().await {
+                Ok(Some(_)) => {},
+                Ok(None) => break Ok(()),
+                Err(error) => break Err(error),
+            }
+        };
+        let (_, survey) = split.finish();
+        directed.add(survey.expect("it was given one").directed());
+        read
     }
 }

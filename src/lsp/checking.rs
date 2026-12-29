@@ -1,4 +1,4 @@
-//! How the server finds the errors in a document.
+//! How the server finds what to mark in a document.
 
 use {
     super::{
@@ -7,7 +7,7 @@ use {
         position::{Cursor, Encoding},
         server::{LanguageServer, Next},
     },
-    crate::{ExitCode, FormatError},
+    crate::{Comments, DirectedComments, ExitCode, FormatError},
     async_lsp::lsp_types::{
         Diagnostic,
         DiagnosticSeverity,
@@ -27,9 +27,10 @@ pub(super) struct Due {
 
 /// A version of a document was read.
 pub(super) struct Checked {
-    uri:        Url,
-    version:    i32,
-    diagnostic: Option<Diagnostic>,
+    uri:         Url,
+    version:     i32,
+    // bounded: an error and a warning.
+    diagnostics: Vec<Diagnostic>,
 }
 
 impl LanguageServer {
@@ -73,9 +74,12 @@ impl LanguageServer {
         let client = self.client.clone();
         let checker = self.checker.clone();
         let encoding = self.documents.encoding;
+        let comments = self.comments(&snapshot);
         let target = uri.clone();
         let task = tokio::spawn(async move {
-            let diagnostic = match checker.check(&snapshot).await {
+            let mut directed = DirectedComments::NONE;
+            let read = checker.check(&snapshot, comments, &mut directed);
+            let error = match read.await {
                 Ok(()) => None,
                 Err(error) if error.exit_code() == ExitCode::Io => {
                     // This says nothing about the document.
@@ -87,10 +91,35 @@ impl LanguageServer {
                     Some(Self::diagnostic(&error, &snapshot, encoding))
                 },
             };
-            client.checked(Checked { uri, version, diagnostic });
+            let warning = Self::warning(&directed, &snapshot, encoding);
+            let diagnostics = error.into_iter().chain(warning).collect();
+            client.checked(Checked { uri, version, diagnostics });
         });
         if let Some(document) = self.documents.get_mut(&target) {
             document.set_check(AbortOnDropHandle::new(task));
+        }
+        Next::Continue(())
+    }
+
+    /// What formatting would do with the comments of a document. A document
+    /// that is not formatted with these settings is read without them.
+    fn comments(&self, snapshot: &Snapshot) -> Comments {
+        let settings = self.settings.as_ref().ok();
+        settings
+            .zip(snapshot.syntax().ok())
+            .and_then(|(it, syntax)| it.layout(syntax).ok())
+            .map_or(Comments::Remove, |it| it.comments())
+    }
+
+    /// Read all documents again, because the settings changed.
+    pub(super) fn plan_all(&mut self) -> Next {
+        for (uri, document) in self.documents.all_mut() {
+            Self::plan(
+                &self.client,
+                uri.clone(),
+                document,
+                Duration::ZERO,
+            )?;
         }
         Next::Continue(())
     }
@@ -112,6 +141,26 @@ impl LanguageServer {
         }
     }
 
+    /// The mark on the first comment that can look different from what it
+    /// says. It is about the text that a person sees now, so it is there too
+    /// if formatting makes a note of the comment.
+    fn warning(
+        directed: &DirectedComments,
+        snapshot: &Snapshot,
+        encoding: Encoding,
+    ) -> Option<Diagnostic> {
+        let place = directed.first_place(&snapshot.text)?;
+        let mut cursor = Cursor::new(&snapshot.text, encoding);
+        let start = cursor.position(place.start);
+        Some(Diagnostic {
+            range: Range::new(start, cursor.position(place.end)),
+            severity: Some(DiagnosticSeverity::WARNING),
+            source: Some(env!("CARGO_PKG_NAME").to_owned()),
+            message: directed.to_string(),
+            ..Diagnostic::default()
+        })
+    }
+
     /// From where the error is to the end of the word there.
     fn range(error: &FormatError, text: &str, encoding: Encoding) -> Range {
         let start = error.position().map_or(0, |position| {
@@ -128,13 +177,12 @@ impl LanguageServer {
     }
 
     pub(super) fn publish(&mut self, checked: Checked) -> Next {
-        let Checked { uri, version, diagnostic } = checked;
+        let Checked { uri, version, diagnostics } = checked;
         let is_current = self
             .documents
             .get(&uri)
             .is_some_and(|it| it.version == version);
         if is_current {
-            let diagnostics = diagnostic.into_iter().collect();
             self.diagnose(uri, Some(version), diagnostics);
         }
         Next::Continue(())
