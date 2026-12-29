@@ -30,7 +30,8 @@ JSON-LD (`src/formats/jsonld`) is formatted as JSON: `JsonTokenReader`
 `@graph` in a `Log` → `Walk` → `JsonLayout` (rdf-jsonld-codec) → `Digest`, which
 compares the new text with the source → `DocumentSink`. The log and long sorts are
 on disk. To convert it (`src/formats/jsonld/convert`), `JsonLdSource` is a reader like those
-of the other formats, on the `JsonLdReader` of the codec.
+of the other formats, on the `JsonLdReader` of the codec. To make it from another format,
+`JsonLdWriter` writes a `JsonLdDraft`, which goes through the same formatter.
 
 OWL functional syntax (`src/formats/functional`) is formatted as axioms, never as triples:
 `FunctionalReader` (owl-functional-codec) → `Intake`, which gives every comment its axiom →

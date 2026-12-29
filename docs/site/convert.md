@@ -1,6 +1,6 @@
 ---
 title: "Convert a file"
-description: "Turn a Turtle, TriG, N-Triples, N-Quads or RDF/XML file into another of these formats, with the comments. Get the graph of a JSON-LD file or a web page as Turtle."
+description: "Turn a Turtle, TriG, N-Triples, N-Quads, RDF/XML or JSON-LD file into another of these formats, with the comments where the format has them. Get the graph of a web page as Turtle."
 permalink: /convert/
 nav_order: 9
 grapharch:
@@ -27,8 +27,8 @@ Every format that graphfmt writes can become every other one. The new file is in
 cannot say what a rule says. [OWL functional syntax](owl-functional.md) files are not converted
 yet.
 
-[JSON-LD](json-ld.md#convert-json-ld) files can become every other format, but not the other way
-yet.
+[JSON-LD](json-ld.md) files can become every other format, and every other format can [become
+JSON-LD](json-ld.md#make-json-ld). JSON-LD has a layout of its own.
 
 ## Standard input and output
 
@@ -124,7 +124,10 @@ graphfmt stops with an error and writes no file:
 orders.trig: error: the document has the graph <http://example.com/shop#week-52>, and Turtle has no named graphs
 ```
 
-**N-Quads has no empty graphs.** If a TriG file has one, that is an error too.
+**N-Quads and JSON-LD have no empty graphs.** If a TriG file has one, that is an error too.
+
+**JSON-LD has no comments and no triple terms.** See [Make
+JSON-LD](json-ld.md#what-json-ld-cannot-have).
 
 **N-Triples and N-Quads have one statement on each line.** A comment on a property goes above
 the first line with that property. A comment on a prefix goes to the end.
@@ -140,6 +143,9 @@ RDF/XML has more limits:
 ```text
 shop.ttl:8: warning: this comment is left out, because XML allows no `--` and no control characters in a comment
 ```
+
+If the new file would take the place of the only file with such a comment, graphfmt stops with
+an error instead, unless you pass `--remove-comments`.
 
 Comments on prefixes go to the end of an RDF/XML file, because XML has no place for them.
 A comment on the type of a subject goes above the subject, where a remark becomes a note.

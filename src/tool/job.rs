@@ -37,8 +37,10 @@ pub(crate) enum Layout {
     /// Canonical form 1.
     Canonical {
         /// Those of the input and of the output.
-        syntaxes: (Syntax, Syntax),
-        options:  CanonicalOptions,
+        syntaxes:        (Syntax, Syntax),
+        options:         CanonicalOptions,
+        /// Whether the new document takes the place of the file that is read.
+        replaces_source: bool,
     },
     /// Notation3, in the order of the author.
     N3(N3Options),
@@ -231,7 +233,16 @@ impl Layout {
             }));
         }
         Syntax::refuse_conversion(syntaxes)?;
-        Ok(Self::Canonical { syntaxes, options })
+        Ok(Self::Canonical { syntaxes, options, replaces_source: false })
+    }
+
+    /// The same for an input whose file is replaced. What the new document
+    /// cannot have would then be gone.
+    pub(super) const fn in_place(mut self) -> Self {
+        if let Self::Canonical { replaces_source, .. } = &mut self {
+            *replaces_source = true;
+        }
+        self
     }
 
     /// Write the document in `source`, which has `length` bytes, in this
@@ -244,7 +255,7 @@ impl Layout {
         reporter: &mut impl Reporter,
         sink: &mut impl DocumentSink,
     ) -> Result<Findings, FormatError> {
-        let (syntaxes, options) = match self {
+        let (syntaxes, options, replaces_source) = match self {
             Self::Fibo => {
                 let mut changes = ChangeReport(reporter);
                 let omissions = formatters
@@ -257,7 +268,9 @@ impl Layout {
                     .map_err(FormatError::Write)?;
                 return Ok(Findings::None);
             },
-            Self::Canonical { syntaxes, options } => (syntaxes, options),
+            Self::Canonical { syntaxes, options, replaces_source } => {
+                (syntaxes, options, replaces_source)
+            },
             Self::N3(options) => {
                 let formatter = &formatters.n3;
                 let work =
@@ -294,6 +307,9 @@ impl Layout {
         if comments != Comments::Remove {
             document.refuse_omissions()?;
         }
+        if replaces_source {
+            document.refuse_lost_comments()?;
+        }
         let is_doubtful = Self::report(&mut document, reporter).await?;
         let generated = document.write(sink).await?;
         reporter
@@ -314,7 +330,7 @@ impl Layout {
             .await
             .map_err(FormatError::Write)?;
         reporter
-            .lost(document.lost_comments())
+            .lost(document.lost_comments(), document.syntax())
             .await
             .map_err(FormatError::Write)?;
         reporter

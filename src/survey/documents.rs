@@ -84,7 +84,7 @@ impl ProjectDocuments {
                 DirectoryEntryKind::Directory => found.push((path, None)),
                 DirectoryEntryKind::File => {
                     if let Some(syntax) = Syntax::of_graph(&path) &&
-                        syntax.format().is_target()
+                        syntax.format().has_form_1()
                     {
                         found.push((path, Some(syntax)));
                     }

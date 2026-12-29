@@ -4,6 +4,7 @@ use {
     crate::{
         ContentError,
         ExitCode,
+        LeftOutComments,
         Omissions,
         SourceError,
         Syntax,
@@ -13,6 +14,7 @@ use {
     owl_canonical_form::OrderingError as AxiomOrderingError,
     owl_functional_codec::WriteError as FunctionalWriteError,
     rdf_canonical_form::OrderingError,
+    rdf_jsonld_codec::DocumentError as JsonLdDocumentError,
     rdf_line_codec::WriteError,
     rdf_structural_model::{DocumentPosition, GraphName},
     rdf_turtle_codec::DocumentError as TurtleDocumentError,
@@ -51,6 +53,9 @@ pub enum FormatError {
     /// N-Triples and N-Quads cannot say what the graph says.
     #[error(transparent)]
     Lines(#[from] WriteError),
+    /// JSON-LD cannot say what the graph says.
+    #[error(transparent)]
+    JsonLd(JsonLdDocumentError),
     /// The functional syntax of OWL cannot say what the ontology says.
     #[error(transparent)]
     OwlFunctional(#[from] FunctionalWriteError),
@@ -69,12 +74,15 @@ pub enum FormatError {
          graphfmt formats it but does not convert it"
     )]
     NoGraph(Syntax),
-    /// The format cannot be made from another one for now.
-    #[error("graphfmt cannot convert other formats to {0} yet")]
-    NoConversion(Syntax),
     /// The format can be formatted, and for now nothing else.
     #[error("graphfmt formats {0}, but cannot convert from or to it yet")]
     OnlyFormatted(Syntax),
+    /// A document in the format is only formatted in the shape of its author.
+    #[error(
+        "a file in {0} keeps the shape that it has, so there is no canonical \
+         form 1 of it"
+    )]
+    KeepsShape(Syntax),
     /// A base was given for a format that has no use for one.
     #[error(
         "{0} files take no address, because graphfmt leaves the IRIs in them \
@@ -124,6 +132,20 @@ pub enum FormatError {
         read:    u64,
         /// The comments in the new document.
         written: u64,
+    },
+    /// The new document cannot have some comments, and it would replace the
+    /// file that has them.
+    #[error(
+        "{} would be lost, because {}, and this file would be replaced; write \
+         to another file, or leave comments out with --remove-comments",
+        .lost.in_words(),
+        .syntax.comment_limits()
+    )]
+    ReplacedComments {
+        /// The comments.
+        lost:   LeftOutComments,
+        /// The format to write.
+        syntax: Syntax,
     },
     /// The new document does not say the same. This is a fault of the
     /// formatter, and better than changing it silently.
@@ -236,10 +258,19 @@ impl FormatError {
     /// another format does not become `syntax`.
     pub(crate) const fn unconvertible(syntax: Syntax) -> Self {
         match syntax {
-            Syntax::JsonLd => Self::NoConversion(syntax),
             Syntax::OwlFunctional => Self::OnlyFormatted(syntax),
             _ => Self::NoGraph(syntax),
         }
+    }
+
+    /// The error for a text that nobody has seen.
+    pub(crate) fn without_position(mut self) -> Self {
+        if let Self::Read { position, .. } | Self::Changed { position } =
+            &mut self
+        {
+            *position = None;
+        }
+        self
     }
 
     fn graph_name(graph: &GraphName) -> String {
@@ -260,6 +291,7 @@ impl FormatError {
             Self::Context { position, .. } |
             Self::NoBase { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
+            Self::ReplacedComments { lost, .. } => lost.first(),
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } |
             Self::Rule { position } => Some(*position),
@@ -294,8 +326,8 @@ impl FormatError {
             Self::AxiomOrder(error) => functional::order_exit_code(error),
             Self::ReadOnly(_) |
             Self::NoGraph(_) |
-            Self::NoConversion(_) |
             Self::OnlyFormatted(_) |
+            Self::KeepsShape(_) |
             Self::UnusedBase(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
             Self::Order(OrderingError::Sort(
@@ -312,6 +344,7 @@ impl FormatError {
             Self::Write(_) => ExitCode::Io,
             Self::Fibo(RdfXmlDocumentError::Namespaces { .. }) |
             Self::RdfXml(Form1Error::Depth { .. }) |
+            Self::JsonLd(JsonLdDocumentError::Nesting { .. }) |
             Self::PrefixComments { .. } |
             Self::DocumentComments { .. } |
             Self::Namespaces { .. } => ExitCode::Budget,
@@ -322,6 +355,8 @@ impl FormatError {
             Self::Lines(_) |
             Self::OwlFunctional(_) |
             Self::Rule { .. } |
+            Self::JsonLd(_) |
+            Self::ReplacedComments { .. } |
             Self::NamedGraph { .. } |
             Self::EmptyGraph { .. } |
             Self::LostComments { .. } |

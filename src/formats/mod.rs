@@ -26,7 +26,7 @@
 //! through this stream, because that would lose the rest. It needs a layout of
 //! its own beside [`Layout::Canonical`](crate::tool::Layout), as `--fibo` and
 //! [`n3`], [`jsonld`] and [`functional`] have, and uses this stream only to
-//! become another format.
+//! become another format, or to come from one.
 
 mod format;
 pub(crate) mod functional;

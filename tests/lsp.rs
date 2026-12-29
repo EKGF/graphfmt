@@ -894,8 +894,13 @@ async fn the_server_tells_the_targets_of_a_document() {
     let rdf_xml = json!({
         "syntax": "rdf-xml", "name": "RDF/XML", "languages": ["xml"],
     });
+    let json_ld = json!({
+        "syntax": "json-ld", "name": "JSON-LD",
+        "languages": ["jsonld", "json"],
+    });
     for (name, language, from) in [
         ("file:///a.ttl", "turtle", Some(&turtle)),
+        ("file:///a.jsonld", "jsonld", Some(&json_ld)),
         ("file:///a.xml", "xml", Some(&rdf_xml)),
         ("file:///a.html", "html", None),
         (UNTITLED, "html", None),
@@ -903,7 +908,7 @@ async fn the_server_tells_the_targets_of_a_document() {
         let params = json!({ "uri": name, "languageId": language });
         let targets = editor.ask("graphfmt/targets", params).await.unwrap();
         let targets = targets.as_array().unwrap();
-        for target in [&turtle, &rdf_xml] {
+        for target in [&turtle, &rdf_xml, &json_ld] {
             let is_offered = targets.contains(target);
             assert_eq!(is_offered, Some(target) != from, "{name}");
         }
@@ -937,6 +942,7 @@ async fn a_conversion_agrees_with_the_command() {
         ("d.html", page, "turtle", "d-new.ttl"),
         ("e.jsonld", JSON_LD, "turtle", "e-new.ttl"),
         ("f.owl", TURTLE, "rdf-xml", "f-new.rdf"),
+        ("g.ttl", unnamed, "json-ld", "g-new.jsonld"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let made = editor.ask("graphfmt/convert", params).await.unwrap();
@@ -1005,7 +1011,7 @@ async fn a_conversion_that_fails_says_why() {
             -32803,
             "\"b\"",
         ),
-        ("a.ttl", "", "json-ld", -32602, "'json-ld'"),
+        ("a.jsonld", "{}", "json-ld", -32803, "shape"),
     ] {
         let params = conversion(&uri(&folder, name), text, syntax);
         let error = editor.ask("graphfmt/convert", params).await.unwrap_err();

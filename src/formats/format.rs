@@ -37,7 +37,7 @@ pub(crate) struct Format {
     /// Whether graphfmt can write it, and not only read it.
     pub(crate) is_writable:         bool,
     /// Whether it can become another format, and come from one if it is
-    /// writable.
+    /// writable, and what its own layout is.
     pub(crate) conversions:         Conversions,
 }
 
@@ -45,8 +45,8 @@ pub(crate) struct Format {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Conversions {
     Offered,
-    /// For now only to another format.
-    From,
+    /// It can, but formatting it keeps the shape of the author.
+    OwnLayout,
     /// The format holds more than RDF, and is only formatted.
     None,
 }
@@ -87,13 +87,18 @@ impl Format {
 
     /// Whether another format can become this one.
     pub(crate) const fn is_target(&self) -> bool {
-        matches!(self.conversions, Conversions::Offered) && self.is_writable
+        self.is_convertible() && self.is_writable
     }
 
     /// Whether it has a layout of its own, in the order of the author, and not
     /// canonical form 1.
     pub(crate) const fn has_own_layout(&self) -> bool {
         !matches!(self.conversions, Conversions::Offered)
+    }
+
+    /// Whether graphfmt formats it in canonical form 1.
+    pub(crate) const fn has_form_1(&self) -> bool {
+        self.is_writable && !self.has_own_layout()
     }
 
     /// Whether the address of the document counts.
@@ -124,11 +129,16 @@ impl Syntax {
     pub(crate) fn refuse_conversion(
         (from, to): (Self, Self),
     ) -> Result<(), FormatError> {
-        if !from.format().is_convertible() {
-            return Err(FormatError::unconvertible(from));
+        for syntax in [from, to] {
+            if !syntax.format().is_convertible() {
+                return Err(FormatError::unconvertible(syntax));
+            }
         }
         if !to.format().is_target() {
-            return Err(FormatError::unconvertible(to));
+            return Err(FormatError::ReadOnly(to));
+        }
+        if from == to && to.format().has_own_layout() {
+            return Err(FormatError::KeepsShape(to));
         }
         Ok(())
     }

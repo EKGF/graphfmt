@@ -123,7 +123,11 @@ impl Settings {
         syntaxes: (Syntax, Syntax),
         base: Option<DocumentBase>,
     ) -> Layout {
-        Layout::Canonical { syntaxes, options: self.options(base) }
+        Layout::Canonical {
+            syntaxes,
+            options: self.options(base),
+            replaces_source: false,
+        }
     }
 
     const fn options(self, base: Option<DocumentBase>) -> CanonicalOptions {
