@@ -18,9 +18,10 @@ use {
         ProjectPrefixes,
         Syntax,
         formats::{
-            functional::{FunctionalFormatter, FunctionalOptions},
+            functional::FunctionalFormatter,
             jsonld::JsonLdFormatter,
             n3::{N3Formatter, N3Options},
+            ontology::OntologyOptions,
         },
     },
     async_fs_io::AsyncFile,
@@ -51,7 +52,7 @@ pub(crate) enum Layout {
         needs_keyword: bool,
     },
     /// The functional-style syntax of OWL, with the axioms in canonical order.
-    Functional(FunctionalOptions),
+    Functional(OntologyOptions),
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -225,7 +226,7 @@ impl Layout {
                 return Ok(Self::JsonLd { needs_keyword });
             }
             if from == Syntax::OwlFunctional {
-                return Ok(Self::Functional(FunctionalOptions {
+                return Ok(Self::Functional(OntologyOptions {
                     comments:   options.comments,
                     precedence: options.precedence,
                 }));

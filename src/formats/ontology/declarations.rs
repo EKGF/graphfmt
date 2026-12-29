@@ -11,20 +11,22 @@ use {
     },
     iri_rfc3987::Iri,
     owl_canonical_form::PartComments,
-    owl_functional_codec::Comment,
+    owl_structural_model::Comment,
     std::collections::BTreeMap,
 };
 
 /// The declarations of prefixes, and the comments at the top. The names and
 /// their number are limited by the reader.
-pub(super) struct Declarations {
+pub(in crate::formats) struct Declarations {
     // bounded: by the number of prefixes that the reader allows.
-    prefixes:         Vec<Declaration>,
+    prefixes:                     Vec<Declaration>,
     /// Above everything.
     // bounded: by the limit of the reader, and `limit` more bytes.
-    pub(super) start: Vec<Comment>,
-    bytes:            usize,
-    limit:            usize,
+    pub(in crate::formats) start: Vec<Comment>,
+    bytes:                        usize,
+    limit:                        usize,
+    /// Those that every document has.
+    standard:                     &'static [StandardPrefix],
 }
 
 struct Declaration {
@@ -34,17 +36,22 @@ struct Declaration {
 }
 
 impl Declarations {
-    /// With at most `limit` bytes of comments on prefixes.
-    pub(super) const fn new(limit: usize) -> Self {
+    /// With at most `limit` bytes of comments on prefixes. The prefixes in
+    /// `standard` are never declared.
+    pub(in crate::formats) const fn new(
+        limit: usize,
+        standard: &'static [StandardPrefix],
+    ) -> Self {
         Self {
             prefixes: Vec::new(),
             start: Vec::new(),
             bytes: 0,
             limit,
+            standard,
         }
     }
 
-    pub(super) fn add(
+    pub(in crate::formats) fn add(
         &mut self,
         name: String,
         namespace: Iri<String>,
@@ -57,7 +64,7 @@ impl Declarations {
         }
         // Every document has these, and OWL 2 forbids to declare them. Many
         // programs do so anyway. The reader allows only their own namespaces.
-        if StandardPrefix::OWL2.iter().any(|it| it.label() == name) {
+        if self.standard.iter().any(|it| it.label() == name) {
             self.release(comments);
         } else {
             self.prefixes
@@ -73,7 +80,7 @@ impl Declarations {
     }
 
     /// The prefixes that the document declares.
-    pub(super) fn bindings(&self) -> Vec<PrefixBinding> {
+    pub(in crate::formats) fn bindings(&self) -> Vec<PrefixBinding> {
         let bindings = self.prefixes.iter().map(|it| {
             let label = PrefixLabel::try_new(it.name.clone())
                 .expect("the reader accepts no other prefix");
@@ -84,7 +91,7 @@ impl Declarations {
 
     /// Declare the prefixes of `resolution`, and no others. A comment stays
     /// with its namespace, also if that gets another prefix.
-    pub(super) fn choose(&mut self, resolution: &PrefixResolution) {
+    pub(in crate::formats) fn choose(&mut self, resolution: &PrefixResolution) {
         // bounded: by the names that the new document may have.
         let mut chosen: BTreeMap<&str, Declaration> = resolution
             .prefixes()
@@ -113,7 +120,9 @@ impl Declarations {
     }
 
     /// The declarations by their names, without the comments at the top.
-    pub(super) fn sorted(self) -> impl Iterator<Item = (Item, PartComments)> {
+    pub(in crate::formats) fn sorted(
+        self,
+    ) -> impl Iterator<Item = (Item, PartComments)> {
         let mut prefixes = self.prefixes;
         prefixes.sort_unstable_by(|left, right| left.name.cmp(&right.name));
         prefixes.into_iter().map(|it| {

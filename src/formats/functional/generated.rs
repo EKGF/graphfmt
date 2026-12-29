@@ -1,6 +1,9 @@
-//! [`GeneratedComments`] — the comments that the OWL API writes itself.
+//! [`OwlApiComments`] — the comments that the OWL API writes itself.
 
-use {crate::LeftOutComments, owl_functional_codec::Comment};
+use {
+    crate::{LeftOutComments, formats::ontology::GeneratedComments},
+    owl_functional_codec::Comment,
+};
 
 /// Recognizes the comments that the OWL API, and so Protégé and ROBOT, write
 /// into every document in this syntax. They say nothing that the axioms do not
@@ -12,11 +15,11 @@ use {crate::LeftOutComments, owl_functional_codec::Comment};
 ///
 /// Only their exact shapes count, as the source code of versions 4 and 5 has
 /// them. An empty line follows each of them.
-pub(super) struct GeneratedComments {
+pub(crate) struct OwlApiComments {
     left_out: LeftOutComments,
 }
 
-impl GeneratedComments {
+impl OwlApiComments {
     const KINDS: [&str; 6] = [
         "Annotation Property",
         "Class",
@@ -35,32 +38,6 @@ impl GeneratedComments {
         "Named Individuals",
         "Object Properties",
     ];
-
-    pub(super) const fn new() -> Self {
-        Self { left_out: LeftOutComments::NONE }
-    }
-
-    /// Those that were left out.
-    pub(super) const fn left_out(&self) -> LeftOutComments { self.left_out }
-
-    /// Leave them out of the comments above one axiom.
-    pub(super) fn sift(&mut self, comments: &mut Vec<Comment>) {
-        let mut kept = Vec::with_capacity(comments.len());
-        let mut rest = comments.as_slice();
-        while let Some((first, others)) = rest.split_first() {
-            let count = Self::generated(rest);
-            if count == 0 {
-                kept.push(first.clone());
-                rest = others;
-                continue;
-            }
-            for comment in &rest[..count] {
-                self.left_out.add_at(comment.position());
-            }
-            rest = &rest[count..];
-        }
-        *comments = kept;
-    }
 
     /// How many of the first `comments` were generated together.
     fn generated(comments: &[Comment]) -> usize {
@@ -114,5 +91,31 @@ impl GeneratedComments {
             entity
                 .split_once(" (")
                 .is_some_and(|(name, _)| is_name(name))
+    }
+}
+
+impl Default for OwlApiComments {
+    fn default() -> Self { Self { left_out: LeftOutComments::NONE } }
+}
+
+impl GeneratedComments for OwlApiComments {
+    fn left_out(&self) -> LeftOutComments { self.left_out }
+
+    fn sift(&mut self, comments: &mut Vec<Comment>) {
+        let mut kept = Vec::with_capacity(comments.len());
+        let mut rest = comments.as_slice();
+        while let Some((first, others)) = rest.split_first() {
+            let count = Self::generated(rest);
+            if count == 0 {
+                kept.push(first.clone());
+                rest = others;
+                continue;
+            }
+            for comment in &rest[..count] {
+                self.left_out.add_at(comment.position());
+            }
+            rest = &rest[count..];
+        }
+        *comments = kept;
     }
 }

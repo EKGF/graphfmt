@@ -1,13 +1,13 @@
-//! [`FunctionalFormatter`] — formats the functional-style syntax of OWL 2.
+//! [`OntologyFormatter`] — formats an ontology in any syntax of OWL 2.
 
 use {
     super::{
         declarations::Declarations,
         digest::Digest,
         entry::Item,
-        generated::GeneratedComments,
         intake::Intake,
         printer::{Printed, Printer},
+        syntax::{GeneratedComments, OntologySyntax},
     },
     crate::{
         Comments,
@@ -19,7 +19,6 @@ use {
         NamespacesSurvey,
         PrefixPrecedence,
         ProjectPrefixes,
-        Syntax,
         formats::store::Store,
         prefixes::{ChosenPrefixes, PrefixCollector},
         tool::Reporter,
@@ -33,25 +32,29 @@ use {
         OrderingStage,
         PartComments,
     },
-    owl_functional_codec::{Comment, ReadError},
+    owl_structural_model::Comment,
     sort_governor::SorterHandle,
-    std::path::{Path, PathBuf},
+    std::{
+        marker::PhantomData,
+        path::{Path, PathBuf},
+    },
     tokio::io::AsyncRead,
 };
 
-/// What a caller can choose about this syntax.
+/// What a caller can choose about the syntaxes of OWL 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct FunctionalOptions {
+pub(crate) struct OntologyOptions {
     pub(crate) comments:   Comments,
     pub(crate) precedence: PrefixPrecedence,
 }
 
-/// Formats an ontology in functional-style syntax.
-pub(crate) struct FunctionalFormatter {
+/// Formats an ontology in the syntax `S`.
+pub(crate) struct OntologyFormatter<S> {
     sorter:  SorterHandle,
     scratch: PathBuf,
     budget:  FormatBudget,
     limits:  OrderingLimits,
+    syntax:  PhantomData<S>,
 }
 
 /// Sees the names in the parts of an ontology.
@@ -91,7 +94,7 @@ impl Names {
     }
 }
 
-impl FunctionalFormatter {
+impl<S: OntologySyntax> OntologyFormatter<S> {
     /// The text that may wait before it is stored.
     const TEXT_BYTES: usize = 64 * 1024;
 
@@ -102,7 +105,13 @@ impl FunctionalFormatter {
         budget: FormatBudget,
     ) -> Self {
         let limits = OrderingLimits::default();
-        Self { sorter, scratch, budget, limits }
+        Self {
+            sorter,
+            scratch,
+            budget,
+            limits,
+            syntax: PhantomData,
+        }
     }
 
     /// Write the document in `source` to `sink`. Nothing is written before it
@@ -112,7 +121,7 @@ impl FunctionalFormatter {
         &self,
         source: impl AsyncRead + Unpin + Send,
         project: &ProjectPrefixes,
-        options: FunctionalOptions,
+        options: OntologyOptions,
         reporter: &mut impl Reporter,
         sink: &mut impl DocumentSink,
     ) -> Result<bool, FormatError> {
@@ -178,11 +187,19 @@ impl FunctionalFormatter {
         Ok(is_doubtful)
     }
 
+    fn intake<R: AsyncRead + Unpin + Send>(
+        &self,
+        source: R,
+        keeps_comments: bool,
+    ) -> Intake<S::Reader<R>> {
+        let reader = S::reader(source, &self.budget, keeps_comments);
+        Intake::new(reader, &self.budget)
+    }
+
     async fn names(&self) -> Result<Names, FormatError> {
         let limit = self.budget.name_bytes();
-        let syntax = Syntax::OwlFunctional;
         Ok(Names {
-            prefixes: PrefixCollector::open(&self.sorter, limit, syntax)
+            prefixes: PrefixCollector::open(&self.sorter, limit, S::SYNTAX)
                 .await?,
             limits:   self.limits,
             ontology: None,
@@ -198,8 +215,8 @@ impl FunctionalFormatter {
         project: &ProjectPrefixes,
         survey: &mut NamespacesSurvey,
     ) -> Result<(), FormatError> {
-        let mut intake = Intake::new(source, &self.budget, false);
-        let mut declarations = Declarations::new(0);
+        let mut intake = self.intake(source, false);
+        let mut declarations = Declarations::new(0, S::STANDARD);
         let mut names = self.names().await?;
         while let Some(entry) = intake.next().await? {
             match entry.item {
@@ -220,17 +237,17 @@ impl FunctionalFormatter {
         &self,
         source: impl AsyncRead + Unpin + Send,
         project: &ProjectPrefixes,
-        options: FunctionalOptions,
+        options: OntologyOptions,
     ) -> Result<Arranged, FormatError> {
-        let FunctionalOptions { comments, precedence } = options;
+        let OntologyOptions { comments, precedence } = options;
         let keeps_comments = comments != Comments::Remove;
         let limit = self.budget.comment_bytes().get();
-        let mut intake = Intake::new(source, &self.budget, keeps_comments);
+        let mut intake = self.intake(source, keeps_comments);
         let mut stage = OrderingStage::open(&self.sorter, self.limits).await?;
-        let mut declarations = Declarations::new(limit);
+        let mut declarations = Declarations::new(limit, S::STANDARD);
         let mut names = self.names().await?;
         let mut above_end = PartComments::default();
-        let mut generated = GeneratedComments::new();
+        let mut generated = S::Generated::default();
         let mut parts = 0;
         let mut directed = DirectedComments::NONE;
         let mut look_at = |comments: &[Comment]| {
@@ -289,10 +306,11 @@ impl FunctionalFormatter {
         &self,
         arranged: &mut Arranged,
     ) -> Result<(Store, Printed), FormatError> {
-        let none = Declarations::new(0);
+        let none = Declarations::new(0, S::STANDARD);
         let declarations = std::mem::replace(&mut arranged.declarations, none);
         let (text, rest) = tokio::io::duplex(Self::TEXT_BYTES);
-        let printer = Printer::new(text, &self.budget, self.limits);
+        let writer = S::writer(text, &self.budget);
+        let printer = Printer::new(writer, self.limits);
         // The printer drops its end when it is done or fails.
         let printing = printer.print(
             declarations,
@@ -300,9 +318,7 @@ impl FunctionalFormatter {
             std::mem::take(&mut arranged.above_end),
             &arranged.below,
         );
-        let storing = Store::filled(&self.scratch, rest, |error| {
-            ReadError::Io(error).into()
-        });
+        let storing = Store::filled(&self.scratch, rest, S::unreadable);
         let (outcome, stored) = tokio::join!(printing, storing);
         // If the store fails, the printer fails too, but it cannot tell why.
         let stored = stored?;
@@ -314,8 +330,7 @@ impl FunctionalFormatter {
         &self,
         document: &mut Store,
     ) -> Result<blake3::Hash, FormatError> {
-        let mut intake =
-            Intake::new(document.read().await?, &self.budget, true);
+        let mut intake = self.intake(document.read().await?, true);
         let mut digest = Digest::new(self.limits);
         while let Some(entry) = intake.next().await? {
             for comment in intake.take_start() {
@@ -341,7 +356,7 @@ impl FunctionalFormatter {
         directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let keeps_comments = comments != Comments::Remove;
-        let mut intake = Intake::new(source, &self.budget, keeps_comments);
+        let mut intake = self.intake(source, keeps_comments);
         loop {
             let mut entry = intake.next().await;
             let mut comments = intake.take_rest();

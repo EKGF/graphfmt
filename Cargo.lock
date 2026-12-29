@@ -542,6 +542,7 @@ dependencies = [
  "iri-rfc3987",
  "owl-canonical-form",
  "owl-functional-codec",
+ "owl-structural-model",
  "rdf-canonical-form",
  "rdf-jsonld-codec",
  "rdf-line-codec",

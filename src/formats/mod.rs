@@ -27,12 +27,16 @@
 //! its own beside [`Layout::Canonical`](crate::tool::Layout), as `--fibo` and
 //! [`n3`], [`jsonld`] and [`functional`] have, and uses this stream only to
 //! become another format, or to come from one.
+//!
+//! A syntax of OWL 2 shares its layout with the others. It implements
+//! [`OntologySyntax`](ontology::OntologySyntax), as [`functional`] does.
 
 mod format;
 pub(crate) mod functional;
 pub(crate) mod jsonld;
 pub(crate) mod lines;
 pub(crate) mod n3;
+pub(crate) mod ontology;
 mod output;
 pub(crate) mod rdf_xml;
 pub(crate) mod rdfa;

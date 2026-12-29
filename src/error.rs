@@ -8,7 +8,7 @@ use {
         Omissions,
         SourceError,
         Syntax,
-        formats::{ContextError, UnmappedNames, functional},
+        formats::{ContextError, UnmappedNames, ontology},
     },
     async_fs_io::FsError,
     owl_canonical_form::OrderingError as AxiomOrderingError,
@@ -323,7 +323,7 @@ impl FormatError {
             Self::NoBase { .. } |
             Self::NoJsonLd |
             Self::Content(_) => ExitCode::Parse,
-            Self::AxiomOrder(error) => functional::order_exit_code(error),
+            Self::AxiomOrder(error) => ontology::exit_code(error),
             Self::ReadOnly(_) |
             Self::NoGraph(_) |
             Self::OnlyFormatted(_) |

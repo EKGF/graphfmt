@@ -1,0 +1,84 @@
+//! [`OntologySyntax`] — what one syntax of OWL 2 does in its own way.
+
+use {
+    super::entry::Item,
+    crate::{FormatBudget, FormatError, LeftOutComments, SourceError, Syntax},
+    iri_namespace::StandardPrefix,
+    owl_structural_model::{Comment, CommentPlace, EventComments},
+    rdf_structural_model::DocumentPosition,
+    std::io,
+    tokio::io::{AsyncRead, AsyncWrite},
+};
+
+/// A syntax of OWL 2, with its reader and its writer.
+pub(crate) trait OntologySyntax {
+    const SYNTAX: Syntax;
+    /// The prefixes that every document has without declaring them.
+    const STANDARD: &'static [StandardPrefix];
+
+    type Generated: GeneratedComments;
+    type Reader<R: AsyncRead + Unpin + Send>: OntologyReader;
+    type Writer<W: AsyncWrite + Unpin + Send>: OntologyWriter;
+
+    /// Read `source`. Anonymous individuals have the scope that the ordering
+    /// stage gives them, so that a new document can be compared with what was
+    /// written.
+    fn reader<R: AsyncRead + Unpin + Send>(
+        source: R,
+        budget: &FormatBudget,
+        keeps_comments: bool,
+    ) -> Self::Reader<R>;
+
+    fn writer<W: AsyncWrite + Unpin + Send>(
+        sink: W,
+        budget: &FormatBudget,
+    ) -> Self::Writer<W>;
+
+    /// The error of a document that cannot be read.
+    fn unreadable(error: io::Error) -> SourceError;
+}
+
+/// Reads the prefixes and the parts of a document one by one.
+pub(crate) trait OntologyReader: Send {
+    /// The next one, with its place in the source. The last is [`Item::End`].
+    fn next(
+        &mut self,
+    ) -> impl Future<
+        Output = Result<Option<(Item, DocumentPosition)>, FormatError>,
+    > + Send;
+
+    /// The comments that were read since the last call. Their places count
+    /// what [`Self::next`] returned.
+    fn take_comments(&mut self) -> Vec<(CommentPlace, Comment)>;
+
+    /// The number of comments that were read, kept or not.
+    fn comments(&self) -> u64;
+}
+
+/// Writes the prefixes and the parts of a document one by one.
+pub(crate) trait OntologyWriter: Send {
+    fn write(
+        &mut self,
+        item: Item,
+        comments: EventComments<'_>,
+    ) -> impl Future<Output = Result<(), FormatError>> + Send;
+
+    fn write_empty_line(
+        &mut self,
+    ) -> impl Future<Output = Result<(), FormatError>> + Send;
+
+    /// Write comments that belong to no part.
+    fn write_comments(
+        &mut self,
+        comments: &[Comment],
+    ) -> impl Future<Output = Result<(), FormatError>> + Send;
+}
+
+/// Recognizes comments that a program wrote.
+pub(crate) trait GeneratedComments: Default + Send {
+    /// Leave them out of the comments above one part.
+    fn sift(&mut self, comments: &mut Vec<Comment>);
+
+    /// Those that were left out.
+    fn left_out(&self) -> LeftOutComments;
+}

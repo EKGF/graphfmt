@@ -2,7 +2,6 @@
 
 use {
     crate::{ExitCode, FormatError},
-    owl_canonical_form::OrderingError,
     owl_functional_codec::ReadError,
     rdf_structural_model::DocumentPosition,
 };
@@ -45,14 +44,5 @@ pub(crate) const fn exit_code(error: &ReadError) -> ExitCode {
         ReadError::EventLimit { .. } |
         ReadError::CommentLimit { .. } => ExitCode::Budget,
         _ => ExitCode::Parse,
-    }
-}
-
-/// The exit code for an error of the ordering stage.
-pub(crate) const fn order_exit_code(error: &OrderingError) -> ExitCode {
-    match error {
-        error if error.is_budget() => ExitCode::Budget,
-        OrderingError::Sort(_) => ExitCode::Io,
-        _ => ExitCode::Form,
     }
 }
