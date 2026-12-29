@@ -1,16 +1,17 @@
 //! Reads the RDFa in a web page.
 
 use {
+    super::error::failure,
     crate::{
+        FormatBudget,
         FormatError,
         Omissions,
-        SourceError,
         SourceRemark,
         formats::{ReadSettings, Reader},
     },
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, DocumentPlace},
-    rdf_rdfa_codec::{HtmlReader, XhtmlReader},
+    rdf_rdfa_codec::{CharacterEncoding, HtmlReader, XhtmlReader},
     rdf_structural_model::{DatasetItem, GraphName, Quad},
     tokio::io::AsyncRead,
 };
@@ -64,6 +65,18 @@ impl<R: AsyncRead + Unpin + Send> RdfaReader<R> {
     }
 }
 
+/// The encoding that a page in HTML is read in, which its start tells. `None`
+/// if it cannot be read.
+pub(crate) async fn html_encoding(
+    source: impl AsyncRead + Unpin,
+) -> Option<CharacterEncoding> {
+    let config = FormatBudget::default().rdfa_reader(None);
+    let mut reader = HtmlReader::new(source, &config);
+    // It is known from then on, also after an error.
+    let _ = reader.next().await;
+    reader.encoding()
+}
+
 impl<R: AsyncRead + Unpin + Send> Reader for RdfaReader<R> {
     async fn next(&mut self) -> Result<Option<DatasetItem>, FormatError> {
         match each!(&mut self.page, reader => reader.next().await) {
@@ -74,13 +87,9 @@ impl<R: AsyncRead + Unpin + Send> Reader for RdfaReader<R> {
                 }))
             },
             Err(error) => {
-                Err(FormatError::Read {
-                    error:    SourceError::Rdfa(error),
-                    position: each!(
-                        &self.page,
-                        reader => reader.error_position()
-                    ),
-                })
+                let position =
+                    each!(&self.page, reader => reader.error_position());
+                Err(failure(error, position))
             },
         }
     }

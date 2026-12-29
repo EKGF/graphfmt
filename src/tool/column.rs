@@ -1,10 +1,10 @@
 //! [`Place`] — line and column of an error.
 
 use {
-    crate::Syntax,
+    crate::{Syntax, formats::rdfa},
     async_fs_io::{AsyncFile, FsError},
     rdf_xml_codec::DocumentPosition,
-    std::{fmt, num::NonZeroU64},
+    std::{fmt, io::SeekFrom, num::NonZeroU64},
     tokio::io::ReadBuf,
     xml_input::{CharacterEncoding, ReadError, Utf8Source},
 };
@@ -26,10 +26,23 @@ impl Place {
         syntax: Syntax,
         position: DocumentPosition,
     ) -> Result<Self, FsError> {
-        source.seek(std::io::SeekFrom::Start(0)).await?;
+        source.seek(SeekFrom::Start(0)).await?;
+        let encoding = match syntax {
+            // As their XML declaration says.
+            Syntax::RdfXml | Syntax::Xhtml => None,
+            Syntax::Html => {
+                let encoding = rdfa::html_encoding(&mut *source).await;
+                source.seek(SeekFrom::Start(0)).await?;
+                // By its name, because that codec can have another version of
+                // xml-input, with a type of its own.
+                let known = encoding.and_then(|it| it.name().parse().ok());
+                Some(known.unwrap_or(CharacterEncoding::UTF_8))
+            },
+            _ => Some(CharacterEncoding::UTF_8),
+        };
         let mut text = Utf8Source::new(source, position.byte_offset());
-        if syntax != Syntax::RdfXml {
-            text = text.with_encoding(CharacterEncoding::UTF_8);
+        if let Some(encoding) = encoding {
+            text = text.with_encoding(encoding);
         }
         let mut column = 1;
         let mut buffer = vec![0; Self::PART];

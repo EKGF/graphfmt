@@ -19,7 +19,11 @@ use {
         ReadOptions,
     },
     rdf_n3_codec::{N3TokenReader, RelativeIris},
-    rdf_rdfa_codec::{ByteLimit, Config as RdfaConfig},
+    rdf_rdfa_codec::{
+        ByteLimit,
+        CharacterEncoding as PageEncoding,
+        Config as RdfaConfig,
+    },
     rdf_turtle_codec::{RdfVersion, ReadLimits, TurtleReader},
     rdf_xml_codec::{
         CharacterEncoding,
@@ -83,9 +87,9 @@ impl FormatBudget {
     }
 
     /// For documents that are text already, such as those of an editor or the
-    /// bytes of a `String`. Their XML declaration can still name the encoding
-    /// of the file, and decoding them again would give other characters without
-    /// an error.
+    /// bytes of a `String`. Their XML declaration, or the `<meta>` of a web
+    /// page, can still name the encoding of the file, and decoding them again
+    /// would give other characters without an error.
     #[must_use]
     pub const fn for_text(mut self) -> Self {
         self.is_decoded = true;
@@ -275,10 +279,15 @@ impl FormatBudget {
             Some(base) => RdfaConfig::new(base.as_iri().clone(), length, depth),
             None => RdfaConfig::without_base(length, depth),
         };
-        config
+        let config = config
             .with_blank_node_scope(Self::scope())
             .with_declared_prefixes(self.name_bytes)
-            .with_element_limit(self.event_bytes)
+            .with_element_limit(self.event_bytes);
+        if self.is_decoded {
+            config.with_encoding(PageEncoding::UTF_8)
+        } else {
+            config
+        }
     }
 
     /// The scope of the blank nodes of a document. They do not leave it.
