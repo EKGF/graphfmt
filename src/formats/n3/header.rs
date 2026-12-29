@@ -32,12 +32,20 @@ struct Remark {
     is_apart: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 struct Entry {
     declaration: Declaration,
     above:       Vec<String>,
     /// The comment at the end of its line.
     beside:      Option<String>,
+}
+
+impl Entry {
+    fn says_as(&self, other: &Self) -> bool {
+        self.declaration.says_as(&other.declaration) &&
+            self.above == other.above &&
+            self.beside == other.beside
+    }
 }
 
 impl Header {
@@ -139,7 +147,12 @@ impl Header {
 
     /// Whether both say the same.
     pub(super) fn says_as(&self, other: &Self) -> bool {
-        self.top == other.top && self.declarations == other.declarations
+        self.top == other.top &&
+            self.declarations.len() == other.declarations.len() &&
+            self.declarations
+                .iter()
+                .zip(&other.declarations)
+                .all(|(one, other)| one.says_as(other))
     }
 
     /// The text, without a line break at its end.

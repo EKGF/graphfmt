@@ -17,6 +17,7 @@ use {
 /// - white space;
 /// - a `;` with nothing behind it, and the period behind the last statement of
 ///   a formula, which mean nothing;
+/// - whether a character of a string or an IRI is written as a code;
 /// - on which side of a separator a comment stands.
 pub(super) struct Proof<'a, A, B> {
     before: Reading<'a, A>,

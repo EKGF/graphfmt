@@ -10,7 +10,8 @@ use {
     tokio::io::AsyncRead,
 };
 
-/// Looks at pieces before they are written.
+/// Looks at pieces before they are written, with their codes, which count for
+/// the length of a line.
 pub(super) struct Ahead<'a, R> {
     source:   Split<'a, R>,
     // bounded: `WINDOW` bytes, and three pieces.
@@ -34,7 +35,10 @@ impl<'a, R: AsyncRead + Unpin + Send> Ahead<'a, R> {
     ) -> Result<Option<&Piece>, FormatError> {
         while self.held.len() <= index && self.has_more {
             match self.source.next().await? {
-                Some(piece) => self.held.push_back(piece),
+                Some(mut piece) => {
+                    piece.write_codes();
+                    self.held.push_back(piece);
+                },
                 None => self.has_more = false,
             }
         }

@@ -25,8 +25,9 @@
 - **Invisible characters are written as codes.** Text copied from a web page can have a
   zero-width space, or a character that shows a line in another order than it is written. In
   RDF/XML it is now `Standing&#x200B;desk`, and in Turtle and TriG `Standing\u200Bdesk`, in
-  strings and in IRIs. The value stays the same. In strings, control characters, line
-  separators and the byte order mark were written that way already. See
+  strings and in IRIs. Notation3 has these codes too. The value stays the same. In
+  strings of Turtle and TriG, control characters, line separators and the byte order mark were
+  written that way already. See
   [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#invisible-characters).
 - **A warning for comments that can look different from what they say**, because a character
   such as U+202E changes the direction of the text. The comment stays as it is.

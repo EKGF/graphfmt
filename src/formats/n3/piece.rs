@@ -1,9 +1,15 @@
 //! [`Piece`] — a token that can wait.
 
 use {
-    super::{declaration::Declaration, meaning::Meaning},
+    super::{
+        codes::Codes,
+        declaration::Declaration,
+        meaning::Meaning,
+        value::Value,
+    },
     rdf_n3_codec::{Bracket, Keyword, LineGap, Token, TokenKind, TokenRole},
     rdf_structural_model::DocumentPosition,
+    std::borrow::Cow,
 };
 
 /// A token that can wait for others, or a whole declaration.
@@ -104,16 +110,40 @@ impl Piece {
     /// The text of a comment, without white space at its end.
     pub(super) fn comment_text(&self) -> &str { self.text.trim_end() }
 
-    /// Whether both say the same. White space does not count.
+    /// Whether this is a string or an IRI, which can have codes.
+    fn has_value(&self) -> bool {
+        self.kind == PieceKind::Term && self.text.starts_with(['<', '"', '\''])
+    }
+
+    /// Write characters that nobody sees as codes.
+    pub(super) fn write_codes(&mut self) {
+        if self.has_value() &&
+            let Cow::Owned(text) = Codes::write(&self.text)
+        {
+            self.text = text;
+        }
+    }
+
+    /// Whether both say the same. White space does not count, and neither
+    /// does whether a character of a string or an IRI is written as a code.
     pub(super) fn says_as(&self, other: &Self) -> bool {
         let is_same_text = if self.is_comment() {
             other.is_comment() && self.comment_text() == other.comment_text()
         } else {
-            self.kind == other.kind && self.text == other.text
+            self.kind == other.kind &&
+                (self.text == other.text ||
+                    self.has_value() &&
+                        Value::new(&self.text)
+                            .says_as(Value::new(&other.text)))
+        };
+        let is_same_declaration = match (&self.declaration, &other.declaration)
+        {
+            (Some(one), Some(other)) => one.says_as(other),
+            (one, other) => one.is_none() && other.is_none(),
         };
         is_same_text &&
             self.meaning == other.meaning &&
-            self.declaration == other.declaration &&
+            is_same_declaration &&
             self.depth == other.depth
     }
 }

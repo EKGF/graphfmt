@@ -196,8 +196,10 @@ strings and for IRIs. These characters are written as codes:
   ```
 
 - **N-Triples and N-Quads** follow the canonical form of the W3C, which has a list of its own.
+- **Notation3** has codes in strings and in IRIs too. Tabs, line breaks and the codes that
+  are there already stay as you wrote them. A name such as `ex:desk` cannot have codes, so its
+  characters stay.
 - **JSON-LD** has codes such as `\u200B`, [in names and in the context too](json-ld.md#characters-that-nobody-sees).
-- **Notation3** keeps the form that you gave each value.
 
 ## Comments
 

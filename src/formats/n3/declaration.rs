@@ -2,7 +2,7 @@
 //! base or a prefix.
 
 use {
-    super::{meaning::Meaning, renames::Renames},
+    super::{codes::Codes, meaning::Meaning, renames::Renames, value::Value},
     iri_namespace::PrefixLabel,
     iri_rfc3987::Iri,
     std::cmp::Ordering,
@@ -17,7 +17,7 @@ pub(super) enum Topic {
 }
 
 /// A version, a base or a prefix that a document declares.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub(super) struct Declaration {
     topic:   Topic,
     /// The IRI with its angle brackets, or the version with its quotes, as it
@@ -59,10 +59,17 @@ impl Declaration {
 
     /// Whether what it stands for depends on the base.
     pub(super) fn is_relative(&self) -> bool {
-        let iri = self.value.trim_start_matches('<').trim_end_matches('>');
-        // With an escape in it this can be wrong. Then a declaration stays
-        // where it is without need.
+        // Codes are no part of the grammar of IRIs.
+        let value = Value::new(&self.value).decoded();
+        let iri = value.trim_start_matches('<').trim_end_matches('>');
         !self.is_version() && Iri::parse(iri).is_err()
+    }
+
+    /// Whether both say the same. Characters can be written as codes.
+    pub(super) fn says_as(&self, other: &Self) -> bool {
+        self.topic == other.topic &&
+            self.meaning == other.meaning &&
+            Value::new(&self.value).says_as(Value::new(&other.value))
     }
 
     /// Whether both declare the same prefix for the same namespace.
@@ -85,12 +92,11 @@ impl Declaration {
 
     /// The form that every N3 reader knows. Some do not know `PREFIX`.
     pub(super) fn text(&self) -> String {
+        let value = Codes::write(&self.value);
         match &self.topic {
-            Topic::Version => format!("@version {} .", self.value),
-            Topic::Base => format!("@base {} .", self.value),
-            Topic::Prefix(label) => {
-                format!("@prefix {label}: {} .", self.value)
-            },
+            Topic::Version => format!("@version {value} ."),
+            Topic::Base => format!("@base {value} ."),
+            Topic::Prefix(label) => format!("@prefix {label}: {value} ."),
         }
     }
 }
