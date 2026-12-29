@@ -68,6 +68,23 @@ That one wins over `--base`. Relative links that are not in a statement do not m
 `--base` is for one page at a time. It works for the other formats too: see
 [Relative IRIs](usage.md#relative-iris).
 
+### Pages in another encoding
+
+graphfmt reads a page in the encoding that it names: an HTML page in
+`<meta charset="windows-1252">`, and an XHTML page in its first line. A page that names none
+is read as UTF-8. The new file is in UTF-8, with every character kept.
+
+A byte that is no character in that encoding is an error with its place:
+
+```text
+shop.html:12:31: error: invalid UTF-8 at line 12, byte 604
+```
+
+Often the page is then in windows-1252 and does not say so. Add
+`<meta charset="windows-1252">` at the start of its `<head>`, or save the page as UTF-8.
+
+In HTML, `ISO-8859-1` means windows-1252, as in browsers.
+
 ### What is not converted
 
 Only the graph is converted, not the text of the page or its comments. This works in one

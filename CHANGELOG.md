@@ -56,7 +56,8 @@
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the
   address of the page, which many pages need. graphfmt warns if the page has JSON-LD, which
-  it does not read, or no RDFa. See
+  it does not read, or no RDFa. Pages in windows-1252 and other encodings keep every
+  character, and a byte that is wrong in the encoding is an error with its place. See
   [Convert a file](https://ekgf.org/graphfmt/convert/#get-the-graph-of-a-web-page).
 - **Relative IRIs in files without a base.** `--base` also tells the address of a Turtle,
   TriG or RDF/XML file. Relative IRIs become full ones with it. Without a base they stay an error,

@@ -125,8 +125,10 @@ ontology.rdf: note: the file is in ISO-8859-1; graphfmt writes UTF-8
 ```
 
 `--check` lists such a file as one that would change. A byte that is no character in the
-encoding of the file is an error with its place, and the file stays as it is. All other
-formats are always in UTF-8.
+encoding of the file is an error with its place, and the file stays as it is.
+
+[Web pages](convert.md#pages-in-another-encoding) are read in their own encoding too. All
+other formats are always in UTF-8.
 
 ## Relative IRIs
 

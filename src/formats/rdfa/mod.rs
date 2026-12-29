@@ -7,7 +7,7 @@ mod reader;
 
 pub(crate) use {
     error::{exit_code, unresolved},
-    reader::RdfaReader,
+    reader::{RdfaReader, html_encoding},
 };
 pub(super) use {
     format::{HTML, XHTML},

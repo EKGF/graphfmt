@@ -101,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - A source is the bytes of a file, so RDF/XML is decoded from the encoding that its first
   line names. If your program has decoded the document already, for example because it is
   a `String`, give the formatter `FormatBudget::default().for_text()`. Else "é" can become
-  "Ã©" without an error.
+  "Ã©" without an error. Web pages name their encoding too, so the same goes for them.
   `remarks`, and `source_remarked` of a `ChangeObserver`, tell when the encoding changes.
 - `PrefixPrecedence::ProjectFirst` lets the `.namespaces` files
   [win over the document](namespaces.md#use-the-same-prefixes-everywhere). `renames` then
