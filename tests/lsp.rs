@@ -858,12 +858,28 @@ async fn more_requests_than_can_wait_are_refused() {
         let params = Editor::format_params(UNTITLED);
         ids.push(editor.request("textDocument/formatting", params).await);
     }
+    let busy = "too many requests are waiting";
     let error = editor.answer(ids[69]).await.unwrap_err();
-    assert!(error["message"].as_str().unwrap().contains("too many"));
+    assert_eq!(error["message"], busy);
     let document = json!({ "textDocument": { "uri": UNTITLED } });
     editor.tell("textDocument/didClose", document).await;
-    let error = editor.answer(ids[1]).await.unwrap_err();
-    assert_eq!(error["code"], -32801);
+    // Every request has an answer, also those that waited in vain. The last
+    // ones come after the close, and none may come after `shutdown`.
+    let mut refused = 1;
+    let mut outdated = 0;
+    for id in &ids[..69] {
+        match editor.answer(*id).await {
+            // It was done before the close.
+            Ok(edits) => assert!(edits.is_array(), "{edits}"),
+            Err(error) if error["message"] == busy => refused += 1,
+            Err(error) => {
+                assert_eq!(error["code"], -32801, "{error}");
+                outdated += 1;
+            },
+        }
+    }
+    assert!(refused <= 70 - 64, "{refused} are refused");
+    assert!(outdated > 0, "nothing was waiting");
     editor.quit().await;
 }
 
