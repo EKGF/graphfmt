@@ -11,7 +11,8 @@ use {
 };
 
 /// Finds the documents in a folder and the folders in it, in the order of
-/// their names: the files that end in `.ttl`, `.rdf` or `.owl`. The name
+/// their names: the files that end in `.ttl`, `.trig`, `.nt`, `.nq`, `.rdf`,
+/// `.owl` or `.ofn`. The name
 /// `.xml` does not tell whether a file is RDF, and most `.html` files have no
 /// RDFa, so those are not taken. An `.owl` file counts as RDF/XML here, but
 /// can have another content.
@@ -84,7 +85,7 @@ impl ProjectDocuments {
                 DirectoryEntryKind::Directory => found.push((path, None)),
                 DirectoryEntryKind::File => {
                     if let Some(syntax) = Syntax::of_graph(&path) &&
-                        syntax.format().has_form_1()
+                        syntax.is_surveyed()
                     {
                         found.push((path, Some(syntax)));
                     }

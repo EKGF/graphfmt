@@ -16,10 +16,18 @@ use {
         FormatBudget,
         FormatError,
         LeftOutComments,
+        NamespacesSurvey,
+        PrefixPrecedence,
+        ProjectPrefixes,
+        Syntax,
         formats::store::Store,
+        prefixes::{ChosenPrefixes, PrefixCollector},
         tool::Reporter,
     },
+    iri_namespace::{PrefixBinding, PrefixOrigin},
+    iri_rfc3987::Iri,
     owl_canonical_form::{
+        OntologyPart,
         OrderedOntology,
         OrderingLimits,
         OrderingStage,
@@ -27,9 +35,16 @@ use {
     },
     owl_functional_codec::{Comment, ReadError},
     sort_governor::SorterHandle,
-    std::path::PathBuf,
+    std::path::{Path, PathBuf},
     tokio::io::AsyncRead,
 };
+
+/// What a caller can choose about this syntax.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FunctionalOptions {
+    pub(crate) comments:   Comments,
+    pub(crate) precedence: PrefixPrecedence,
+}
 
 /// Formats an ontology in functional-style syntax.
 pub(crate) struct FunctionalFormatter {
@@ -39,9 +54,17 @@ pub(crate) struct FunctionalFormatter {
     limits:  OrderingLimits,
 }
 
+/// Sees the names in the parts of an ontology.
+struct Names {
+    prefixes: PrefixCollector,
+    limits:   OrderingLimits,
+    ontology: Option<Iri<String>>,
+}
+
 /// A document whose axioms are in their new order.
 struct Arranged {
     declarations: Declarations,
+    chosen:       ChosenPrefixes,
     ontology:     OrderedOntology,
     above_end:    PartComments,
     below:        Vec<Comment>,
@@ -51,6 +74,21 @@ struct Arranged {
     comments:     u64,
     generated:    LeftOutComments,
     directed:     DirectedComments,
+}
+
+impl Names {
+    async fn observe(
+        &mut self,
+        part: &OntologyPart,
+    ) -> Result<(), FormatError> {
+        if let OntologyPart::Header(id) = part {
+            self.ontology = id.ontology_iri().cloned();
+        }
+        let Self { prefixes, limits, ontology } = self;
+        prefixes
+            .observe_part(part, *limits, ontology.as_ref())
+            .await
+    }
 }
 
 impl FunctionalFormatter {
@@ -68,15 +106,18 @@ impl FunctionalFormatter {
     }
 
     /// Write the document in `source` to `sink`. Nothing is written before it
-    /// is certain that the new document says the same.
+    /// is certain that the new document says the same. Returns whether two of
+    /// its namespaces are almost equal.
     pub(crate) async fn format(
         &self,
         source: impl AsyncRead + Unpin + Send,
-        comments: Comments,
+        project: &ProjectPrefixes,
+        options: FunctionalOptions,
         reporter: &mut impl Reporter,
         sink: &mut impl DocumentSink,
-    ) -> Result<(), FormatError> {
-        let mut arranged = self.arrange(source, comments).await?;
+    ) -> Result<bool, FormatError> {
+        let comments = options.comments;
+        let mut arranged = self.arrange(source, project, options).await?;
         let (mut result, printed) = self.print(&mut arranged).await?;
         let repetitions = arranged.ontology.repetitions();
         if printed.parts + repetitions.parts.count() != arranged.parts {
@@ -105,20 +146,89 @@ impl FunctionalFormatter {
             .repetitions(repetitions)
             .await
             .map_err(FormatError::Write)?;
-        result.send(sink).await
+        let is_doubtful = Self::report(&arranged.chosen, reporter).await?;
+        result.send(sink).await?;
+        Ok(is_doubtful)
     }
 
-    /// Read the document, and put its axioms in order.
+    async fn report(
+        chosen: &ChosenPrefixes,
+        reporter: &mut impl Reporter,
+    ) -> Result<bool, FormatError> {
+        let ChosenPrefixes { resolution, renames } = chosen;
+        reporter
+            .renames(renames)
+            .await
+            .map_err(FormatError::Write)?;
+        let is_doubtful = reporter
+            .findings(resolution.findings())
+            .await
+            .map_err(FormatError::Write)?;
+        // bounded: by the namespaces of the document.
+        let generated: Vec<PrefixBinding> = resolution
+            .prefixes()
+            .iter()
+            .filter(|it| it.origin() == PrefixOrigin::Generated)
+            .map(|it| it.binding().clone())
+            .collect();
+        reporter
+            .generated(&generated)
+            .await
+            .map_err(FormatError::Write)?;
+        Ok(is_doubtful)
+    }
+
+    async fn names(&self) -> Result<Names, FormatError> {
+        let limit = self.budget.name_bytes();
+        let syntax = Syntax::OwlFunctional;
+        Ok(Names {
+            prefixes: PrefixCollector::open(&self.sorter, limit, syntax)
+                .await?,
+            limits:   self.limits,
+            ontology: None,
+        })
+    }
+
+    /// Read the document called `name`, and add the namespaces that it uses to
+    /// `survey`. The files of `project` count for it.
+    pub(crate) async fn survey(
+        &self,
+        source: impl AsyncRead + Unpin + Send,
+        name: &Path,
+        project: &ProjectPrefixes,
+        survey: &mut NamespacesSurvey,
+    ) -> Result<(), FormatError> {
+        let mut intake = Intake::new(source, &self.budget, false);
+        let mut declarations = Declarations::new(0);
+        let mut names = self.names().await?;
+        while let Some(entry) = intake.next().await? {
+            match entry.item {
+                Item::Prefix { name, namespace } => {
+                    declarations.add(name, namespace, entry.comments)?;
+                },
+                Item::Part(part) => names.observe(&part).await?,
+                Item::End => {},
+            }
+        }
+        let declared = declarations.bindings();
+        let used = names.prefixes.used_in(&declared, project).await?;
+        survey.add(name, used, &declared, project)
+    }
+
+    /// Read the document, put its axioms in order, and choose its prefixes.
     async fn arrange(
         &self,
         source: impl AsyncRead + Unpin + Send,
-        comments: Comments,
+        project: &ProjectPrefixes,
+        options: FunctionalOptions,
     ) -> Result<Arranged, FormatError> {
+        let FunctionalOptions { comments, precedence } = options;
         let keeps_comments = comments != Comments::Remove;
         let limit = self.budget.comment_bytes().get();
         let mut intake = Intake::new(source, &self.budget, keeps_comments);
         let mut stage = OrderingStage::open(&self.sorter, self.limits).await?;
         let mut declarations = Declarations::new(limit);
+        let mut names = self.names().await?;
         let mut above_end = PartComments::default();
         let mut generated = GeneratedComments::new();
         let mut parts = 0;
@@ -145,6 +255,7 @@ impl FunctionalFormatter {
                 },
                 Item::Part(part) => {
                     parts += 1;
+                    names.observe(&part).await?;
                     stage
                         .insert_at(part, entry.comments, entry.position)
                         .await?;
@@ -154,8 +265,15 @@ impl FunctionalFormatter {
         }
         let below = intake.take_end();
         look_at(&below);
+        let document = declarations.bindings();
+        let chosen = names
+            .prefixes
+            .resolve(document, project, precedence)
+            .await?;
+        declarations.choose(&chosen.resolution);
         Ok(Arranged {
             declarations,
+            chosen,
             ontology: stage.finish().await?,
             above_end,
             below,

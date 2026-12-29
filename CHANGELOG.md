@@ -56,7 +56,8 @@
 - **Ontologies in OWL functional syntax.** `graphfmt shop.ofn` puts everything about one class or
   property together, and all axioms in one order, so that the same ontology is always the same file.
   Comments stay with their axiom. An axiom that is there twice is written once, and graphfmt tells
-  you where. Imports are never opened. Rules (SWRL) are refused for now. See
+  you where. The prefixes come from the file, from `.namespaces` files or from the well-known
+  vocabularies, as in Turtle. Imports are never opened. Rules (SWRL) are refused for now. See
   [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/).
 - **`.owl` files in every format that graphfmt knows for them.** `graphfmt shop.owl` looks at how the
   file starts, and takes it for RDF/XML, OWL functional syntax or Turtle. The file keeps its format.

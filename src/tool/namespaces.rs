@@ -176,10 +176,6 @@ impl Tool {
         }
         let content = self.arguments.content(path, path).await?;
         let syntax = content.unwrap_or(syntax);
-        if !syntax.format().is_convertible() {
-            // It has no graph.
-            return Ok(());
-        }
         let mut source = AsyncFile::open(path).await?;
         let length = source.metadata().await?.len();
         let read = Box::pin(formatter.survey(

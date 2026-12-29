@@ -27,8 +27,8 @@ In the root of your repository, run:
 graphfmt namespaces
 ```
 
-graphfmt reads the `.ttl`, `.trig`, `.nt`, `.nq`, `.rdf` and `.owl` files in this folder and the folders in it,
-and tells you what it adds:
+graphfmt reads the `.ttl`, `.trig`, `.nt`, `.nq`, `.rdf`, `.owl` and `.ofn` files in this folder and
+the folders in it, and tells you what it adds:
 
 ```text
 .namespaces: note: add 'pets:' for <http://example.com/pets#>
@@ -101,8 +101,8 @@ order.ttl: note: 's:' becomes 'shop:' for <http://example.com/shop#>
 
 If a file uses one of your prefixes for something else, that namespace gets another
 prefix, and graphfmt warns you. This option does not work with `--fibo`, which keeps
-the prefixes of the file. It does work for [Notation3](notation3.md), but
-not yet for [OWL functional syntax](owl-functional.md).
+the prefixes of the file. It does work for [Notation3](notation3.md) and
+for [OWL functional syntax](owl-functional.md#prefixes).
 
 ## Leave files alone
 

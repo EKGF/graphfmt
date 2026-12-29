@@ -23,7 +23,7 @@ mod printer;
 pub(super) use format::FORMAT;
 pub(crate) use {
     error::{exit_code, order_exit_code},
-    formatter::FunctionalFormatter,
+    formatter::{FunctionalFormatter, FunctionalOptions},
 };
 
 #[cfg(test)]

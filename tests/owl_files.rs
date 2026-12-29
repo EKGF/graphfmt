@@ -179,8 +179,7 @@ async fn the_option_wins() {
     }
 }
 
-/// `graphfmt namespaces` reads the same files as before, and takes those in
-/// Turtle for what they are.
+/// `graphfmt namespaces` reads each file in its own format.
 #[tokio::test]
 async fn the_namespaces_of_every_graph_count() {
     let folder = repository().await;
@@ -193,7 +192,8 @@ async fn the_namespaces_of_every_graph_count() {
         (ran.code, ran.errors.as_str()),
         (
             0,
-            ".namespaces: note: add 'shop:' for <http://shop.example/terms#>\n"
+            ".namespaces: note: add 'ex:' for <http://example.com/shop#>\n\
+             .namespaces: note: add 'shop:' for <http://shop.example/terms#>\n"
         )
     );
 }

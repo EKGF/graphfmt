@@ -930,9 +930,9 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "owl-canonical-form"
-version = "0.0.7"
+version = "0.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24e01273e409880eb1e3b5296071677088fbba6426f0df4fe1fc209f057b1a2e"
+checksum = "4de15c63791e91cce6646d169ad83a456121bd5626abd19798ebd6c2c9b3a546"
 dependencies = [
  "blake3",
  "futures-util",

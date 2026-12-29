@@ -20,7 +20,13 @@ use {
         ProjectPrefixes,
         SourceRemark,
         Syntax,
-        formats::{ReadSettings, Reader, Source, jsonld::JsonLdFormatter},
+        formats::{
+            ReadSettings,
+            Reader,
+            Source,
+            functional::FunctionalFormatter,
+            jsonld::JsonLdFormatter,
+        },
         notes::NoteTaker,
         prefixes::{ChosenPrefixes, PrefixCollector},
     },
@@ -241,6 +247,12 @@ impl CanonicalFormatter {
         project: &ProjectPrefixes,
         survey: &mut NamespacesSurvey,
     ) -> Result<(), FormatError> {
+        if syntax == Syntax::OwlFunctional {
+            let (sorter, scratch) = (self.sorter.clone(), self.scratch.clone());
+            return FunctionalFormatter::new(sorter, scratch, self.budget)
+                .survey(source, name, project, survey)
+                .await;
+        }
         let settings = ReadSettings {
             length,
             budget: &self.budget,
@@ -263,12 +275,7 @@ impl CanonicalFormatter {
             }
         }
         let declared = source.prefixes();
-        let is_known = |namespace: &str| {
-            let mut own = declared.iter();
-            own.any(|own| own.namespace().as_str() == namespace) ||
-                project.has(namespace)
-        };
-        let used = prefixes.used(is_known).await?;
+        let used = prefixes.used_in(&declared, project).await?;
         survey.add(name, used, &declared, project)
     }
 }
