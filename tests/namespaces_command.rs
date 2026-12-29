@@ -57,6 +57,10 @@ async fn a_new_file_has_what_the_documents_use() {
           <http://www.w3.org/2004/02/skos/core#Concept> ; \
           <http://www.w3.org/2000/01/rdf-schema#seeAlso> \
           <http://page.example/x/y> .\n"),
+        // These formats have namespaces too, but the command does not read them.
+        ("d.jsonld", "{\"@context\": {\"json\": \"http://json.example/terms#\"}, \
+          \"@id\": \"json:a\", \"json:name\": 1}"),
+        ("e.n3", "@prefix n3: <http://n3.example/terms#> .\nn3:a n3:name 1 ."),
         ("pom.xml", "<project/>"),
         ("page.html", "<p about=\"urn:a\" property=\"urn:x:p\">x</p>"),
     ])

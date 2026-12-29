@@ -18,8 +18,11 @@ use {
         PrefixResolution,
         PrefixResolver,
         PrefixSource,
+        StandardPrefix,
         TableDistance,
     },
+    iri_rfc3987::Iri,
+    owl_canonical_form::{IriRole, OntologyPart, OrderingLimits},
     rdf_structural_model::{GraphName, Term, Triple},
     rdf_turtle_codec::{DocumentWriter, NameRole},
     rdf_xml_codec::Form1Writer,
@@ -36,6 +39,8 @@ pub(crate) struct ChosenPrefixes {
 pub(crate) struct PrefixCollector {
     /// Where the new document has names.
     place:    Option<PrefixUse>,
+    /// How it writes them.
+    names:    NameSyntax,
     terms:    Namespaces,
     subjects: SubjectNamespaces,
     links:    LinkNamespaces,
@@ -53,8 +58,14 @@ impl PrefixCollector {
         if place == Some(PrefixUse::Elements) {
             terms.add(Form1Writer::RDF_NAMESPACE)?;
         }
+        let names = match syntax {
+            Syntax::OwlFunctional => NameSyntax::OwlFunctional,
+            _ if place == Some(PrefixUse::Elements) => NameSyntax::RdfXml,
+            _ => NameSyntax::Turtle,
+        };
         Ok(Self {
             place,
+            names,
             terms,
             subjects: SubjectNamespaces::open(sorter).await?,
             links: LinkNamespaces::open(sorter).await?,
@@ -140,9 +151,73 @@ impl PrefixCollector {
         Ok(())
     }
 
+    /// See a part of the ontology with the address `ontology`. The names of
+    /// classes, properties, datatypes and individuals are terms. The values of
+    /// annotations are links, and so is the ontology itself where it is
+    /// annotated. The addresses of ontologies in the header and in imports are
+    /// always written in full, so they do not count.
+    pub(crate) async fn observe_part(
+        &mut self,
+        part: &OntologyPart,
+        limits: OrderingLimits,
+        ontology: Option<&Iri<String>>,
+    ) -> Result<(), FormatError> {
+        // bounded: the IRIs of one part.
+        let mut links = Vec::new();
+        let mut result = Ok(());
+        let names = self.names;
+        part.iris(limits, |role, iri| {
+            let is_link = match role {
+                IriRole::Address => return,
+                IriRole::Value => true,
+                IriRole::Subject => Some(iri) == ontology,
+                IriRole::Term => false,
+            };
+            let Some(split) = Self::split_name(names, iri) else {
+                return;
+            };
+            if is_link {
+                links.push(split);
+            } else if result.is_ok() {
+                result = self.terms.add(split.namespace());
+            }
+        })?;
+        result?;
+        for split in links {
+            self.links.add(split).await?;
+        }
+        Ok(())
+    }
+
+    /// How `iri` is divided, if the syntax can write it with a prefix that a
+    /// document can declare.
+    fn split_name(
+        names: NameSyntax,
+        iri: &Iri<String>,
+    ) -> Option<IriSplit<'_>> {
+        let split = IriSplit::of(iri).ok()?;
+        let is_standard = StandardPrefix::of(names)
+            .iter()
+            .any(|it| it.namespace() == split.namespace());
+        let grammar = names.local_grammar()?;
+        let is_name = grammar.validate(split.local()).is_ok();
+        (!is_standard && is_name).then_some(split)
+    }
+
+    /// Whether a document can declare the prefix of `binding`. Turtle allows
+    /// a few that XML does not. OWL 2 gives some prefixes their namespace.
+    fn accepts(names: NameSyntax, binding: &PrefixBinding) -> bool {
+        let label = binding.label();
+        names.accepts_prefix(label) &&
+            StandardPrefix::of(names).iter().all(|it| {
+                it.label() != label.as_str() ||
+                    it.namespace() == binding.namespace().as_str()
+            })
+    }
+
     /// The namespaces of all terms, and those of links that `is_known`
     /// accepts.
-    pub(crate) async fn used(
+    async fn used(
         mut self,
         is_known: impl Fn(&str) -> bool,
     ) -> Result<Vec<String>, FormatError> {
@@ -154,6 +229,21 @@ impl PrefixCollector {
         Ok(used.into_iter().collect())
     }
 
+    /// As [`Self::used`], for links that the document itself or a file of
+    /// `project` has a prefix for.
+    pub(crate) async fn used_in(
+        self,
+        document: &[PrefixBinding],
+        project: &ProjectPrefixes,
+    ) -> Result<Vec<String>, FormatError> {
+        let is_known = |namespace: &str| {
+            let mut own = document.iter();
+            own.any(|own| own.namespace().as_str() == namespace) ||
+                project.has(namespace)
+        };
+        self.used(is_known).await
+    }
+
     /// Choose the prefixes, given those that the document declares itself.
     pub(crate) async fn resolve(
         mut self,
@@ -161,16 +251,12 @@ impl PrefixCollector {
         project: &ProjectPrefixes,
         precedence: PrefixPrecedence,
     ) -> Result<ChosenPrefixes, FormatError> {
-        let syntax = match self.place {
-            Some(PrefixUse::Elements) => NameSyntax::RdfXml,
-            Some(PrefixUse::Terms) | None => NameSyntax::Turtle,
-        };
         let mut resolver = PrefixResolver::new().with_precedence(precedence);
+        // It must not hold the collector, which only one thread at a time can
+        // use.
+        let names = self.names;
         let mut declare = |source, bindings: &mut dyn Iterator<Item = _>| {
-            // Turtle allows a few prefixes that XML does not.
-            let usable = bindings.filter(|binding: &PrefixBinding| {
-                syntax.accepts_prefix(binding.label())
-            });
+            let usable = bindings.filter(|it| Self::accepts(names, it));
             resolver.declare_all(source, usable);
         };
         declare(

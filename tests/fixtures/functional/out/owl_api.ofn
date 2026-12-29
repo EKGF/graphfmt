@@ -1,5 +1,4 @@
 Prefix(:=<http://example.com/shop#>)
-Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
 
 Ontology(<http://example.com/shop> <http://example.com/shop/2>
 Import(<http://example.com/pots>)

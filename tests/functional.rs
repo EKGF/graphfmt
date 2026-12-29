@@ -154,14 +154,15 @@ async fn what_comes_twice_is_written_once_and_reported() {
     );
 }
 
-/// Addresses are always whole, so a prefix that fits only them names nothing.
-/// It stays, as every prefix that the author declared.
+/// Addresses are always whole, so a prefix that fits only them names nothing,
+/// and goes away.
 #[tokio::test]
 async fn a_prefix_does_not_shorten_addresses() {
-    let text =
-        "Prefix(a:=<urn:a:>)\nPrefix(ex:=<http://e.x/>)\n\nOntology(<urn:a:o> \
-         <urn:a:v>\nImport(<urn:a:i>)\n\nSubClassOf(ex:A ex:B)\n)\n";
-    let (output, errors) = formatted(text).await;
+    let text = "Prefix(ex:=<http://e.x/>)\n\nOntology(<http://a.x/o> \
+                <http://a.x/v>\nImport(<http://a.x/i>)\n\nSubClassOf(ex:A \
+                ex:B)\n)\n";
+    let input = format!("Prefix(a:=<http://a.x/>)\n{text}");
+    let (output, errors) = formatted(&input).await;
     assert_eq!((output.as_str(), errors.as_str()), (text, ""));
 }
 

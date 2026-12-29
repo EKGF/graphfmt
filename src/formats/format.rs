@@ -143,6 +143,11 @@ impl Syntax {
         Ok(())
     }
 
+    /// Whether `graphfmt namespaces` looks for namespaces in it.
+    pub(crate) fn is_surveyed(self) -> bool {
+        self == Self::OwlFunctional || self.format().has_form_1()
+    }
+
     /// Whether each statement has a line of its own.
     pub(crate) fn has_lines(self) -> bool { self.format().unit == Unit::Line }
 }

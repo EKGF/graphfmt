@@ -76,7 +76,6 @@ a line can be longer.
 ## What stays
 
 - All axioms, names, texts and annotations.
-- Prefixes that no axiom uses, because the author declared them.
 - **The addresses of the ontology, its version and its imports**, always in full, as Protégé and
   ROBOT write them: `Ontology(<http://example.com/shop>`, also if a prefix fits.
 - **Imports.** graphfmt never opens or fetches them, so it does not matter if one is missing.
@@ -86,6 +85,9 @@ a line can be longer.
   warns](canonical-layout.md#invisible-characters).
 
 ## What changes
+
+**The prefixes.** Only those that the file uses are declared, as in [Turtle](canonical-layout.md). See
+[below](#prefixes).
 
 **Labels of individuals without a name.** Many programs give `_:genid7` another number each time
 that they save. graphfmt makes a label from what the ontology says about the individual, such as
@@ -117,6 +119,37 @@ comments that make no sense in another order:
 
 graphfmt says how many there were. `--keep-comments` keeps them, and `--remove-comments` leaves out
 all comments.
+
+## Prefixes
+
+```text
+Ontology(<http://example.com/shop>
+SubClassOf(<http://example.com/shop#Teapot> <http://example.com/shop#Pot>)
+)
+```
+
+With the line `shop http://example.com/shop#` in your [`.namespaces` file](namespaces.md), this
+becomes:
+
+```text
+Prefix(shop:=<http://example.com/shop#>)
+
+Ontology(<http://example.com/shop>
+
+SubClassOf(shop:Teapot shop:Pot)
+)
+```
+
+A prefix comes [from the same places](namespaces.md#where-a-prefix-comes-from) as in Turtle: the file
+itself, `.namespaces`, the well-known vocabularies, and if none of these has one, graphfmt makes one
+and tells you. `--override-prefixes` lets `.namespaces` win over the file, and `graphfmt namespaces`
+reads these files too.
+
+- Every class, property, datatype and individual gets a prefix. The value of an annotation, such as
+  a link to a web page, gets one only if one is declared.
+- A prefix ends where the namespace ends, at a `#` or `/`. With
+  `Prefix(CL:=<http://example.com/obo/CL_>)`, the name `CL:0000001` becomes `obo:CL_0000001`.
+- The comments of a prefix that goes away move to the top of the file.
 
 ## What is refused
 
@@ -150,5 +183,3 @@ The axioms are sorted in up to 256 MiB of memory, and on disk beyond that. One a
 ## What does not work
 
 - **Converting** from or to this syntax. We [plan that](planned.md).
-- **[`.namespaces` files](namespaces.md)** do not count for the prefixes in these files yet, and
-  `--override-prefixes` changes nothing.

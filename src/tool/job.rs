@@ -18,7 +18,7 @@ use {
         ProjectPrefixes,
         Syntax,
         formats::{
-            functional::FunctionalFormatter,
+            functional::{FunctionalFormatter, FunctionalOptions},
             jsonld::JsonLdFormatter,
             n3::{N3Formatter, N3Options},
         },
@@ -51,7 +51,7 @@ pub(crate) enum Layout {
         needs_keyword: bool,
     },
     /// The functional-style syntax of OWL, with the axioms in canonical order.
-    Functional(Comments),
+    Functional(FunctionalOptions),
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -191,7 +191,7 @@ impl Layout {
     pub(crate) const fn comments(&self) -> Comments {
         match self {
             Self::Canonical { options, .. } => options.comments,
-            Self::Functional(comments) => *comments,
+            Self::Functional(options) => options.comments,
             Self::N3(N3Options { keeps_comments: true, .. }) => Comments::Keep,
             // JSON-LD has none.
             Self::Fibo | Self::N3(_) | Self::JsonLd { .. } => Comments::Remove,
@@ -225,7 +225,10 @@ impl Layout {
                 return Ok(Self::JsonLd { needs_keyword });
             }
             if from == Syntax::OwlFunctional {
-                return Ok(Self::Functional(options.comments));
+                return Ok(Self::Functional(FunctionalOptions {
+                    comments:   options.comments,
+                    precedence: options.precedence,
+                }));
             }
             return Ok(Self::N3(N3Options {
                 keeps_comments: options.comments != Comments::Remove,
@@ -288,11 +291,11 @@ impl Layout {
                 .await?;
                 return Ok(Findings::None);
             },
-            Self::Functional(comments) => {
+            Self::Functional(options) => {
                 let formatter = &formatters.functional;
-                Box::pin(formatter.format(source, comments, reporter, sink))
-                    .await?;
-                return Ok(Findings::None);
+                let work =
+                    formatter.format(source, project, options, reporter, sink);
+                return Ok(Findings::of(Box::pin(work).await?));
             },
         };
         let comments = options.comments;
