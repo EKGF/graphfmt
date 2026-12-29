@@ -240,17 +240,20 @@ async fn comments_are_not_lost_by_replacing_their_file() {
     async_fs_io::create_dir(folder.path("b")).await.unwrap();
     let absolute = folder.path("a.ttl");
     let absolute = absolute.to_str().unwrap();
-    // bounded: a few names.
-    let mut names = vec!["a.ttl", "./a.ttl", "b/../a.ttl", absolute];
-    #[cfg(unix)]
-    {
+    // Making a link needs special rights on Windows.
+    let links = if cfg!(unix) {
         let linked = std::process::Command::new("ln")
             .args(["-s", "a.ttl"])
             .arg(folder.path("link.ttl"))
             .status();
         assert!(linked.unwrap().success());
-        names.push("link.ttl");
-    }
+        &["link.ttl"][..]
+    } else {
+        &[]
+    };
+    // bounded: a few names.
+    let mut names = vec!["a.ttl", "./a.ttl", "b/../a.ttl", absolute];
+    names.extend(links);
     for source in &names {
         for output in &names {
             let arguments = [source, "--to", "rdf-xml", "--output", output];
