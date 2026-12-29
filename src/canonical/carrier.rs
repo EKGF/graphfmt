@@ -24,6 +24,14 @@ impl LeftOutComments {
     #[must_use]
     pub const fn first(&self) -> Option<DocumentPosition> { self.first }
 
+    /// How many there are, for a message.
+    pub(crate) fn in_words(&self) -> String {
+        match self.count {
+            1 => "this comment".to_owned(),
+            count => format!("{count} comments"),
+        }
+    }
+
     pub(crate) fn add(&mut self, comment: &Comment) {
         self.add_at(comment.position());
     }
@@ -36,6 +44,19 @@ impl LeftOutComments {
             .is_none_or(|first| position.byte_offset() < first.byte_offset());
         if is_first {
             self.first = Some(position);
+        }
+    }
+}
+
+impl Syntax {
+    /// Why it cannot have a comment that it cannot have.
+    pub(crate) fn comment_limits(self) -> String {
+        match self.format().comments {
+            Some(_) => {
+                "XML allows no `--` and no control characters in a comment"
+                    .to_owned()
+            },
+            None => format!("{self} has no comments"),
         }
     }
 }

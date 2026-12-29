@@ -45,6 +45,8 @@
   every other format; not yet the other way. A name that the context does not know is an error,
   so that no data goes away silently. Contexts come from the file, or from your local copies. See
   [JSON-LD](https://ekgf.org/graphfmt/json-ld/#convert-json-ld).
+- A conversion that replaces its own source is refused if the new format cannot have some of
+  the comments, such as one with `--` in RDF/XML.
 - **Ontologies in OWL functional syntax.** `graphfmt shop.ofn` puts everything about one class or
   property together, and all axioms in one order, so that the same ontology is always the same file.
   Comments stay with their axiom. An axiom that is there twice is written once, and graphfmt tells

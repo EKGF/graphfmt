@@ -50,6 +50,9 @@ pub struct PreparedDocument {
 }
 
 impl PreparedDocument {
+    /// The syntax of the new document.
+    pub(crate) const fn syntax(&self) -> Syntax { self.syntax }
+
     /// The prefixes that were chosen, with the namespaces that are almost
     /// equal and the prefixes that are declared twice. The document declares
     /// those that it uses.
@@ -106,6 +109,16 @@ impl PreparedDocument {
             },
             None => Ok(()),
         }
+    }
+
+    /// Refuse to go on if the new document cannot have some comments. For one
+    /// that replaces its source.
+    pub(crate) const fn refuse_lost_comments(&self) -> Result<(), FormatError> {
+        if self.lost.count() == 0 {
+            return Ok(());
+        }
+        let (lost, syntax) = (self.lost, self.syntax);
+        Err(FormatError::ReplacedComments { lost, syntax })
     }
 
     /// Write the document in canonical form 1. Returns the prefixes that it

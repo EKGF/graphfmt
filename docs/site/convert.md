@@ -141,6 +141,9 @@ RDF/XML has more limits:
 shop.ttl:8: warning: this comment is left out, because XML allows no `--` and no control characters in a comment
 ```
 
+If the new file would take the place of the only file with such a comment, graphfmt stops with
+an error instead, unless you pass `--remove-comments`.
+
 Comments on prefixes go to the end of an RDF/XML file, because XML has no place for them.
 A comment on the type of a subject goes above the subject, where a remark becomes a note.
 

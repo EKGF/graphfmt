@@ -4,6 +4,7 @@ use {
     crate::{
         ContentError,
         ExitCode,
+        LeftOutComments,
         Omissions,
         SourceError,
         Syntax,
@@ -124,6 +125,20 @@ pub enum FormatError {
         read:    u64,
         /// The comments in the new document.
         written: u64,
+    },
+    /// The new document cannot have some comments, and it would replace the
+    /// file that has them.
+    #[error(
+        "{} would be lost, because {}, and this file would be replaced; write \
+         to another file, or leave comments out with --remove-comments",
+        .lost.in_words(),
+        .syntax.comment_limits()
+    )]
+    ReplacedComments {
+        /// The comments.
+        lost:   LeftOutComments,
+        /// The format to write.
+        syntax: Syntax,
     },
     /// The new document does not say the same. This is a fault of the
     /// formatter, and better than changing it silently.
@@ -260,6 +275,7 @@ impl FormatError {
             Self::Context { position, .. } |
             Self::NoBase { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
+            Self::ReplacedComments { lost, .. } => lost.first(),
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } |
             Self::Rule { position } => Some(*position),
@@ -322,6 +338,7 @@ impl FormatError {
             Self::Lines(_) |
             Self::OwlFunctional(_) |
             Self::Rule { .. } |
+            Self::ReplacedComments { .. } |
             Self::NamedGraph { .. } |
             Self::EmptyGraph { .. } |
             Self::LostComments { .. } |

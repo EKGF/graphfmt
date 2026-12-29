@@ -224,3 +224,71 @@ async fn the_place_of_the_output_counts() {
     );
     assert!(!folder.path("out/b.ttl").exists());
 }
+
+/// Whatever the file is called, it is the only one with the comment.
+#[tokio::test]
+async fn comments_are_not_lost_by_replacing_their_file() {
+    const TEXT: &str = "# a--b\n<urn:a> <http://e.x/b> 1 .\n";
+    const REASON: &str =
+        "because XML allows no `--` and no control characters in a comment";
+    const NO_PREFIX: &str =
+        "a.ttl: warning: no prefix is declared for <http://e.x/>; it gets \
+         'e:'\n";
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    folder.write("a.ttl", TEXT).await;
+    async_fs_io::create_dir(folder.path("b")).await.unwrap();
+    let absolute = folder.path("a.ttl");
+    let absolute = absolute.to_str().unwrap();
+    // bounded: a few names.
+    let mut names = vec!["a.ttl", "./a.ttl", "b/../a.ttl", absolute];
+    #[cfg(unix)]
+    {
+        let linked = std::process::Command::new("ln")
+            .args(["-s", "a.ttl"])
+            .arg(folder.path("link.ttl"))
+            .status();
+        assert!(linked.unwrap().success());
+        names.push("link.ttl");
+    }
+    for source in &names {
+        for output in &names {
+            let arguments = [source, "--to", "rdf-xml", "--output", output];
+            let refused = folder.run(&arguments, "").await;
+            let expected = format!(
+                "{source}:1:1: error: this comment would be lost, {REASON}, \
+                 and this file would be replaced; write to another file, or \
+                 leave comments out with --remove-comments\n"
+            );
+            assert_eq!((refused.code, refused.errors), (4, expected));
+            assert_eq!(folder.read("a.ttl").await, TEXT);
+        }
+    }
+    // Here the comment stays in its file.
+    let warning =
+        format!("a.ttl:1: warning: this comment is left out, {REASON}\n");
+    for (output, more, code) in [
+        ("a.ttl", ["--check"].as_slice(), 1),
+        ("-", &[], 0),
+        ("new.rdf", &[], 0),
+    ] {
+        let mut arguments = vec!["a.ttl", "--to", "rdf-xml", "-o", output];
+        arguments.extend(more);
+        let ran = folder.run(&arguments, "").await;
+        assert_eq!(ran.code, code, "{output}: {ran:?}");
+        assert!(ran.errors.contains(&warning), "{output}: {ran:?}");
+        assert!(!ran.errors.contains("error"), "{output}: {ran:?}");
+        assert_eq!(folder.read("a.ttl").await, TEXT);
+    }
+    let remove = [
+        "a.ttl",
+        "--to",
+        "rdf-xml",
+        "-o",
+        "a.ttl",
+        "--remove-comments",
+    ];
+    let ran = folder.run(&remove, "").await;
+    assert_eq!((ran.code, ran.errors.as_str()), (0, NO_PREFIX));
+    assert!(folder.read("a.ttl").await.starts_with("<?xml"));
+}
