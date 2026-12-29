@@ -223,13 +223,22 @@ const fake: Test[] = [
         'f.nt': 'ntriples',
         'g.nq': 'nquads',
         'h.jsonld': 'jsonld',
+        'i.ofn': 'owl-functional',
       };
       for (const [name, languageId] of Object.entries(languageIds)) {
         const document = await open(name);
         assert.equal(document.languageId, languageId, name);
         assert.deepEqual(await told(document), { initial: DEFAULTS, languageId });
       }
-      for (const language of ['turtle', 'trig', 'ntriples', 'nquads', 'n3', 'jsonld']) {
+      for (const language of [
+        'turtle',
+        'trig',
+        'ntriples',
+        'nquads',
+        'n3',
+        'jsonld',
+        'owl-functional',
+      ]) {
         const unsaved = await workspace.openTextDocument({ language, content: 'x' });
         assert.equal((await told(unsaved))['languageId'], language);
       }
@@ -376,6 +385,8 @@ const real: Test[] = [
         'entities.rdf',
         'entities.owl',
         'rules.n3',
+        'shop.ofn',
+        'ontology.owl',
       ]) {
         const formatted = await formatAndSave(name);
         assert.equal(

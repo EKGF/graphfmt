@@ -57,7 +57,8 @@
   property together, and all axioms in one order, so that the same ontology is always the same file.
   Comments stay with their axiom. An axiom that is there twice is written once, and graphfmt tells
   you where. The prefixes come from the file, from `.namespaces` files or from the well-known
-  vocabularies, as in Turtle. Imports are never opened. Rules (SWRL) are refused for now. See
+  vocabularies, as in Turtle. Imports are never opened. Rules (SWRL) are refused for now. The
+  language server formats these files too, and VS Code knows `.ofn`. See
   [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/).
 - **`.owl` files in every format that graphfmt knows for them.** `graphfmt shop.owl` looks at how the
   file starts, and takes it for RDF/XML, OWL functional syntax or Turtle. The file keeps its format.

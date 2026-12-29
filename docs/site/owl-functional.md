@@ -180,6 +180,11 @@ comment that was read, or graphfmt stops, and the file stays as it was.
 The axioms are sorted in up to 256 MiB of memory, and on disk beyond that. One axiom has to fit in
 64 MiB, with full IRIs and its comments.
 
+## In your editor
+
+[Your editor](editors.md) can format `.ofn` files when you save them, and shows where one is not valid.
+The same goes for `.owl` files in this syntax.
+
 ## What does not work
 
 - **Converting** from or to this syntax. We [plan that](planned.md).

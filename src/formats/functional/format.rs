@@ -6,7 +6,8 @@ pub(in crate::formats) const FORMAT: Format = Format {
     name:                "OWL functional syntax",
     extensions:          &["ofn"],
     shared_extensions:   &[],
-    languages:           &[],
+    // Extensions for VS Code do not agree on one.
+    languages:           &["owl-functional", "ofn"],
     comments:            Some(CommentMarks::Hash),
     has_prefix_comments: true,
     prefixes:            Some(PrefixUse::Terms),

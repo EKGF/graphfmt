@@ -1,6 +1,6 @@
 ---
 title: "Editors"
-description: "How to format Turtle, TriG, N-Triples, N-Quads and RDF/XML files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
+description: "How to format Turtle, TriG, N-Triples, N-Quads, RDF/XML and OWL files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
 permalink: /editors/
 nav_order: 12
 grapharch:
@@ -67,27 +67,29 @@ With Neovim 0.11 or later, add this to your `init.lua`:
 vim.filetype.add({
   extension = {
     ttl = 'turtle', trig = 'trig', nt = 'ntriples', nq = 'nquads', n3 = 'n3',
-    rdf = 'xml', owl = 'xml',
+    rdf = 'xml', owl = 'xml', ofn = 'ofn',
   },
 })
 
 vim.lsp.config('graphfmt', {
   cmd = { 'graphfmt', 'lsp' },
-  filetypes = { 'turtle', 'trig', 'ntriples', 'nquads', 'n3', 'jsonld', 'xml' },
+  filetypes = { 'turtle', 'trig', 'ntriples', 'nquads', 'n3', 'jsonld', 'xml', 'ofn' },
   root_markers = { '.git' },
 })
 vim.lsp.enable('graphfmt')
 
 -- Format when you save.
 vim.api.nvim_create_autocmd('BufWritePre', {
-  pattern = { '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.jsonld', '*.rdf', '*.owl' },
+  pattern = {
+    '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.jsonld', '*.rdf', '*.owl', '*.ofn',
+  },
   callback = function()
     vim.lsp.buf.format({ name = 'graphfmt' })
   end,
 })
 ```
 
-The first line is needed because Neovim does not know `.owl`, and takes some `.ttl` files
+The first line is needed because Neovim does not know `.owl` and `.ofn`, and takes some `.ttl` files
 for something else.
 
 ## Helix
@@ -114,6 +116,14 @@ scope = "text.xml.rdf"
 grammar = "xml"
 file-types = ["rdf", "owl"]
 block-comment-tokens = { start = "<!--", end = "-->" }
+language-servers = ["graphfmt"]
+auto-format = true
+
+[[language]]
+name = "owl-functional"
+scope = "source.owl-functional"
+file-types = ["ofn"]
+comment-token = "#"
 language-servers = ["graphfmt"]
 auto-format = true
 ```
@@ -161,8 +171,8 @@ We have not run these yet either.
 
 - **JetBrains** IDEs need the plugin
   [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij). Add a new language server
-  there with the command `graphfmt lsp`, and the file name patterns `*.ttl`, `*.rdf` and
-  `*.owl`.
+  there with the command `graphfmt lsp`, and the file name patterns `*.ttl`, `*.rdf`,
+  `*.owl` and `*.ofn`.
 
 ## Other editors
 
@@ -225,10 +235,10 @@ config = { comments = "keep" }
   one, the first one is marked. There is no mark if your settings remove the comments.
 - **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
   N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, `.jsonld` files are JSON-LD,
-  and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
+  `.ofn` files are OWL functional syntax, and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
   command. A document with another name, or without one, is
   formatted if your editor says that its language is `turtle`, `trig`, `ntriples`, `nquads`,
-  `n3` or `jsonld`. `.xml` and `.json` files are left alone, because most of them have no
+  `n3`, `jsonld`, `owl-functional` or `ofn`. `.xml` and `.json` files are left alone, because most of them have no
   graph. Use the command for those that do. Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.
