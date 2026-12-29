@@ -138,10 +138,11 @@ impl<R: AsyncRead + Unpin> LinesReader<R> {
 
 impl<R: AsyncRead + Unpin + Send> Reader for LinesReader<R> {
     async fn next(&mut self) -> Result<Option<DatasetItem>, FormatError> {
-        let quad = self.quad().await?;
-        self.place(quad.as_ref());
+        let quad = self.quad().await;
+        // The comments before an error are there too.
+        self.place(quad.as_ref().ok().and_then(Option::as_ref));
         self.is_at_start = false;
-        Ok(quad.map(DatasetItem::Quad))
+        Ok(quad?.map(DatasetItem::Quad))
     }
 
     fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {
