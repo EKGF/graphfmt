@@ -170,6 +170,23 @@ async fn a_name_that_cannot_have_a_prefix_stays_whole() {
     assert_eq!((output.as_str(), errors.as_str()), (text, ""));
 }
 
+/// Dublin Core has two namespaces, and `dc` is the well-known prefix of the
+/// older one. BFO uses it for the other one, and declares a prefix for each.
+#[tokio::test]
+async fn a_file_that_declares_all_its_prefixes_is_in_order() {
+    let text = "Prefix(dc:=<http://purl.org/dc/terms/>)\n\
+        Prefix(ex:=<http://e.x/>)\n\
+        Prefix(dc11:=<http://purl.org/dc/elements/1.1/>)\n\n\
+        Ontology(<http://o.x/o>\n\n\
+        AnnotationAssertion(dc:title ex:A \"A\")\n\
+        AnnotationAssertion(dc11:title ex:A \"A\")\n)\n";
+    let (output, errors) = formatted(("", text), &[]).await;
+    assert_eq!(errors, "");
+    for prefix in ["Prefix(dc:=", "Prefix(dc11:=", "Prefix(ex:="] {
+        assert!(output.contains(prefix), "{output}");
+    }
+}
+
 #[tokio::test]
 async fn two_namespaces_that_are_almost_equal_are_reported() {
     let text = "Prefix(a:=<http://e.x/terms#>)\nPrefix(b:=<https://e.x/terms#>)\
