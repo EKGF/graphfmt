@@ -50,9 +50,9 @@ Run **graphfmt: Convert to…** from the Command Palette, or from the menu of a 
 and pick a format. The result opens as a new document. It is not saved until you save it, and your
 file stays as it is.
 
-This works for Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD and web pages with RDFa. For now, no
-file can become JSON-LD. If something in your file cannot be written in the other format, graphfmt
-says what, and makes no document.
+This works for Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD and web pages with RDFa.
+If something in your file cannot be written in the other format, graphfmt says what, and makes no
+document. JSON-LD has no comments: graphfmt tells you how many it left out.
 
 ## Format when you save
 

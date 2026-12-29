@@ -6,6 +6,7 @@ use {
         arranger::Arranger,
         contexts::Contexts,
         digest::Digest,
+        draft::JsonLdDraft,
         log::Log,
         record::Span,
         tokens::Tokens,
@@ -70,7 +71,25 @@ impl JsonLdFormatter {
         needs_keyword: bool,
         sink: &mut impl DocumentSink,
     ) -> Result<(), FormatError> {
-        let mut source = self.stored(source).await?;
+        let source = self.stored(source).await?;
+        self.arrange_stored(source, project, needs_keyword, sink)
+            .await
+    }
+
+    /// A place for a new document that is not in the layout yet.
+    pub(crate) fn into_draft(self) -> JsonLdDraft {
+        let text = Store::new(&self.scratch);
+        JsonLdDraft::new(self, text)
+    }
+
+    /// As [`Self::format`], for a document that is stored already.
+    pub(super) async fn arrange_stored(
+        &self,
+        mut source: Store,
+        project: &ProjectPrefixes,
+        needs_keyword: bool,
+        sink: &mut impl DocumentSink,
+    ) -> Result<(), FormatError> {
         let mut contexts = Contexts::new(project, &self.budget);
         let aliases = contexts.aliases(&mut source).await?;
         let mut before = Digest::new(&aliases);

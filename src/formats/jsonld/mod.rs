@@ -15,6 +15,8 @@
 //!    the source.
 //!
 //! [`JsonLdSource`] reads the same documents as graphs, for the other formats.
+//! [`JsonLdWriter`] writes a graph from another format, and
+//! [`JsonLdDraft`](draft::JsonLdDraft) puts that in the layout.
 
 mod aliases;
 mod arranger;
@@ -22,6 +24,7 @@ mod contexts;
 mod convert;
 mod copy;
 mod digest;
+mod draft;
 mod error;
 mod format;
 mod formatter;
@@ -34,12 +37,14 @@ mod role;
 mod tokens;
 mod unmapped;
 mod walk;
+mod writer;
 
 pub(super) use format::FORMAT;
 pub(crate) use {
     convert::JsonLdSource,
     error::{exit_code, unresolved},
     formatter::JsonLdFormatter,
+    writer::{JsonLdWriter, NoComments},
 };
 pub use {
     error::{ContextError, ContextProblem},

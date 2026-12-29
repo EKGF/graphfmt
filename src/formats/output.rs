@@ -1,10 +1,11 @@
 //! [`Output`] — the writer of any format.
 
 use {
-    super::Writer,
+    super::{Writer, jsonld::JsonLdWriter},
     crate::{FormatError, Syntax},
     iri_namespace::PrefixMap,
     rdf_canonical_form::{Comment, GraphBlock, SubjectTree},
+    rdf_jsonld_codec::IriSchemes,
     rdf_turtle_codec::{DocumentWriter, PrefixComments, RdfVersion},
     rdf_xml_codec::Form1Writer,
 };
@@ -14,6 +15,7 @@ pub(crate) enum Output<'a> {
     /// Turtle or TriG.
     Turtle(DocumentWriter<'a>),
     RdfXml(Form1Writer<'a>),
+    JsonLd(JsonLdWriter),
 }
 
 /// The same for the writer of each format.
@@ -22,24 +24,30 @@ macro_rules! each {
         match $output {
             Output::Turtle($writer) => $do,
             Output::RdfXml($writer) => $do,
+            Output::JsonLd($writer) => $do,
         }
     };
 }
 
 impl<'a> Output<'a> {
     /// A writer for a document that may use `prefixes`, and that needs
-    /// `version` of RDF.
+    /// `version` of RDF. The IRIs in it have the `schemes`, which only JSON-LD
+    /// asks for.
     pub(crate) fn open(
         syntax: Syntax,
         prefixes: &'a PrefixMap,
         version: RdfVersion,
+        schemes: &IriSchemes,
     ) -> Result<Self, FormatError> {
         Ok(match syntax {
             Syntax::Turtle | Syntax::TriG => {
                 Self::Turtle(DocumentWriter::new(prefixes, version))
             },
             Syntax::RdfXml => Self::RdfXml(Form1Writer::new(prefixes)?),
-            Syntax::N3 | Syntax::JsonLd | Syntax::OwlFunctional => {
+            Syntax::JsonLd => {
+                Self::JsonLd(JsonLdWriter::new(prefixes, schemes))
+            },
+            Syntax::N3 | Syntax::OwlFunctional => {
                 return Err(FormatError::unconvertible(syntax))
             },
             Syntax::NTriples | Syntax::NQuads => {

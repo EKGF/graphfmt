@@ -1,6 +1,6 @@
 ---
 title: "JSON-LD"
-description: "How graphfmt formats JSON-LD files, with your context, names and values, and converts them to Turtle, TriG, N-Triples, N-Quads and RDF/XML."
+description: "How graphfmt formats JSON-LD files, with your context, names and values, and converts them to Turtle, TriG, N-Triples, N-Quads and RDF/XML and back."
 permalink: /json-ld/
 nav_order: 8
 grapharch:
@@ -61,7 +61,8 @@ You have this in `shop.jsonld`:
 [JSON-LD](https://www.w3.org/TR/json-ld11/) is a graph written as JSON. Its context says what
 the names mean.
 
-You can also [convert it](#convert-json-ld) to Turtle and the other formats.
+You can also [convert it](#convert-json-ld) to Turtle and the other formats, and [make
+JSON-LD](#make-json-ld) from them.
 
 ## What stays
 
@@ -233,7 +234,69 @@ line, and writes no file:
 - **One node longer than 16 MiB**, with all that is nested in it. The file itself can have any
   length.
 
+## Make JSON-LD
+
+```sh
+graphfmt shop.ttl --output shop.jsonld
+```
+
+The Turtle file above becomes this:
+
+```json
+{
+  "@context": {
+    "schema": "http://schema.org/",
+    "shop": "http://example.com/shop#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  },
+  "@graph": [
+    {
+      "@id": "shop:cup",
+      "@type": "shop:Product",
+      "schema:name": "Cup",
+      "shop:price": 6
+    },
+    {
+      "@id": "shop:teapot",
+      "@type": "shop:Product",
+      "schema:keywords": {
+        "@list": ["kitchen", "tea"]
+      },
+      "schema:name": "Teapot",
+      "shop:label": { "@value": "Theepot", "@language": "nl" },
+      "shop:price": { "@value": "4.05E1", "@type": "xsd:double" }
+    }
+  ]
+}
+```
+
+It has the same graph as your first file, but not its short names: Turtle does not know them. If a
+program needs a context of its own, keep the JSON-LD file as the source, and convert from there.
+
+- **The context** has only the prefixes that the file uses. JSON-LD has no empty prefix, so `:cup`
+  becomes `ns:cup`. If your graph has an IRI such as `geo:52.1,4.9`, a prefix `geo` would change
+  it, so that prefix becomes `geo1`.
+- **Numbers and Booleans** are written as such if they mean exactly the same in JSON-LD, as `6` and
+  `true` do. All others have their text and their type, so that `40.50` stays `40.50`.
+- **Named graphs** stand in the `@graph` of the document, each with an `@id` and a `@graph` of its
+  own.
+- **Blank nodes** are nested where they are used. One that is used twice, or by itself, has a label
+  such as `_:cac3f9a4563f626cd`, made from what the node says.
+
+### What JSON-LD cannot have
+
+- **Comments.** JSON has none. [Remarks about a subject](comments.md) become notes in the graph, as
+  always. The other comments are left out, and graphfmt tells you how many, and where the first one
+  is:
+
+  ```text
+  shop.ttl:4: warning: 3 comments are left out, because JSON-LD has no comments
+  ```
+
+  They are still in `shop.ttl`. If you name that file for the output too, graphfmt stops instead.
+- **Triple terms.** JSON-LD 1.1 has none, so a file with one is an error, and no file is written.
+- **A graph without statements.** That is an error too, as it is for N-Quads.
+
 ## What does not work
 
-- **Converting** other formats to JSON-LD. We [plan that](planned.md).
 - **`graphfmt namespaces`** does not read `.jsonld` files.

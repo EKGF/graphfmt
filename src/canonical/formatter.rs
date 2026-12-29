@@ -20,11 +20,12 @@ use {
         ProjectPrefixes,
         SourceRemark,
         Syntax,
-        formats::{ReadSettings, Reader, Source},
+        formats::{ReadSettings, Reader, Source, jsonld::JsonLdFormatter},
         notes::NoteTaker,
         prefixes::{ChosenPrefixes, PrefixCollector},
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
+    rdf_jsonld_codec::IriSchemes,
     rdf_turtle_codec::RdfVersion,
     sort_governor::SorterHandle,
     std::path::{Path, PathBuf},
@@ -33,7 +34,8 @@ use {
 
 /// Formats documents of every [`Syntax`] in canonical form 1, except
 /// [`Syntax::N3`]: for now, only the command and the language server format
-/// that.
+/// that. The same goes for a document in [`Syntax::JsonLd`] that stays
+/// JSON-LD, because it keeps the shape of its author.
 ///
 /// The text depends on the graph, on the prefixes that the document declares,
 /// on the `.namespaces` files of the project, and on the comments with what
@@ -100,7 +102,7 @@ impl CanonicalFormatter {
         let read = Self::read(&mut source, &mut intake);
         let version = Box::pin(read).await?;
         let has_ontology = Box::pin(intake.finish_top()).await?;
-        let Intake { held, stage, prefixes, notes, .. } = intake;
+        let Intake { held, stage, prefixes, schemes, notes, .. } = intake;
         let (converted, notes, generated) = match notes {
             Some(notes) => notes.close().await?,
             None => (0, EditorialNotes::NONE, LeftOutComments::NONE),
@@ -136,6 +138,12 @@ impl CanonicalFormatter {
             has_ontology,
             syntax: to,
             scratch: self.scratch.clone(),
+            schemes,
+            layout: (to == Syntax::JsonLd).then(|| {
+                let (sorter, scratch) =
+                    (self.sorter.clone(), self.scratch.clone());
+                JsonLdFormatter::new(sorter, scratch, self.budget)
+            }),
         })
     }
 
@@ -161,6 +169,7 @@ impl CanonicalFormatter {
                 to,
             )
             .await?,
+            schemes:  IriSchemes::default(),
             notes:    (comments == Comments::ToNotes &&
                 !(from.has_lines() && to.has_lines()))
             .then(|| NoteTaker::new(self.sorter.clone(), (from, to))),

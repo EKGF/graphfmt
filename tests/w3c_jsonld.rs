@@ -1,4 +1,4 @@
-//! Converts the documents of the W3C tests for JSON-LD.
+//! Converts the documents of the W3C tests for JSON-LD, there and back.
 //!
 //! Needs `GRAPHFMT_JSONLD_DIR`, a git checkout of
 //! <https://github.com/w3c/json-ld-api> (`.scripts/fetch-jsonld.sh` makes
@@ -102,6 +102,29 @@ impl Suite {
         self.folder.write(".namespaces", &lines).await;
     }
 
+    /// Make JSON-LD of `quads`, which come from `name`, and read that.
+    async fn come_back(&self, name: &str, quads: &str) {
+        for syntaxes in [["n-quads", "json-ld"], ["json-ld", "n-quads"]] {
+            let [from, to] = syntaxes;
+            let input = if from == "n-quads" {
+                quads.to_owned()
+            } else {
+                self.folder.read("there.jsonld").await
+            };
+            let arguments = ["--syntax", from, "--to", to, "--output", "-"];
+            let ran = self.folder.run(&arguments, &input).await;
+            assert_eq!(ran.code, 0, "{name}: {}\n{input}", ran.errors);
+            if to == "json-ld" {
+                self.folder.write("there.jsonld", &ran.output).await;
+                let check = ["--check", "there.jsonld"];
+                let check = self.folder.run(&check, "").await;
+                assert_eq!(check.code, 0, "{name}: {}", ran.output);
+            } else {
+                assert_eq!(ran.output, quads, "{name}: {input}");
+            }
+        }
+    }
+
     async fn run(&self, test: &Value) -> (Outcome, String) {
         let input = test["input"].as_str().unwrap();
         let option = &test["option"];
@@ -153,11 +176,11 @@ impl Suite {
                 .lowered()
                 .fingerprint()
         };
-        let outcome = if of(&ran.output).await == of(&expected).await {
-            Outcome::Same
-        } else {
-            Outcome::Other
-        };
+        let same = of(&ran.output).await == of(&expected).await;
+        if same {
+            self.come_back(input, &ran.output).await;
+        }
+        let outcome = if same { Outcome::Same } else { Outcome::Other };
         (
             outcome,
             format!("{}\n--- expected\n{expected}", ran.output),

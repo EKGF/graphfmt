@@ -125,16 +125,20 @@ async fn every_format_becomes_every_other() {
         undeclared http://undeclared.example/ns#\n\
         x urn:x:\n\
         its http://www.w3.org/2005/11/its\n";
-    let formats = ["nt", "nq", "ttl", "trig", "rdf"];
+    let formats = ["nt", "nq", "ttl", "trig", "rdf", "jsonld"];
     let folder = Folder::new().await;
     folder.write(".git", "").await;
     folder.write(".namespaces", NAMESPACES).await;
     let mut checked = 0;
+    let mut without_json = 0;
     for seed in 0..12 {
         let graph = Generated::graph(&mut Random::new(seed));
         folder.write("source.nt", &graph.plain()).await;
         let mut written = Vec::new();
-        for to in formats {
+        // JSON-LD has no triple terms.
+        let has_terms = graph.plain().contains("<<(");
+        without_json += u64::from(has_terms);
+        for to in formats.iter().filter(|it| !has_terms || **it != "jsonld") {
             let name = format!("first.{to}");
             let ran = folder.run(&["source.nt", "-o", &name], "").await;
             assert_eq!((ran.code, ran.errors.as_str()), (0, ""), "{seed}");
@@ -155,7 +159,8 @@ async fn every_format_becomes_every_other() {
             }
         }
     }
-    assert_eq!(checked, 12 * 25);
+    assert!((1..12).contains(&without_json), "{without_json}");
+    assert_eq!(checked, 12 * 36 - without_json * 11);
 }
 
 #[tokio::test]

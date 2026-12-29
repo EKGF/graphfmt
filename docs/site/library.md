@@ -78,15 +78,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - `prepare` reads the source and chooses the prefixes. `syntaxes` has the syntax to read
   and the one to write: `Syntax::Turtle`, `Syntax::TriG`, `Syntax::NTriples`,
-  `Syntax::NQuads` or `Syntax::RdfXml`. If they differ, `lost_comments` tells which comments
-  XML cannot have, and a named graph is an error unless the new document is TriG or N-Quads.
+  `Syntax::NQuads`, `Syntax::RdfXml` or `Syntax::JsonLd`. If they differ, `lost_comments` tells
+  which comments the new document cannot have, and a named graph is an error unless that is TriG,
+  N-Quads or JSON-LD.
 - `directed_comments` tells which comments [can look different from what they
   say](canonical-layout.md#invisible-characters).
 - `Syntax::Html` and `Syntax::Xhtml` can only be read. `remarks` then tells whether the page
   has no statements, or [has JSON-LD that is not
   read](convert.md#get-the-graph-of-a-web-page).
-- `Syntax::JsonLd` can be read, but not written: that is refused with
-  `FormatError::NoConversion`. The `ProjectPrefixes` know the local copies of
+- A document in `Syntax::JsonLd` cannot stay JSON-LD: that is refused with
+  `FormatError::KeepsShape`. The `ProjectPrefixes` know the local copies of
   [contexts](json-ld.md#contexts-that-are-not-in-the-file). `needs_keyword` refuses JSON that
   does not [look like JSON-LD](json-ld.md#files-that-end-in-json).
 - `Syntax::N3` is refused with `FormatError::NoGraph`, and `Syntax::OwlFunctional` with
