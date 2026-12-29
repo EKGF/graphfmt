@@ -205,6 +205,42 @@ async fn text_with_and_without_the_type_string_is_the_same() {
     );
 }
 
+/// The text of `rdf:PlainLiteral` holds its language.
+#[tokio::test]
+async fn text_of_the_type_plain_literal_is_written_in_the_short_form() {
+    for (text, short) in [
+        ("red@en", "\"red\"@en"),
+        ("a@b@en", "\"a@b\"@en"),
+        ("red@", "\"red\""),
+        ("red", "\"red\""),
+        ("jane.doe@example.com", "\"jane.doe@example.com\""),
+    ] {
+        let line = |value: &str| {
+            format!("AnnotationAssertion(ex:note ex:Cup {value})\n")
+        };
+        let long = line(&format!("\"{text}\"^^rdf:PlainLiteral"));
+        let (output, errors) = formatted(&ontology(&long)).await;
+        assert_eq!(body(&output), line(short));
+        assert_eq!(errors, "");
+
+        let both = ontology(&format!("{long}{}", line(short)));
+        let (output, errors) = formatted(&both).await;
+        assert_eq!(body(&output), line(short));
+        assert_eq!(
+            errors,
+            "<stdin>:4: note: this is already in the file above, and is \
+             written once\n"
+        );
+    }
+}
+
+#[tokio::test]
+async fn plain_literal_stays_as_the_range_of_a_property() {
+    let line = "DataPropertyRange(ex:note rdf:PlainLiteral)\n";
+    let (output, errors) = formatted(&ontology(line)).await;
+    assert_eq!((body(&output), errors.as_str()), (line, ""));
+}
+
 /// Addresses are always whole, so a prefix that fits only them names nothing,
 /// and goes away.
 #[tokio::test]

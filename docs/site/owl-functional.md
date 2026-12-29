@@ -99,6 +99,11 @@ does not allow to declare them again.
 **The type of plain text.** `"teapot"^^xsd:string` becomes `"teapot"`, because both are the same
 value. Two axioms that differ only in this are the same axiom.
 
+**The type `rdf:PlainLiteral`.** `"teapot@en"^^rdf:PlainLiteral` becomes `"teapot"@en`, and
+`"teapot@"^^rdf:PlainLiteral` becomes `"teapot"`, because this type keeps the language in the text.
+Without a language tag at the end, as in `"jane.doe@example.com"^^rdf:PlainLiteral`, only the type
+goes.
+
 **Restrictions that name everything.** `ObjectMinCardinality(1 ex:hasPart owl:Thing)` becomes
 `ObjectMinCardinality(1 ex:hasPart)`, and `rdfs:Literal` goes in the same way in
 `DataMinCardinality(1 ex:price rdfs:Literal)`. OWL 2 says that both forms mean the same.
