@@ -4,6 +4,7 @@ mod common;
 
 use {
     common::{Folder, Ran, facts::Facts},
+    rdf_canonical_form::InvisibleCharacters,
     std::path::Path,
 };
 
@@ -245,4 +246,157 @@ async fn a_relative_namespace_depends_on_the_base_before_it() {
     let text = "@prefix a: <x#> .\n@base <data/> .\n@prefix b: <x#> .\na:one \
                 b:two <three> .\n";
     assert_eq!(formatted(text).await, text);
+}
+
+/// Every character that is written as a code, but for those that stay as the
+/// author wrote them: tab, line feed and carriage return.
+fn invisible() -> impl Iterator<Item = char> {
+    ('\0'..=char::MAX).filter(|character| {
+        InvisibleCharacters::contains(*character) &&
+            !matches!(character, '\t' | '\n' | '\r')
+    })
+}
+
+#[tokio::test]
+async fn invisible_characters_in_strings_become_codes() {
+    let mut text = String::new();
+    let mut expected = String::new();
+    for character in invisible() {
+        let code = match character {
+            '\u{8}' => "\\b".to_owned(),
+            '\u{C}' => "\\f".to_owned(),
+            _ => format!("\\u{:04X}", u32::from(character)),
+        };
+        for quotes in ["\"", "'", "\"\"\"", "'''"] {
+            let line = |it: &str| {
+                format!("<a> <b> {quotes}{it}x {it}{it}é{it}{quotes} .\n")
+            };
+            text.push_str(&line(&character.to_string()));
+            expected.push_str(&line(&code));
+        }
+    }
+    assert_eq!(formatted(&text).await, expected);
+}
+
+/// An IRI cannot have controls or marks around annotations.
+#[tokio::test]
+async fn invisible_characters_in_iris_become_codes() {
+    let mut text = String::new();
+    let mut expected = String::new();
+    let mut count = 0;
+    for character in invisible() {
+        let line = |it: &str| {
+            format!("<urn:{it}a{it}> <b> \"c\"^^<urn:{it}{it}t> .\n")
+        };
+        let raw = line(&character.to_string());
+        if Facts::try_read(&raw).await.is_none() {
+            assert_ne!(format(&raw).await.code, 0, "{raw:?}");
+            continue;
+        }
+        text.push_str(&raw);
+        expected.push_str(&line(&format!("\\u{:04X}", u32::from(character))));
+        count += 1;
+    }
+    // U+200B, U+2028 to U+202E, U+2060, U+2066 to U+2069 and U+FEFF.
+    assert_eq!(count, 14);
+    assert_eq!(formatted(&text).await, expected);
+}
+
+#[tokio::test]
+async fn a_declaration_has_codes_too() {
+    let raw = "@prefix p: <urn:\u{200B}#> .\n@base <http://e.x/\u{2060}/> \
+               .\np:a <b> <c> .\n";
+    let expected = "@base <http://e.x/\\u2060/> .\n@prefix p: <urn:\\u200B#> \
+                    .\n\np:a <b> <c> .\n";
+    assert_eq!(formatted(raw).await, expected);
+    // These stay where they are.
+    let raw = "p:a <b> <c> .\n@prefix p: <urn:\u{200B}#> .\n";
+    let declared = format!("@prefix p: <urn:1> .\n{raw}");
+    assert_eq!(
+        formatted(&declared).await,
+        declared.replace('\u{200B}', "\\u200B")
+    );
+}
+
+#[tokio::test]
+async fn what_text_needs_and_what_has_a_code_stays() {
+    for kept in [
+        // Soft hyphen, joiners and direction marks.
+        "\u{AD}",
+        "\u{200C}",
+        "\u{200D}",
+        "\u{61C}",
+        "\u{200E}",
+        "\u{200F}",
+        // Codes in any form.
+        "\\u200B",
+        "\\u200b",
+        "\\U0000200B",
+        "\\u0041",
+    ] {
+        let text = format!("<urn:x{kept}y> <b> \"x{kept}y\" .\n");
+        assert_eq!(formatted(&text).await, text);
+    }
+    for kept in ["\t", "\\t", "\\n", "\\\\u200B", "\\\""] {
+        let text = format!("<a> <b> \"x{kept}y\" .\n");
+        assert_eq!(formatted(&text).await, text);
+    }
+    for text in [
+        "<a> <b> \"\"\"x\r\ny\tz\n\"\"\" .\n",
+        "# one\u{200B}\n<a> <b> 1 . # two\u{2060}\n",
+    ] {
+        assert_eq!(formatted(text).await, text);
+    }
+    // This one gives a warning.
+    let text = "<a> <b> 1 . # one\u{202E}\n";
+    assert_eq!(format(text).await.output, text);
+}
+
+/// A name has no codes. These are the characters of the list that each kind
+/// can have.
+#[tokio::test]
+async fn invisible_characters_in_names_stay() {
+    let marks = "\u{FEFF}\u{FFF9}\u{FFFA}\u{FFFB}";
+    for (start, end, expected) in [
+        // This name stands for an IRI, which cannot have the other three.
+        (
+            "@prefix p: <urn:p#> .\n\np:a",
+            "b <b> 1 .\n",
+            "\u{FEFF}",
+        ),
+        (
+            "@prefix a",
+            "b: <urn:p#> .\n\n<a> <b> 1 .\n",
+            marks,
+        ),
+        ("<a> <b> ?a", "b .\n", marks),
+        ("<a> <b> _:a", "b .\n", marks),
+    ] {
+        let mut allowed = String::new();
+        for character in invisible() {
+            let text = format!("{start}{character}{end}");
+            if Facts::try_read(&text).await.is_none() {
+                assert_ne!(format(&text).await.code, 0, "{text:?}");
+                continue;
+            }
+            assert_eq!(formatted(&text).await, text);
+            allowed.push(character);
+        }
+        assert_eq!(allowed, expected, "{start}");
+    }
+}
+
+/// The length of a line is that with the codes, or a second run would break
+/// it.
+#[tokio::test]
+async fn codes_count_for_the_length_of_a_line() {
+    let rule = |length: usize, it: &str| {
+        let text = "é".repeat(length);
+        format!("{{ ?x <urn:p> 1 }} => {{ ?x <urn:q> \"{text}{it}\" }} .")
+    };
+    let fixed = rule(0, "\\u200B").chars().count();
+    let fits = formatted(&rule(120 - fixed, "\u{200B}")).await;
+    assert_eq!(fits.lines().count(), 1, "{fits}");
+    let long = formatted(&rule(121 - fixed, "\u{200B}")).await;
+    assert_eq!(long.lines().count(), 5, "{long}");
 }

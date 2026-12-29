@@ -62,11 +62,13 @@ These stay too:
 - how you grouped statements with `;` and `,`;
 - relative IRIs, such as `<lamp>`. So [`--base`](usage.md#relative-iris) has no use here, and
   graphfmt refuses it;
-- how you wrote values, and words such as `=>`, `a` and `is … of`;
+- how you wrote values, and words such as `=>`, `a` and `is … of`. Only
+  [characters that nobody sees](canonical-layout.md#invisible-characters) become codes, such as
+  `\u200B`;
 - prefixes that no statement uses, because the author declared them.
 
 Only this changes: spaces, line breaks, empty lines, the dots and semicolons that mean
-nothing, and the place and the notation of prefixes.
+nothing, the place and the notation of prefixes, and those codes.
 
 ## The rules
 
