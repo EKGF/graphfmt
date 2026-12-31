@@ -426,12 +426,13 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 first: found.position,
             }
         });
-        let hidden = hidden.map(|found| {
-            SourceRemark::HiddenNames {
+        let hidden = hidden.and_then(|found| {
+            Some(SourceRemark::HiddenNames {
                 name:  names.show(&found.first).into(),
+                kind:  found.kind?,
                 count: found.count,
                 first: found.position,
-            }
+            })
         });
         Ok(unframed.into_iter().chain(hidden))
     }

@@ -639,11 +639,114 @@ async fn other_forms_are_refused() {
     .await;
 }
 
+/// Only a frame of the same kind helps.
+#[tokio::test]
+async fn the_warning_has_the_kind_of_the_frame() {
+    for frame in [
+        "Class:",
+        "Datatype:",
+        "ObjectProperty:",
+        "DataProperty:",
+        "AnnotationProperty:",
+        "Individual:",
+    ] {
+        let hidden =
+            format!("{frame} Annotations: rdfs:comment \"new\"@en ex:pours\n");
+        let (_, errors) = formatted(&(START.to_owned() + &hidden)).await;
+        let expected = format!(
+            "annotations before ex:pours; one more line such as `{frame} \
+             ex:pours` helps\n"
+        );
+        assert!(errors.ends_with(&expected), "{errors}");
+        let helped = format!("{START}{hidden}{frame} ex:pours\n");
+        let (_, errors) = formatted(&helped).await;
+        assert!(!errors.contains("warning"), "{errors}");
+    }
+}
+
+/// The OWL API reads `5` in a facet by the datatype before it, and with quotes
+/// as an integer.
+#[tokio::test]
+async fn numbers_in_facets_keep_what_the_owl_api_reads() {
+    let quoted = "Datatype: ex:A\n    EquivalentTo: xsd:double[>= \
+                  \"5\"^^xsd:integer]\n\nDatatype: ex:B\n    EquivalentTo: \
+                  xsd:string[length \"5\"^^xsd:integer]\n";
+    let bare = quoted.replace("\"5\"^^xsd:integer", "5");
+    for text in [quoted, &bare] {
+        assert_eq!(frames(text).await, text);
+    }
+    // These are the same for every program, and do not decide it.
+    let same = "\nDatatype: ex:C\n    EquivalentTo: xsd:integer[>= \
+                5]\n\nDataProperty: ex:d\n\nIndividual: ex:i\n    Facts: ex:d \
+                5\n";
+    assert_eq!(
+        frames(&(quoted.to_owned() + same)).await,
+        quoted.to_owned() + same
+    );
+}
+
+#[tokio::test]
+async fn numbers_in_facets_with_and_without_quotes_get_a_warning() {
+    let lines = |numbers: &[&str]| {
+        let frames: Vec<_> = (10..)
+            .zip(numbers)
+            .map(|(name, number)| {
+                format!("Datatype: ex:T{name}\n    EquivalentTo: {number}\n")
+            })
+            .collect();
+        frames.join("\n")
+    };
+    let quoted = "xsd:double[< \"7.5\"^^xsd:decimal, >= \"5\"^^xsd:integer]";
+    let bare = "xsd:double[< 7.5, >= 5]";
+    let many = [&[bare][..], &[quoted; 23]].concat();
+    let twenty: Vec<_> = (0..20).map(|it| (9 + 3 * it).to_string()).collect();
+    for (numbers, expected) in [
+        (&[bare, quoted][..], "line 9".to_owned()),
+        (
+            &[quoted, bare, quoted],
+            "lines 6 and 12".to_owned(),
+        ),
+        (
+            &[quoted, quoted, quoted, bare],
+            "lines 6, 9 and 12".to_owned(),
+        ),
+        (
+            &many,
+            format!("lines {} and 3 more", twenty.join(", ")),
+        ),
+    ] {
+        let text = START.to_owned() + &lines(numbers);
+        let (output, errors) = formatted(&text).await;
+        assert_eq!(
+            body(&output),
+            lines(numbers).replace(quoted, bare)
+        );
+        let first = expected
+            .trim_start_matches(char::is_alphabetic)
+            .trim_start()
+            .split([',', ' '])
+            .next()
+            .unwrap();
+        assert_eq!(
+            errors,
+            format!(
+                "<stdin>:{first}: warning: this file has numbers in facets \
+                 with quotes and without, as in `xsd:double[>= 5]`, and all \
+                 are written without. The standard makes no difference, but \
+                 programs with the OWL API, such as Protégé, then read \
+                 another datatype in {expected}\n"
+            )
+        );
+        assert_eq!(run(&[], &output).await.errors, "");
+    }
+}
+
 /// Protégé needs a frame for every name, unless an import can have it.
 #[tokio::test]
 async fn names_without_a_frame_get_a_warning() {
     const END: &str = "so some versions of Protégé do not open it; a line \
-                       such as `Class: ex:B` helps\n";
+                       that says what it is helps, such as `Class: ex:B` for \
+                       a class\n";
     let start = START.to_owned() + "Class: ex:A\n    SubClassOf: ex:B\n";
     for (more, names) in [
         ("", "ex:B has"),
