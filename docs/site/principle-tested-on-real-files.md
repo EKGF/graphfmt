@@ -20,7 +20,7 @@ five ontologies from biology and medicine.
 | The valid TriG files of the same tests | 292 |
 | The valid N-Triples files of the same tests | 49 |
 | The valid N-Quads files of the same tests | 60 |
-| The valid RDF/XML files of the same tests | 155 |
+| The valid RDF/XML files of the same tests | 153 |
 | The RDF/XML files of [FIBO](https://github.com/edmcouncil/fibo) | 296 |
 | Ontologies of the [OBO Foundry](https://obofoundry.org/): BFO, IAO, OBI, RO and SO | 5 |
 | Ontologies in [OWL functional syntax](owl-functional.md): BFO, and the Cell and the Environment Ontology as their authors edit them | 3 |
@@ -30,6 +30,10 @@ For each of them, the tests check that:
 
 - the graph is the same before and after;
 - formatting the result again changes nothing.
+
+Two more RDF/XML files of the W3C have a triple term or a base direction without
+`rdf:version="1.2"`. The W3C's rules leave that part out. graphfmt
+[refuses these files](canonical-layout.md#what-rdfxml-has-no-meaning-for), so that nothing is lost.
 
 The W3C also has tests for the canonical form of single lines. graphfmt gives the line that
 each of them asks for, with labels of its own for blank nodes.

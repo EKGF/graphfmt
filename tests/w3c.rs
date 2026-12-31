@@ -11,7 +11,7 @@ use {
         read,
         turtle::{Canonical, Graph},
     },
-    graphfmt::{FormatError, Syntax},
+    graphfmt::{FormatError, Syntax, VersionedPart},
     rdf_structural_model::{Subject, Term},
     std::path::{Path, PathBuf},
 };
@@ -35,6 +35,12 @@ impl Suite {
         Syntax::NQuads,
     ];
     const BASE: &str = "http://manifest.example/";
+    /// The documents with a part of RDF 1.2 and no `rdf:version="1.2"`. A
+    /// reader has to ignore the part, so graphfmt would delete it.
+    const REFUSED: [(&str, VersionedPart); 2] = [
+        ("rdf12-xml-tt-01.rdf", VersionedPart::TripleTerm),
+        ("rdf12-xml-dir-02.rdf", VersionedPart::Direction),
+    ];
     const RESULT: &str =
         "http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#result";
     const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
@@ -86,6 +92,20 @@ impl Suite {
         for name in &self.documents {
             let source = read(&self.folder.join(name)).await;
             let source = Self::with_base(name, &source, syntax);
+            if let Some((_, part)) =
+                Self::REFUSED.iter().find(|(it, _)| it == name)
+            {
+                for to in Self::ALL {
+                    let refused = formatter.convert(&source, syntax, to).await;
+                    let Err(FormatError::NeedsVersion { part: found, .. }) =
+                        refused
+                    else {
+                        panic!("{name} to {to}: {refused:?}");
+                    };
+                    assert_eq!(found, *part, "{name} to {to}");
+                }
+                continue;
+            }
             let graph = Graph::read_as(&source, syntax).await;
             // Only the notes are new, and a second run has none.
             let (output, notes) = formatter.with_notes(&source, syntax).await;
