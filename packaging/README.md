@@ -45,6 +45,15 @@ not compile instead.
 Code (`editors/vscode`), one `.vsix` file for each platform. The extension has the
 version of graphfmt.
 
+`packaging/third_party_licenses.py` writes `THIRD-PARTY-LICENSES.txt`, with the
+licences of every library that `Cargo.lock` puts in the executable on one of these
+platforms, and of the standard library of Rust. It takes the texts from the crates
+and the Rust toolchain. The file is in the wheels, the ZIPs, the npm packages with
+an executable, the Homebrew installation and the extension for VS Code. CI fails if
+a library has a licence that is not in the list `ALLOWED` of that script, or if the
+text is missing. **A new licence in that list is a decision of the owner.** Whoever
+compiles graphfmt from the source does not get the file.
+
 `.cargo/config.toml` has the compiler flags for Windows. The executable for ARM64
 needs a processor with the AES instructions. We know of none without them on
 Microsoft's lists for Windows 11.
@@ -66,6 +75,7 @@ and `wheels`, which the publishing jobs need.
 Run the quick checks locally with:
 
 ```sh
+python3 packaging/third_party_licenses.py   # the tests need this file
 python3 -m unittest discover -s packaging/tests -v
 node --test npm/tests/launcher.test.cjs
 ```

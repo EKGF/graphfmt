@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'packaging'))
 import vscode_packages
-from native_packages import PLATFORMS, version
+from native_packages import NOTICES, PLATFORMS, version
 
 WORKFLOW = (ROOT / '.github/workflows/ci.yml').read_text()
 
@@ -31,7 +31,7 @@ class VscodePackagesTests(unittest.TestCase):
         executable = 'graphfmt.exe' if item['os'] == 'win32' else 'graphfmt'
         path = self.folder / f"graphfmt-{item['target']}.zip"
         with zipfile.ZipFile(path, 'w') as zipped:
-            for name in (executable, 'LICENSE', 'NOTICE.md'):
+            for name in (executable, *NOTICES):
                 zipped.writestr(name, f"{name} {item['key']}")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         Path(f'{path}.sha256').write_text(f'{digest}  {path.name}\n')
@@ -53,14 +53,15 @@ class VscodePackagesTests(unittest.TestCase):
             program = stage / 'server' / executable
             self.assertEqual(program.read_text(), f"{executable} {item['key']}")
             self.assertTrue(sys.platform == 'win32' or program.stat().st_mode & 0o111)
-            self.assertEqual((stage / 'LICENSE').read_text(), f"LICENSE {item['key']}")
-            self.assertEqual((stage / 'NOTICE.md').read_text(), f"NOTICE.md {item['key']}")
+            for notice in NOTICES:
+                self.assertEqual((stage / notice).read_text(), f"{notice} {item['key']}")
             staged = json.loads((stage / 'package.json').read_text())
             self.assertEqual(staged['version'], version())
             self.assertNotIn('devDependencies', staged)
             # The package has what its manifest names, and what VS Code opens.
             opened = re.findall(r'"\./([^"]+)"', json.dumps(staged))
             self.assertIn('owl-json.tmLanguage.json', opened)
+            self.assertLessEqual(set(NOTICES), set(staged['files']))
             for name in staged['files'] + opened:
                 self.assertTrue((stage / name).exists(), name)
 

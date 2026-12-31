@@ -97,6 +97,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - run: rustup show
+      - name: Collect the licences of what the executable contains
+        run: python packaging/third_party_licenses.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: third-party-licenses
+          path: THIRD-PARTY-LICENSES.txt
       - run: python -m unittest discover -s packaging/tests -v
       - run: node --test npm/tests/launcher.test.cjs
 
@@ -149,6 +156,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: third-party-licenses
       - uses: PyO3/maturin-action@v1
         with:
           maturin-version: v1.15.0
@@ -163,6 +173,7 @@ jobs:
           python -m venv .smoke || exit $?
           if [[ -x .smoke/bin/python ]]; then py=.smoke/bin/python; bin=.smoke/bin; else py=.smoke/Scripts/python.exe; bin=.smoke/Scripts; fi
           "$py" -m pip install --no-index --find-links dist graphfmt || exit $?
+          python packaging/smoke_wheel.py dist || exit $?
           python packaging/smoke_format.py "$PWD/$bin/graphfmt" || exit $?
           python packaging/smoke_sort.py "$PWD/$bin/graphfmt" || exit $?
       - uses: actions/upload-artifact@v7

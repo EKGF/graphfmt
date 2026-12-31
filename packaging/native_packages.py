@@ -18,8 +18,10 @@ PLATFORMS = [
     {'target': 'x86_64-pc-windows-msvc', 'key': 'win32-x64', 'os': 'win32', 'cpu': 'x64'},
     {'target': 'aarch64-pc-windows-msvc', 'key': 'win32-arm64', 'os': 'win32', 'cpu': 'arm64'},
 ]
-# The licence of graphfmt, and that of rdf-toolkit, whose layout it follows.
-NOTICES = ['LICENSE', 'NOTICE.md']
+# The licences of what the executable contains, from third_party_licenses.py.
+THIRD_PARTY = 'THIRD-PARTY-LICENSES.txt'
+# The licence of graphfmt, that of rdf-toolkit, whose layout it follows, and those.
+NOTICES = ['LICENSE', 'NOTICE.md', THIRD_PARTY]
 
 
 def version():
