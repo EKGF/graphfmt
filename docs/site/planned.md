@@ -1,6 +1,6 @@
 ---
 title: "Planned features"
-description: "Planned for graphfmt: rules and conversions for ontologies, and an extension for VS Code."
+description: "Planned for graphfmt: rules and conversions for ontologies."
 permalink: /planned/
 nav_order: 15
 grapharch:
@@ -17,7 +17,5 @@ This is a plan, not a current feature. It has no date.
   inverse properties.
 - **Converting [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md),
   [OWL Manchester syntax](owl-manchester.md) and [OWL/JSON](owl-json.md)** from and to the other formats.
-- **An extension for VS Code**, with graphfmt inside. [Other editors](editors.md) can
-  format your files already.
 
 To ask for something else, [open an issue](https://github.com/EKGF/graphfmt/issues).

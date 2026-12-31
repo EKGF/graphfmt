@@ -71,7 +71,7 @@ With [pre-commit](https://pre-commit.com), add this to
 ```yaml
 repos:
   - repo: https://github.com/EKGF/graphfmt
-    rev: v0.0.1
+    rev: v0.0.3
     hooks:
       - id: graphfmt-fibo
 ```
