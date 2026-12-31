@@ -1,6 +1,6 @@
 ---
 title: "Editors"
-description: "How to format Turtle, TriG, N-Triples, N-Quads, RDF/XML and OWL files with graphfmt while you edit them, in Neovim, Helix, Emacs and other editors that know language servers."
+description: "How to format Turtle, TriG, N-Triples, N-Quads, RDF/XML and OWL files with graphfmt while you edit them, in VS Code, Neovim, Helix, Emacs and other editors that know language servers."
 permalink: /editors/
 nav_order: 12
 grapharch:
@@ -30,9 +30,9 @@ These are the same bytes that `graphfmt shop.ttl` writes, so a file that you for
 your editor passes `graphfmt --check` [in CI](automation.md). The editor also shows where a
 file is not valid while you type.
 
-For this, your editor starts `graphfmt lsp`, a *language server*. [Install
-graphfmt](install.md) first, and see that `graphfmt --version` works in your terminal. An
-extension for [VS Code](#vs-code) is on its way.
+For [VS Code](#vs-code) there is an extension, with graphfmt inside. Every other editor
+starts `graphfmt lsp`, a *language server*. For those, [install graphfmt](install.md) first,
+and see that `graphfmt --version` works in your terminal.
 
 ### RDF/XML files that are not in UTF-8
 
@@ -55,9 +55,29 @@ new document.
 
 ## VS Code
 
-The extension is not released yet. It will come with the next version of graphfmt, which
-is planned for when graphfmt knows [more formats](planned.md). It will also
-[convert files](convert.md), with the command *graphfmt: Convert to…*.
+The extension has graphfmt inside, so there is nothing else to install.
+
+1. Download the file for your computer from the
+   [latest release](https://github.com/EKGF/graphfmt/releases/latest):
+
+   | System | CPU | File |
+   | --- | --- | --- |
+   | Windows | x64 | `graphfmt-vscode-win32-x64.vsix` |
+   | Windows | ARM64 | `graphfmt-vscode-win32-arm64.vsix` |
+   | macOS | Apple silicon | `graphfmt-vscode-darwin-arm64.vsix` |
+   | Linux | x64 | `graphfmt-vscode-linux-x64.vsix` |
+   | Linux | ARM64 | `graphfmt-vscode-linux-arm64.vsix` |
+
+2. In VS Code, open the Command Palette, run *Extensions: Install from VSIX…*, and choose
+   that file.
+3. Open a graph file, and run *Format Document*.
+
+VS Code does not update an extension that you installed from a file. For a new version, do
+the same again.
+
+The extension also [converts files](convert.md), with the command *graphfmt: Convert to…*.
+[Its own page](https://github.com/EKGF/graphfmt/tree/main/editors/vscode#readme) tells how
+to format when you save, and has the settings.
 
 ## Neovim
 

@@ -49,7 +49,7 @@ the top of your repository:
 ```yaml
 repos:
   - repo: https://github.com/EKGF/graphfmt
-    rev: v0.0.1
+    rev: v0.0.3
     hooks:
       - id: graphfmt-fibo
 ```
@@ -118,7 +118,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx install graphfmt==0.0.1
+      - run: pipx install graphfmt==0.0.3
       - run: git ls-files -z '*.ttl' '*.rdf' | xargs -0 graphfmt --check
 ```
 

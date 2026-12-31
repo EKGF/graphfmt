@@ -1,6 +1,6 @@
 ---
 title: "Install"
-description: "Install graphfmt with uv, pip, pipx, npm, Homebrew or Cargo, or download the executable."
+description: "Install graphfmt with uv, pip, pipx, npm, Homebrew or Cargo, download the executable, or install the extension for VS Code."
 permalink: /install/
 nav_order: 2
 grapharch:
@@ -112,6 +112,11 @@ On Windows for ARM64, set the environment variable `RUSTFLAGS` to
 `-C target-feature=+aes,+crt-static` first, as for the executables above. Without it,
 large files take more time.
 
+## Install in VS Code
+
+The extension has graphfmt inside. [Download it and install it from the
+file](editors.md#vs-code). It does not add the `graphfmt` command to your terminal.
+
 ## Supported platforms
 
 | System | CPU | ZIP | Requirement |
@@ -139,11 +144,11 @@ A new version can format a file differently. If you work together, let everyone 
 
 | With | Command |
 | --- | --- |
-| uv | `uvx graphfmt@0.0.1 --check shop.ttl` |
-| pip | `python -m pip install graphfmt==0.0.1` |
-| pipx | `pipx install graphfmt==0.0.1` |
-| npm | `npm install --save-dev --save-exact @ekgf/graphfmt@0.0.1` |
-| cargo-binstall | `cargo binstall graphfmt --version 0.0.1` |
-| Cargo | `cargo install graphfmt --version 0.0.1 --locked` |
+| uv | `uvx graphfmt@0.0.3 --check shop.ttl` |
+| pip | `python -m pip install graphfmt==0.0.3` |
+| pipx | `pipx install graphfmt==0.0.3` |
+| npm | `npm install --save-dev --save-exact @ekgf/graphfmt@0.0.3` |
+| cargo-binstall | `cargo binstall graphfmt --version 0.0.3` |
+| Cargo | `cargo install graphfmt --version 0.0.3 --locked` |
 
 Next: [Usage](usage.md).

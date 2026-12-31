@@ -14,7 +14,7 @@ with the same behaviour.
 
 ```toml
 [dependencies]
-graphfmt = "0.0.1"
+graphfmt = "0.0.3"
 sort-governor = "0.4.23"
 tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
 ```
