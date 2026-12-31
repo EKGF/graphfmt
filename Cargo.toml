@@ -12,7 +12,7 @@ include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/NOTICE.md", "/
 # The release gate. It is closed: nothing can be released or published.
 # `publish = ["crates-io"]` opens it, and every merge that runs CI is then
 # released, on all channels. See packaging/README.md.
-publish = ["crates-io"]
+publish = false
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.{ archive-format }"
