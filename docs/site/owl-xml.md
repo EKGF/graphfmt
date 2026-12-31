@@ -113,16 +113,52 @@ below the ontology:
 [`--base`](usage.md#relative-iris) on the command line. Without one, graphfmt stops.
 
 Some relative IRIs mean one thing in the standard and another in Protégé, ROBOT and other programs
-with the OWL API. With `xml:base="http://example.com/shop#"`, the class `IRI="Teapot"` is
-`http://example.com/Teapot` for the one, and `http://example.com/shop#Teapot` for the other. Your file
-does not say which you mean, so graphfmt shows you both and leaves the file as it is. Open it in the
-program that wrote it, and save it as RDF/XML or in functional syntax. Those have full IRIs.
+with the OWL API. The standard follows the rules of the web. The OWL API puts the IRI behind the
+address:
+
+| `xml:base` | IRI in the file | The standard | The OWL API |
+| --- | --- | --- | --- |
+| `http://example.com/shop` | `#Teapot` | `http://example.com/shop#Teapot` | the same |
+| `http://example.com/shop` | `/Teapot` | `http://example.com/Teapot` | `http://example.com/shop/Teapot` |
+| `http://example.com/shop#` | `Teapot` | `http://example.com/Teapot` | `http://example.com/shop#Teapot` |
+
+**A file with [the comment of the OWL API](#what-changes)** below the ontology was written by such a program.
+graphfmt reads it as that program does, and tells you:
+
+```text
+shop.owx:3:14: note: relative IRIs were read as Protégé, ROBOT and other programs with the OWL API read them: "/Teapot" became <http://example.com/shop/Teapot>
+```
+
+The new file has full IRIs or names with a prefix. Every program reads those in the same way, so you
+see this note once.
+
+**Any other file** does not say which one is meant. graphfmt then shows you both and leaves the file as
+it is. Choose with `--relative-iris`:
+
+```sh
+graphfmt --relative-iris owl-api shop.owx
+```
+
+| Value | Relative IRIs are read as |
+| --- | --- |
+| `owl-api` | Protégé, ROBOT and other programs with the OWL API do |
+| `w3c` | the standard says, also if the file has the comment |
+
+With `owl-api`, an address that you give with `--base` counts as you write it, also what stands behind
+the `#`: with `--base "http://example.com/shop#"`, `Teapot` is `http://example.com/shop#Teapot`.
+
+`graphfmt namespaces` has this option too, and [editors](editors.md#settings) have the setting
+`relativeIris`.
 
 ## What is refused
 
 The file then stays as it was.
 
-- **A relative IRI with two meanings**, as above.
+- **A relative IRI with two meanings**, if the file does not say which one it has and you do not choose.
+- **A relative IRI that Protégé cannot read**, in a file that is read as the OWL API does. With
+  `xml:base="http://example.com/shop#"`, `#Teapot` is `http://example.com/shop##Teapot`, which is not
+  valid. Correct `xml:base` or the IRI. The same holds for relative IRIs under more than one
+  `xml:base`, and for a relative `ontologyIRI`.
 - **Rules (SWRL)**, in a `DLSafeRule`. Protégé can add them to an ontology. They are not part of OWL 2,
   and graphfmt does not support them yet.
 - **An `rdf:PlainLiteral` with an `@` and no language**, such as `pl@fr`. It is the text `pl` in French

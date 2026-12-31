@@ -11,7 +11,12 @@ use {
         printer::{Printed, Printer},
         repeats::Repeats,
         source::Source,
-        syntax::{GeneratedComments, OntologyReader, OntologySyntax},
+        syntax::{
+            GeneratedComments,
+            LookAhead,
+            OntologyReader,
+            OntologySyntax,
+        },
         unframed::{Unframed, UnframedNames},
     },
     crate::{
@@ -25,6 +30,7 @@ use {
         NamespacesSurvey,
         PrefixPrecedence,
         ProjectPrefixes,
+        RelativeIris,
         SourceRemark,
         formats::store::Store,
         prefixes::{ChosenPrefixes, PrefixCollector},
@@ -54,9 +60,11 @@ use {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OntologyOptions {
     /// The address of the document, for its relative IRIs.
-    pub(crate) base:       Option<DocumentBase>,
-    pub(crate) comments:   Comments,
-    pub(crate) precedence: PrefixPrecedence,
+    pub(crate) base:          Option<DocumentBase>,
+    pub(crate) comments:      Comments,
+    pub(crate) precedence:    PrefixPrecedence,
+    /// What the relative IRIs mean, if the caller says it.
+    pub(crate) relative_iris: Option<RelativeIris>,
 }
 
 /// Formats an ontology in the syntax `S`.
@@ -247,13 +255,22 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     async fn open<R: AsyncRead + Unpin + Send>(
         &self,
         source: R,
+        relative_iris: Option<RelativeIris>,
     ) -> Result<(Source<R>, S::Ahead), FormatError> {
-        if !S::LOOKS_AHEAD {
+        if let Some(chosen) = S::chosen(relative_iris) {
+            return Ok((Source::Direct(source), chosen));
+        }
+        if S::LOOKS_AHEAD == LookAhead::Never {
             return Ok((Source::Direct(source), S::Ahead::default()));
         }
         let mut store =
             Store::filled(&self.scratch, source, S::unreadable).await?;
-        let ahead = S::look_ahead(store.read().await?, &self.budget).await?;
+        let ahead = if let LookAhead::End(count) = S::LOOKS_AHEAD {
+            let end = store.end(count).await?;
+            S::look_ahead(end.as_slice(), &self.budget).await?
+        } else {
+            S::look_ahead(store.read().await?, &self.budget).await?
+        };
         let source = Box::new(store.into_reader().await?);
         Ok((Source::Kept(source), ahead))
     }
@@ -278,7 +295,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         project: &ProjectPrefixes,
         survey: &mut NamespacesSurvey,
     ) -> Result<(), FormatError> {
-        let (source, ahead) = self.open(source).await?;
+        let (source, ahead) = self.open(source, survey.relative_iris()).await?;
         let mut intake = self.intake(source, None, false, ahead);
         let mut declarations = Declarations::new(0, S::STANDARD);
         let mut names = self.names().await?;
@@ -305,10 +322,11 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         project: &ProjectPrefixes,
         options: OntologyOptions,
     ) -> Result<Arranged<S::Shape>, FormatError> {
-        let OntologyOptions { base, comments, precedence } = options;
+        let OntologyOptions { base, comments, precedence, relative_iris } =
+            options;
         let keeps_comments = comments != Comments::Remove;
         let limit = self.budget.comment_bytes().get();
-        let (source, ahead) = self.open(source).await?;
+        let (source, ahead) = self.open(source, relative_iris).await?;
         let mut intake =
             self.intake(source, base.as_ref(), keeps_comments, ahead);
         let mut stage =
@@ -367,7 +385,6 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         }
         look_at(&below);
         let document = declarations.bindings();
-        // bounded: one for each kind.
         let mut remarks = intake.reader().remarks();
         if let Some(names) = names.unframed {
             remarks.extend(Self::unframed(names, &document).await?);
@@ -491,7 +508,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         &self,
         document: &mut Store,
     ) -> Result<(blake3::Hash, S::Shape), FormatError> {
-        let ahead = if S::LOOKS_AHEAD {
+        let ahead = if S::LOOKS_AHEAD == LookAhead::Everything {
             S::look_ahead(document.read().await?, &self.budget).await?
         } else {
             S::Ahead::default()
@@ -519,11 +536,11 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     pub(crate) async fn check(
         &self,
         source: impl AsyncRead + Unpin + Send,
-        comments: Comments,
+        (comments, relative_iris): (Comments, Option<RelativeIris>),
         directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let keeps_comments = comments != Comments::Remove;
-        let (source, ahead) = self.open(source).await?;
+        let (source, ahead) = self.open(source, relative_iris).await?;
         let mut intake = self.intake(source, None, keeps_comments, ahead);
         loop {
             let mut entry = intake.next().await;

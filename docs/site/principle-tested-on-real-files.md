@@ -52,17 +52,29 @@ in the tests, because they belong to others.
 | | OWL/XML | Manchester syntax |
 | --- | --- | --- |
 | Files | 3,979 | 147 |
-| Formatted | 2,317 | 118 |
-| Left alone, with an error | 1,662 | 29 |
+| Formatted | 3,280 | 118 |
+| Left alone, with an error | 699 | 29 |
 
-A second run changed none of the formatted files. Of the OWL/XML files that were left alone, 1,142 have
-[relative IRIs that programs read in two ways](owl-xml.md#relative-iris), and 139 have rules. Most of
-the others are not valid. Of the Manchester files, four have rules, one has [a form that the standard
-does not have](owl-manchester.md#what-is-refused), and the others are not valid.
+A second run changed none of the formatted files. Of the Manchester files that were left alone, four
+have rules, one has [a form that the standard does not have](owl-manchester.md#what-is-refused), and
+the others are not valid.
+
+In 1,142 of the OWL/XML files, a [relative IRI](owl-xml.md#relative-iris) means one thing in the standard
+and another in Protégé:
+
+- 994 have the comment of the OWL API, so graphfmt reads them as Protégé does. It formats 963 of them.
+  The other 31 have rules, or are not valid.
+- 148 do not have it. They stay as they are until you choose. With `--relative-iris owl-api`, graphfmt
+  formats 138 of them, and with `w3c` 142.
+
+Of the other OWL/XML files that were left alone, 139 have rules. Most of the others are not valid.
 
 We also opened the files with the OWL API, the library in Protégé and ROBOT, before and after. Every
-Manchester file that it opened before, it opened after. In OWL/XML, it read the same axioms in 2,278
-of 2,284 files; two of the others it could not read before either, and four are small test files.
+Manchester file that it opened before, it opened after. For OWL/XML we used versions 4.5.29, 5.1.20
+and 5.5.1. All three read the same axioms in all 963 files with such relative IRIs. Of all 3,247 files
+in this syntax, 5.1.20 and 5.5.1 read the same in 3,241; two of the others they could not read before
+either, and four are small test files. Version 4.5.29 differs in three more, where it lost the language
+of a text before and reads it after.
 
 ## Why
 

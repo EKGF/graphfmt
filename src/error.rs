@@ -145,12 +145,20 @@ pub enum FormatError {
     /// A relative IRI in OWL/XML that programs do not agree about.
     #[error(
         "\"{}\" is <{}> by the recommendation of the W3C, but <{}> in \
-         Protégé, ROBOT and other programs with the OWL API, so the file stays \
-         as it is; open it in the program that wrote it, and save it as \
-         RDF/XML or in functional syntax, which have full IRIs",
+         Protégé, ROBOT and other programs with the OWL API. The file does not \
+         say which one is meant, so it stays as it is",
         .0.written, .0.resolved, .0.owl_api
     )]
     TwoReadings(Box<IriReadings>),
+    /// A relative IRI in OWL/XML that is no IRI for the programs that the file
+    /// is for.
+    #[error(
+        "\"{}\" is <{}> in Protégé, ROBOT and other programs with the OWL \
+         API, and that is not a valid IRI, so the file stays as it is; \
+         correct xml:base or the IRI",
+        .0.written, .0.owl_api
+    )]
+    NoReading(Box<IriReadings>),
     /// The ontology has a rule of SWRL, which is no axiom of OWL 2.
     #[error("rules (SWRL) are not supported yet, so the file stays as it is")]
     Rule {
@@ -405,7 +413,9 @@ impl FormatError {
             Self::NeedsVersion { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
             Self::ReplacedComments { lost, .. } => lost.first(),
-            Self::TwoReadings(readings) => Some(readings.position),
+            Self::TwoReadings(readings) | Self::NoReading(readings) => {
+                Some(readings.position)
+            },
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } |
             Self::UndeclaredProperty { position, .. } |
@@ -430,6 +440,13 @@ impl FormatError {
         Some(format!(
             "; add the address of the file as a base, such as {example}"
         ))
+    }
+
+    /// What to do if a person has to say what a relative IRI means. `how` is
+    /// where to say it.
+    pub(crate) fn choice_advice(&self, how: &str) -> Option<String> {
+        matches!(self, Self::TwoReadings(_))
+            .then(|| format!("; choose with {how}"))
     }
 
     /// The exit code for this failure.
@@ -472,6 +489,7 @@ impl FormatError {
             Self::OwlFunctional(_) |
             Self::OwlXml(_) |
             Self::TwoReadings(_) |
+            Self::NoReading(_) |
             Self::Rule { .. } |
             Self::OntologyGraphs { .. } |
             Self::NeedsVersion { .. } |

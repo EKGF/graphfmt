@@ -16,6 +16,7 @@ mod notes;
 mod opening;
 mod prefixes;
 mod project;
+mod relative_iris;
 mod sink;
 mod source_error;
 mod survey;
@@ -50,6 +51,7 @@ pub use {
     notes::{EditorialNote, EditorialNotes},
     prefixes::PrefixRename,
     project::{NamespacesFile, ProjectError, ProjectLookup, ProjectPrefixes},
+    relative_iris::RelativeIris,
     sink::{DocumentSink, WriterSink},
     source_error::{ContentError, SourceError},
     survey::{

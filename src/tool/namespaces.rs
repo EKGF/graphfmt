@@ -100,7 +100,9 @@ impl Tool {
             Mode::Write
         };
         let target = Target::open(folder, mode).await?;
-        let mut survey = formatter.new_survey();
+        let mut survey = formatter
+            .new_survey()
+            .with_relative_iris(arguments.relative_iris);
         let code = self.survey(formatter, folder, &target, &mut survey).await?;
         if code != ExitCode::Success {
             let line = format!(

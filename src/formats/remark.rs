@@ -1,7 +1,7 @@
 //! [`SourceRemark`] — what a person should know about a source.
 
 use {
-    crate::WiderForm,
+    crate::{RelativeIris, WiderForm},
     owl_structural_model::EntityKind,
     rdf_structural_model::DocumentPosition,
     rdf_xml_codec::CharacterEncoding,
@@ -85,6 +85,17 @@ pub enum SourceRemark {
         /// Where the first one is.
         first: DocumentPosition,
     },
+    /// The relative IRIs in OWL/XML have two meanings, and this one was taken.
+    RelativeIris {
+        /// The meaning that was taken.
+        reading: RelativeIris,
+        /// The first one with two meanings, as the document has it.
+        written: Box<str>,
+        /// What it became.
+        iri:     Box<str>,
+        /// Where its tag starts, or the tag that ends it if it is a text.
+        first:   DocumentPosition,
+    },
     /// The source is in this encoding. The new document is in UTF-8.
     Encoding(CharacterEncoding),
     /// The source was decoded before it came here, and its XML declaration
@@ -126,7 +137,9 @@ impl SourceRemark {
             Self::UnframedNames { first, .. } |
             Self::WiderForm { first, .. } |
             Self::HiddenNames { first, .. } |
-            Self::UnquotedFacetNumbers { first, .. } => Some(*first),
+            Self::UnquotedFacetNumbers { first, .. } |
+
+            Self::RelativeIris { first, .. } => Some(*first),
         }
     }
 
@@ -308,6 +321,20 @@ impl fmt::Display for SourceRemark {
             },
             Self::UnquotedFacetNumbers { lines, more, .. } => {
                 Unquoted(Lines(lines, *more)).fmt(f)
+            },
+            Self::RelativeIris { reading, written, iri, .. } => {
+                let who = match reading {
+                    RelativeIris::OwlApi => {
+                        "Protégé, ROBOT and other programs with the OWL API \
+                         read them"
+                    },
+                    RelativeIris::W3c => "the recommendation of the W3C says",
+                };
+                write!(
+                    f,
+                    "relative IRIs were read as {who}: \"{written}\" became \
+                     <{iri}>"
+                )
             },
             Self::Encoding(encoding) => {
                 write!(

@@ -8,6 +8,7 @@ mod codec;
 mod error;
 mod format;
 mod generated;
+mod signature;
 
 pub(super) use format::FORMAT;
 pub(crate) use {

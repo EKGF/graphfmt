@@ -16,6 +16,7 @@ use {
         FormatError,
         ProjectLookup,
         ProjectPrefixes,
+        RelativeIris,
         tool::{Layout, Reporter, Workshop},
     },
     async_fs_io::{AsyncFile, FsError, Operation},
@@ -101,11 +102,11 @@ impl Press {
 
     /// Find the first error in a document, and in `directed` the comments
     /// before it that can look different from what they say. Formatting does
-    /// this with the `comments`.
+    /// this with the same `options`.
     pub(super) async fn check(
         &self,
         snapshot: &Snapshot,
-        comments: Comments,
+        options: (Comments, Option<RelativeIris>),
         directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let syntax = snapshot.syntax()?;
@@ -113,7 +114,7 @@ impl Press {
         let formatters = Self::ready(&mut workshop).await?.formatters();
         let text = Input::new(Arc::clone(&snapshot.text));
         let source = (text, snapshot.text.len() as u64);
-        let checked = formatters.check(source, syntax, comments, directed);
+        let checked = formatters.check(source, syntax, options, directed);
         Box::pin(checked).await
     }
 
@@ -273,9 +274,8 @@ mod tests {
         let (settings, _) = Settings::of_section(settings).unwrap();
         let layout = settings.layout(snapshot.syntax().unwrap()).unwrap();
         let mut directed = DirectedComments::NONE;
-        let checked = press
-            .check(&snapshot, layout.comments(), &mut directed)
-            .await;
+        let options = (layout.comments(), layout.relative_iris());
+        let checked = press.check(&snapshot, options, &mut directed).await;
         if checked.is_ok() {
             let is_kept = layout.comments() != Comments::Remove;
             assert_eq!(directed.first().is_some(), is_kept, "{name}");

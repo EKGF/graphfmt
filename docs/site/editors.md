@@ -225,9 +225,10 @@ a document, so `graphfmt lsp` has two of its own. It has them if its capabilitie
 | `layout` | `"canonical"` (default), `"fibo"` | `--fibo` |
 | `comments` | `"notes"` (default), `"keep"`, `"remove"` | `--keep-comments`, `--remove-comments` |
 | `overridePrefixes` | `false` (default), `true` | `--override-prefixes` |
+| `relativeIris` | `"auto"` (default), `"owl-api"`, `"w3c"` | [`--relative-iris`](owl-xml.md#relative-iris) |
 
 Use the same choices as in CI. As with the command, `"fibo"` cannot be combined with the
-other two, and is only for RDF/XML.
+others, and is only for RDF/XML.
 
 An editor sends them as the section `graphfmt` of its settings. In Neovim, add this to
 `vim.lsp.config`:

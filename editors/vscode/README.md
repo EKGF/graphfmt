@@ -97,10 +97,11 @@ setting of yours chose it. Add this line to your `settings.json`:
 | `graphfmt.layout`           | `canonical`, `fibo`       | [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/), or for RDF/XML files [the layout of FIBO](https://ekgf.org/graphfmt/fibo-layout/) |
 | `graphfmt.comments`         | `notes`, `keep`, `remove` | [What happens to comments](https://ekgf.org/graphfmt/comments/)                                                                                        |
 | `graphfmt.overridePrefixes` | `false`, `true`           | Use the prefixes of the [`.namespaces` files](https://ekgf.org/graphfmt/namespaces/) also where a file declares others                                 |
+| `graphfmt.relativeIris`     | `auto`, `owl-api`, `w3c`  | How to read [relative IRIs in OWL/XML](https://ekgf.org/graphfmt/owl-xml/#relative-iris)                                                               |
 | `graphfmt.path`             | empty                     | The full path of your own graphfmt, in place of the one in this extension                                                                              |
 
-`fibo` works only for RDF/XML, and only with the defaults of `graphfmt.comments` and
-`graphfmt.overridePrefixes`.
+`fibo` works only for RDF/XML, and only with the defaults of the other settings, except
+`graphfmt.path`.
 
 The version of the extension is the version of the graphfmt in it. If your team also checks files
 [in CI or with pre-commit](https://ekgf.org/graphfmt/automation/), use the same version there.

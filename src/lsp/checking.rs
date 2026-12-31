@@ -4,10 +4,11 @@ use {
     super::{
         client::Client,
         document::{Document, Snapshot},
+        failure::Failure,
         position::{Cursor, Encoding},
         server::{LanguageServer, Next},
     },
-    crate::{Comments, DirectedComments, ExitCode, FormatError},
+    crate::{Comments, DirectedComments, ExitCode, FormatError, RelativeIris},
     async_lsp::lsp_types::{
         Diagnostic,
         DiagnosticSeverity,
@@ -74,11 +75,11 @@ impl LanguageServer {
         let client = self.client.clone();
         let checker = self.checker.clone();
         let encoding = self.documents.encoding;
-        let comments = self.comments(&snapshot);
+        let options = self.reading(&snapshot);
         let target = uri.clone();
         let task = tokio::spawn(async move {
             let mut directed = DirectedComments::NONE;
-            let read = checker.check(&snapshot, comments, &mut directed);
+            let read = checker.check(&snapshot, options, &mut directed);
             let error = match read.await {
                 Ok(()) => None,
                 Err(error) if error.exit_code() == ExitCode::Io => {
@@ -101,14 +102,17 @@ impl LanguageServer {
         Next::Continue(())
     }
 
-    /// What formatting would do with the comments of a document. A document
-    /// that is not formatted with these settings is read without them.
-    fn comments(&self, snapshot: &Snapshot) -> Comments {
+    /// What formatting would do with the comments and the relative IRIs of a
+    /// document. A document that is not formatted with these settings is read
+    /// without comments.
+    fn reading(&self, snapshot: &Snapshot) -> (Comments, Option<RelativeIris>) {
         let settings = self.settings.as_ref().ok();
         settings
             .zip(snapshot.syntax().ok())
             .and_then(|(it, syntax)| it.layout(syntax).ok())
-            .map_or(Comments::Remove, |it| it.comments())
+            .map_or((Comments::Remove, None), |it| {
+                (it.comments(), it.relative_iris())
+            })
     }
 
     /// Read all documents again, because the settings changed.
@@ -130,7 +134,7 @@ impl LanguageServer {
         encoding: Encoding,
     ) -> Diagnostic {
         let syntax = snapshot.syntax().ok();
-        let advice = syntax.and_then(|it| error.base_advice(it));
+        let advice = syntax.map(|it| Failure::advice_while_typing(error, it));
         let advice = advice.unwrap_or_default();
         Diagnostic {
             range: Self::range(error, &snapshot.text, encoding),

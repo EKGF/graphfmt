@@ -2,7 +2,7 @@
 
 use {
     super::{ExitCode, column::Place},
-    crate::{FormatError, ProjectError, SourceError, Syntax},
+    crate::{FormatError, ProjectError, RelativeIris, SourceError, Syntax},
     async_fs_io::{AsyncFile, FsError},
     std::{io, path::Path},
 };
@@ -159,11 +159,16 @@ impl Failure {
                 error,
                 advice: BaseAdvice::InFile(syntax),
             } => {
-                let advice = error.base_advice(*syntax).unwrap_or_default();
+                let advice = error
+                    .base_advice(*syntax)
+                    .or_else(|| error.choice_advice(RelativeIris::OPTION))
+                    .unwrap_or_default();
                 format!("{name}:{place}: error: {self}{advice}\n")
             },
-            Self::Format { place: Some(place), .. } => {
-                format!("{name}:{place}: error: {self}\n")
+            Self::Format { place: Some(place), error, .. } => {
+                let advice = error.choice_advice(RelativeIris::OPTION);
+                let advice = advice.unwrap_or_default();
+                format!("{name}:{place}: error: {self}{advice}\n")
             },
             _ => format!("{name}: error: {self}\n"),
         }

@@ -12,7 +12,7 @@ use {
 async fn digest(document: &str) -> blake3::Hash {
     let budget = FormatBudget::default();
     let reader =
-        OwlXmlSyntax::reader(document.as_bytes(), &budget, None, true, ());
+        OwlXmlSyntax::reader(document.as_bytes(), &budget, None, true, None);
     let mut intake = Intake::new(reader, &budget);
     let mut digest = Digest::new(OrderingLimits::default(), false);
     while let Some(entry) = intake.next().await.unwrap() {

@@ -160,6 +160,7 @@ file has no base, because it does not need one.
   syntax](owl-functional.md), [OWL Manchester syntax](owl-manchester.md) and [OWL/JSON](owl-json.md) files cannot have any, so graphfmt refuses `--base` for them. To
   [convert JSON-LD](json-ld.md#convert-json-ld), you can use it.
 - In [an editor](editors.md), add the base to the file.
+- In [OWL/XML](owl-xml.md#relative-iris), some relative IRIs have two meanings.
 - [Web pages](convert.md#tell-the-address-of-the-page) need their address more often.
 
 ## What it prints
@@ -220,6 +221,7 @@ has to fit in 64 MiB.
 | `--keep-comments` | Keep all comments; do not [make notes](comments.md) of remarks |
 | `--remove-comments` | Leave out the [comments](canonical-layout.md#comments), and the processing instructions of XML |
 | `--override-prefixes` | Use [the prefixes of the `.namespaces` files](namespaces.md#use-the-same-prefixes-everywhere) also where a file declares others. Not with `--fibo` |
+| `--relative-iris <READING>` | How to read [relative IRIs in OWL/XML](owl-xml.md#relative-iris): `owl-api` or `w3c`. For other formats it changes nothing. Not with `--fibo` |
 | `--check` | Write nothing; list the files that would change, and exit with code 1 if there are any |
 | `-h`, `--help` | Print help |
 | `-V`, `--version` | Print the version |

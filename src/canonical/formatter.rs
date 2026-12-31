@@ -86,8 +86,14 @@ impl CanonicalFormatter {
         project: &ProjectPrefixes,
         options: CanonicalOptions,
     ) -> Result<PreparedDocument, FormatError> {
-        let CanonicalOptions { precedence, comments, base, needs_keyword } =
-            options;
+        // The formats with this layout have one meaning for a relative IRI.
+        let CanonicalOptions {
+            precedence,
+            comments,
+            base,
+            needs_keyword,
+            relative_iris: _,
+        } = options;
         if !to.format().is_writable {
             return Err(FormatError::ReadOnly(to));
         }

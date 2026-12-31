@@ -35,6 +35,7 @@ pub(in crate::formats) use {
     names::ShownNames,
     syntax::{
         GeneratedComments,
+        LookAhead,
         OntologyReader,
         OntologySyntax,
         OntologyWriter,

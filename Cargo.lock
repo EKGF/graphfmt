@@ -1078,9 +1078,9 @@ dependencies = [
 
 [[package]]
 name = "owl-xml-codec"
-version = "0.0.38"
+version = "0.0.39"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48f632590abe8b35537c7bd12813768190784f87e84fa98fab5a8928322a5838"
+checksum = "b0e8caaa780b9a193990bd5601e8e4d561b09a9c382e986ef9f39f6515f2eb77"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",

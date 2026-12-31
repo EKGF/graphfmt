@@ -20,9 +20,11 @@ pub(super) fn unreadable(
         {
             FormatError::Rule { position }
         },
-        // The one place that decides about an IRI with two meanings. The file
-        // does not tell which of them its author has in mind.
+        // The file does not tell which of the two its author has in mind.
         (Error::IriReadings(readings), _) => FormatError::TwoReadings(readings),
+        (Error::InvalidOwlApiIri(readings), _) => {
+            FormatError::NoReading(readings)
+        },
         // The place of the wrong byte itself. A text can start long before.
         (
             Error::Encoding(
@@ -61,6 +63,8 @@ pub(crate) const fn exit_code(error: &Error) -> ExitCode {
         Error::CommentLimit { .. } |
         Error::BlankNodeScopeLimit { .. } |
         Error::Prefix(PrefixDeclarationError::Limit { .. }) => ExitCode::Budget,
+        // The document is valid, and says other things to other programs.
+        Error::TwoBases(_) | Error::EntityBase { .. } => ExitCode::Form,
         _ => ExitCode::Parse,
     }
 }
