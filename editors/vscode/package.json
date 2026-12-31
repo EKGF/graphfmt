@@ -243,6 +243,18 @@
           "order": 3,
           "markdownDescription": "Use the prefixes of the `.namespaces` files also where a file declares others. See [Namespaces](https://ekgf.org/graphfmt/namespaces/)."
         },
+        "graphfmt.relativeIris": {
+          "type": "string",
+          "enum": ["auto", "owl-api", "w3c"],
+          "enumDescriptions": [
+            "As the program that wrote the file; a file that does not say this, and has an IRI with two meanings, stays as it is",
+            "As Protégé, ROBOT and other programs with the OWL API",
+            "As the recommendation of the W3C"
+          ],
+          "default": "auto",
+          "order": 4,
+          "markdownDescription": "How to read relative IRIs in OWL/XML. See [OWL/XML](https://ekgf.org/graphfmt/owl-xml/#relative-iris)."
+        },
         "graphfmt.path": {
           "type": "string",
           "default": "",

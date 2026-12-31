@@ -17,14 +17,20 @@ use {
             manchester,
             ontology,
             owl_json,
+            owl_xml,
         },
+        relative_iris::ChoiceAdvice,
     },
     async_fs_io::FsError,
     owl_canonical_form::OrderingError as AxiomOrderingError,
     owl_functional_codec::WriteError as FunctionalWriteError,
     owl_json_codec::WriteError as OwlJsonWriteError,
     owl_manchester_codec::WriteError as ManchesterWriteError,
-    owl_xml_codec::{IriReadings, WriteError as OwlXmlWriteError},
+    owl_xml_codec::{
+        Error as OwlXmlReadError,
+        IriReadings,
+        WriteError as OwlXmlWriteError,
+    },
     rdf_canonical_form::OrderingError,
     rdf_jsonld_codec::DocumentError as JsonLdDocumentError,
     rdf_line_codec::WriteError,
@@ -145,12 +151,23 @@ pub enum FormatError {
     /// A relative IRI in OWL/XML that programs do not agree about.
     #[error(
         "\"{}\" is <{}> by the recommendation of the W3C, but <{}> in \
-         Protégé, ROBOT and other programs with the OWL API, so the file stays \
-         as it is; open it in the program that wrote it, and save it as \
-         RDF/XML or in functional syntax, which have full IRIs",
+         Protégé, ROBOT and other programs with the OWL API. The file does not \
+         say which one is meant, so it stays as it is",
         .0.written, .0.resolved, .0.owl_api
     )]
     TwoReadings(Box<IriReadings>),
+    /// A document in OWL/XML that is read as the OWL API does, with a relative
+    /// IRI that has no clear meaning then.
+    #[error("{}", owl_xml::no_reading(.error))]
+    NoReading {
+        /// Why not.
+        error:         Box<OwlXmlReadError>,
+        /// Where it is, if it is known.
+        position:      Option<DocumentPosition>,
+        /// Whether the comment of the OWL API decided to read it so, and not a
+        /// person.
+        is_by_comment: bool,
+    },
     /// The ontology has a rule of SWRL, which is no axiom of OWL 2.
     #[error("rules (SWRL) are not supported yet, so the file stays as it is")]
     Rule {
@@ -403,6 +420,7 @@ impl FormatError {
             Self::NoBase { position, .. } |
             Self::NamedGraph { position, .. } |
             Self::NeedsVersion { position, .. } |
+            Self::NoReading { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
             Self::ReplacedComments { lost, .. } => lost.first(),
             Self::TwoReadings(readings) => Some(readings.position),
@@ -430,6 +448,18 @@ impl FormatError {
         Some(format!(
             "; add the address of the file as a base, such as {example}"
         ))
+    }
+
+    /// What to do if a person can say what the relative IRIs mean, and did not.
+    pub(crate) const fn choice_advice(
+        &self,
+        advice: ChoiceAdvice,
+    ) -> Option<&'static str> {
+        match self {
+            Self::TwoReadings(_) => Some(advice.either),
+            Self::NoReading { is_by_comment: true, .. } => Some(advice.w3c),
+            _ => None,
+        }
     }
 
     /// The exit code for this failure.
@@ -472,6 +502,7 @@ impl FormatError {
             Self::OwlFunctional(_) |
             Self::OwlXml(_) |
             Self::TwoReadings(_) |
+            Self::NoReading { .. } |
             Self::Rule { .. } |
             Self::OntologyGraphs { .. } |
             Self::NeedsVersion { .. } |

@@ -67,9 +67,11 @@
   [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/).
 - **Ontologies in OWL/XML.** `graphfmt shop.owx` puts them in the same order as OWL functional
   syntax, with comments, prefixes and repetitions handled in the same way. An axiom is on one line if
-  it fits. Relative IRIs become full ones. If programs disagree about what such an IRI means, graphfmt
-  leaves the file alone and shows both. Rules (SWRL) are refused for now. The language server and VS
-  Code know `.owx` too. See [OWL/XML](https://ekgf.org/graphfmt/owl-xml/).
+  it fits. Relative IRIs become full ones. If programs disagree about what such an IRI means, a file
+  that Protégé, ROBOT or another program with the OWL API wrote is read as they do, with a note. Any
+  other file stays as it is, unless you choose with `--relative-iris owl-api` or `--relative-iris w3c`.
+  Rules (SWRL) are refused for now. The language server and VS Code know `.owx` too. See
+  [OWL/XML](https://ekgf.org/graphfmt/owl-xml/).
 - **Ontologies in OWL Manchester syntax.** `graphfmt shop.omn` gives each class, property and
   individual one frame, in the same order as OWL functional syntax, with each statement on a line of
   its own. A property that has no frame in the file is an error, because it can be an object or a data

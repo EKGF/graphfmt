@@ -2,7 +2,7 @@
 
 use {
     super::{NamespacesPlan, Unused, plan::Planner},
-    crate::{FormatError, ProjectPrefixes},
+    crate::{FormatError, ProjectPrefixes, RelativeIris},
     iri_namespace::{NamespacesTable, PrefixBinding, PrefixLabel},
     std::{
         collections::BTreeMap,
@@ -21,6 +21,7 @@ pub struct NamespacesSurvey {
     pub(super) used: BTreeMap<String, Usage>,
     limit:           usize,
     left:            usize,
+    relative_iris:   Option<RelativeIris>,
 }
 
 /// How the documents use one namespace.
@@ -37,7 +38,27 @@ impl NamespacesSurvey {
     const OVERHEAD: usize = 128;
 
     pub(crate) const fn new(limit: usize) -> Self {
-        Self { used: BTreeMap::new(), limit, left: limit }
+        Self {
+            used: BTreeMap::new(),
+            limit,
+            left: limit,
+            relative_iris: None,
+        }
+    }
+
+    /// Say what the relative IRIs in OWL/XML mean, as in
+    /// [`CanonicalOptions::relative_iris`](crate::CanonicalOptions::relative_iris).
+    #[must_use]
+    pub const fn with_relative_iris(
+        mut self,
+        relative_iris: Option<RelativeIris>,
+    ) -> Self {
+        self.relative_iris = relative_iris;
+        self
+    }
+
+    pub(crate) const fn relative_iris(&self) -> Option<RelativeIris> {
+        self.relative_iris
     }
 
     /// Add what the document called `name` uses. It declares the prefixes

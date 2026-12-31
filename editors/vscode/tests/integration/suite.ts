@@ -199,7 +199,12 @@ async function formattingOnSaveWorks(): Promise<void> {
   }
 }
 
-const DEFAULTS = { layout: 'canonical', comments: 'notes', overridePrefixes: false };
+const DEFAULTS = {
+  layout: 'canonical',
+  comments: 'notes',
+  overridePrefixes: false,
+  relativeIris: 'auto',
+};
 
 const fake: Test[] = [
   [

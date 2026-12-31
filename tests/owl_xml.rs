@@ -358,29 +358,6 @@ async fn relative_iris_need_an_address() {
     assert!(!output.contains("xml:base"));
 }
 
-/// The recommendation and the OWL API do not agree about these, and the file
-/// does not tell which one its author means.
-#[tokio::test]
-async fn a_relative_iri_with_two_meanings_is_refused() {
-    let text = START.replace(
-        "ontologyIRI",
-        "xml:base=\"http://e.x/o#\" ontologyIRI",
-    ) + "<Declaration><Class \
-                    IRI=\"Cup\"/></Declaration>\n</Ontology>\n";
-    for options in [&[][..], &["--remove-comments"]] {
-        let ran = run(options, &text).await;
-        assert_eq!((ran.code, ran.output.as_str()), (4, ""));
-        assert_eq!(
-            ran.errors,
-            "<stdin>:3:14: error: \"Cup\" is <http://e.x/Cup> by the \
-             recommendation of the W3C, but <http://e.x/o#Cup> in Protégé, \
-             ROBOT and other programs with the OWL API, so the file stays as \
-             it is; open it in the program that wrote it, and save it as \
-             RDF/XML or in functional syntax, which have full IRIs\n"
-        );
-    }
-}
-
 #[tokio::test]
 async fn rules_are_refused() {
     let text = ontology("<DLSafeRule><Body/><Head/></DLSafeRule>");

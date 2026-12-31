@@ -71,6 +71,7 @@ impl Canonical {
             precedence,
             base: None,
             needs_keyword: false,
+            relative_iris: None,
         }
     }
 

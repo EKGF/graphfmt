@@ -17,6 +17,7 @@ use {
         Syntax,
         formats::ontology::{
             Item,
+            LookAhead,
             OntologyFormatter,
             OntologySyntax,
             OntologyWriter,
@@ -57,7 +58,7 @@ impl OntologySyntax for ManchesterSyntax {
     type Writer<W: AsyncWrite + Unpin + Send> = ManchesterWriter<W>;
 
     const HAS_FRAMES: bool = true;
-    const LOOKS_AHEAD: bool = true;
+    const LOOKS_AHEAD: LookAhead = LookAhead::Everything;
     const STANDARD: &'static [StandardPrefix] =
         StandardPrefix::of(NameSyntax::OwlManchester);
     const SYNTAX: Syntax = Syntax::OwlManchester;

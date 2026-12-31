@@ -9,7 +9,11 @@ use {
 /// IRIs in the document are resolved against it, unless the document has a
 /// base of its own.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DocumentBase(Iri<String>);
+pub struct DocumentBase {
+    iri:     Iri<String>,
+    /// As it was given.
+    written: Iri<String>,
+}
 
 /// The text is not an absolute IRI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -19,7 +23,11 @@ pub struct DocumentBaseError;
 impl DocumentBase {
     /// The IRI.
     #[must_use]
-    pub const fn as_iri(&self) -> &Iri<String> { &self.0 }
+    pub const fn as_iri(&self) -> &Iri<String> { &self.iri }
+
+    /// The IRI as it was given, with its fragment. The OWL API adds relative
+    /// IRIs to that.
+    pub(crate) const fn as_written(&self) -> &Iri<String> { &self.written }
 }
 
 impl FromStr for DocumentBase {
@@ -30,13 +38,16 @@ impl FromStr for DocumentBase {
         let iri = Iri::parse(text).map_err(|_| DocumentBaseError)?;
         let address = iri.as_str().split('#').next().unwrap_or_default();
         let address = Iri::parse_owned(address.to_owned());
-        address.map(Self).map_err(|_| DocumentBaseError)
+        Ok(Self {
+            iri:     address.map_err(|_| DocumentBaseError)?,
+            written: iri.to_owned(),
+        })
     }
 }
 
 impl fmt::Display for DocumentBase {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0.as_str())
+        f.write_str(self.iri.as_str())
     }
 }
 

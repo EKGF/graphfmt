@@ -1,17 +1,23 @@
 //! [`OwlXmlSyntax`] — reads and writes the XML syntax with owl-xml-codec.
 
 use {
-    super::{error::unreadable, generated::OwlApiSignature},
+    super::{
+        error::unreadable,
+        generated::OwlApiSignature,
+        signature::Signature,
+    },
     crate::{
         DocumentBase,
         FormatBudget,
         FormatError,
         Omissions,
+        RelativeIris,
         SourceError,
         SourceRemark,
         Syntax,
         formats::ontology::{
             Item,
+            LookAhead,
             OntologyFormatter,
             OntologyReader,
             OntologySyntax,
@@ -25,13 +31,19 @@ use {
         CommentPlace,
         Error,
         EventComments,
+        IriReadings,
         OntologyEvent,
         OwlXmlReader,
         OwlXmlWriter,
     },
     rdf_structural_model::DocumentPosition,
-    std::{io, num::NonZeroUsize, ops::ControlFlow},
-    tokio::io::{AsyncRead, AsyncWrite},
+    std::{
+        io,
+        num::NonZeroUsize,
+        ops::ControlFlow,
+        sync::{Arc, OnceLock},
+    },
+    tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite},
 };
 
 /// Formats an ontology in the XML syntax.
@@ -45,6 +57,21 @@ pub(crate) struct OwlXmlSyntax;
 pub(crate) struct OwlXmlSource<R> {
     reader:    OwlXmlReader<R>,
     has_ended: bool,
+    choice:    Option<Choice>,
+}
+
+/// What the relative IRIs mean, and who says so.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Decision {
+    reading:       RelativeIris,
+    is_by_comment: bool,
+}
+
+/// The use of a [`Decision`].
+struct Choice {
+    decision: Decision,
+    /// The first IRI with two meanings.
+    example:  Arc<OnceLock<IriReadings>>,
 }
 
 impl OwlXmlSyntax {
@@ -53,13 +80,15 @@ impl OwlXmlSyntax {
 }
 
 impl OntologySyntax for OwlXmlSyntax {
-    type Ahead = ();
+    /// What the relative IRIs mean, if that is known.
+    type Ahead = Option<Decision>;
     type Generated = OwlApiSignature;
     type Reader<R: AsyncRead + Unpin + Send> = OwlXmlSource<R>;
     type Shape = ();
     type Writer<W: AsyncWrite + Unpin + Send> = OwlXmlWriter<W>;
 
     const HAS_HEADER_FIRST: bool = true;
+    const LOOKS_AHEAD: LookAhead = LookAhead::End(Signature::BYTES);
     const OPENING: &'static str =
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
     const STANDARD: &'static [StandardPrefix] =
@@ -71,18 +100,60 @@ impl OntologySyntax for OwlXmlSyntax {
         budget: &FormatBudget,
         base: Option<&DocumentBase>,
         keeps_comments: bool,
-        (): (),
+        decision: Option<Decision>,
     ) -> Self::Reader<R> {
-        let reader = budget
-            .owl_xml_reader(source, base)
+        let base = base.map(|it| {
+            if decision.is_some_and(|it| it.reading == RelativeIris::OwlApi) {
+                it.as_written()
+            } else {
+                it.as_iri()
+            }
+        });
+        let reader = budget.owl_xml_reader(source, base);
+        let choice = decision
+            .map(|decision| Choice { decision, example: Arc::default() });
+        let reader = if let Some(Choice { decision, example }) = &choice {
+            let example = Arc::clone(example);
+            reader
+                .with_relative_iris(decision.reading.reading())
+                .with_owl_api_readings(move |readings| {
+                    // Only the first one is told.
+                    example.get_or_init(|| readings);
+                    ControlFlow::Continue(())
+                })
+        } else {
             // The first one is an error.
-            .with_owl_api_readings(|_| ControlFlow::Break(()));
+            reader.with_owl_api_readings(|_| ControlFlow::Break(()))
+        };
         let reader = if keeps_comments {
             reader.with_comments(budget.comment_bytes())
         } else {
             reader
         };
-        OwlXmlSource { reader, has_ended: false }
+        OwlXmlSource { reader, has_ended: false, choice }
+    }
+
+    fn chosen(relative_iris: Option<RelativeIris>) -> Option<Self::Ahead> {
+        relative_iris
+            .map(|reading| Some(Decision { reading, is_by_comment: false }))
+    }
+
+    /// The OWL API signs what it writes, and then its reading is the right one.
+    async fn look_ahead<R: AsyncRead + Unpin + Send>(
+        mut source: R,
+        _budget: &FormatBudget,
+    ) -> Result<Self::Ahead, FormatError> {
+        // bounded: `Signature::BYTES`.
+        let mut end = Vec::new();
+        source.read_to_end(&mut end).await.map_err(|error| {
+            let error = Self::unreadable(error);
+            FormatError::Read { error, position: None }
+        })?;
+        let is_signed = Signature::of(&end).is_there();
+        Ok(is_signed.then_some(Decision {
+            reading:       RelativeIris::OwlApi,
+            is_by_comment: true,
+        }))
     }
 
     fn writer<W: AsyncWrite + Unpin + Send>(
@@ -108,10 +179,14 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for OwlXmlSource<R> {
         if self.has_ended {
             return Ok(None);
         }
-        let event =
-            self.reader.next_event().await.map_err(|error| {
-                unreadable(error, self.reader.error_position())
-            })?;
+        let event = self.reader.next_event().await.map_err(|error| {
+            let choice = self.choice.as_ref();
+            unreadable(
+                error,
+                self.reader.error_position(),
+                choice.is_some_and(|it| it.decision.is_by_comment),
+            )
+        })?;
         let position = self
             .reader
             .event_position()
@@ -145,9 +220,26 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for OwlXmlSource<R> {
             self.reader.encoding(),
             self.reader.declared_encoding(),
         );
-        SourceRemark::of_encoding(encoding, declared)
-            .into_iter()
-            .collect()
+        let encoding = SourceRemark::of_encoding(encoding, declared);
+        let choice = self.choice.as_ref().and_then(Choice::remark);
+        encoding.into_iter().chain(choice).collect()
+    }
+}
+
+impl Choice {
+    fn remark(&self) -> Option<SourceRemark> {
+        let example = self.example.get()?;
+        let reading = self.decision.reading;
+        let iri = match reading {
+            RelativeIris::OwlApi => example.owl_api.as_str(),
+            RelativeIris::W3c => example.resolved.as_str(),
+        };
+        Some(SourceRemark::RelativeIris {
+            reading,
+            written: example.written.as_str().into(),
+            iri: iri.into(),
+            first: example.position,
+        })
     }
 }
 

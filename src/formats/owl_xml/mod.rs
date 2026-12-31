@@ -8,11 +8,12 @@ mod codec;
 mod error;
 mod format;
 mod generated;
+mod signature;
 
 pub(super) use format::FORMAT;
 pub(crate) use {
     codec::OwlXmlFormatter,
-    error::{exit_code, unresolved},
+    error::{exit_code, no_reading, unresolved},
 };
 
 #[cfg(test)]

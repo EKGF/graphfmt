@@ -285,12 +285,10 @@ impl FormatBudget {
     pub(crate) fn owl_xml_reader<R: AsyncRead + Unpin>(
         &self,
         source: R,
-        base: Option<&DocumentBase>,
+        base: Option<&Iri<String>>,
     ) -> OwlXmlReader<R> {
         let config = match base {
-            Some(base) => {
-                OwlXmlConfig::new(base.as_iri().clone(), NonZeroUsize::MAX)
-            },
+            Some(base) => OwlXmlConfig::new(base.clone(), NonZeroUsize::MAX),
             None => OwlXmlConfig::without_base(NonZeroUsize::MAX),
         };
         let (count, depth) = Self::owl_xml_structure();

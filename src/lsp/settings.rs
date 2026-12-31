@@ -7,6 +7,7 @@ use {
         Comments,
         DocumentBase,
         PrefixPrecedence,
+        RelativeIris,
         Syntax,
         tool::Layout,
     },
@@ -21,6 +22,7 @@ pub(super) struct Settings {
     layout:            LayoutSetting,
     comments:          CommentsSetting,
     override_prefixes: bool,
+    relative_iris:     RelativeIrisSetting,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -43,6 +45,17 @@ enum CommentsSetting {
     Remove,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum RelativeIrisSetting {
+    #[default]
+    Auto,
+    /// `--relative-iris owl-api`.
+    OwlApi,
+    /// `--relative-iris w3c`.
+    W3c,
+}
+
 /// The section `graphfmt`, as a client sends it.
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -51,6 +64,7 @@ struct Section {
     layout:            LayoutSetting,
     comments:          CommentsSetting,
     override_prefixes: bool,
+    relative_iris:     RelativeIrisSetting,
     #[serde(flatten)]
     // bounded: by the message.
     unknown: BTreeMap<String, LSPAny>,
@@ -63,7 +77,7 @@ pub(super) enum SettingsError {
     Invalid(String),
     #[error(
         "the setting '{0}' cannot be used with the layout 'fibo', which has \
-         no comments and chooses its own prefixes"
+         no comments, chooses its own prefixes and is only for RDF/XML"
     )]
     NotWithFibo(&'static str),
 }
@@ -91,7 +105,13 @@ impl Settings {
     ) -> Result<Accepted, SettingsError> {
         let section: Section = serde_json::from_value(section)
             .map_err(|error| SettingsError::Invalid(error.to_string()))?;
-        let Section { layout, comments, override_prefixes, unknown } = section;
+        let Section {
+            layout,
+            comments,
+            override_prefixes,
+            relative_iris,
+            unknown,
+        } = section;
         if layout == LayoutSetting::Fibo {
             if comments != CommentsSetting::Notes {
                 return Err(SettingsError::NotWithFibo("comments"));
@@ -99,8 +119,12 @@ impl Settings {
             if override_prefixes {
                 return Err(SettingsError::NotWithFibo("overridePrefixes"));
             }
+            if relative_iris != RelativeIrisSetting::Auto {
+                return Err(SettingsError::NotWithFibo("relativeIris"));
+            }
         }
-        let settings = Self { layout, comments, override_prefixes };
+        let settings =
+            Self { layout, comments, override_prefixes, relative_iris };
         Ok((settings, unknown.into_keys().collect()))
     }
 
@@ -144,6 +168,11 @@ impl Settings {
             },
             base,
             needs_keyword: false,
+            relative_iris: match self.relative_iris {
+                RelativeIrisSetting::Auto => None,
+                RelativeIrisSetting::OwlApi => Some(RelativeIris::OwlApi),
+                RelativeIrisSetting::W3c => Some(RelativeIris::W3c),
+            },
         }
     }
 }
@@ -163,7 +192,8 @@ mod tests {
         assert_eq!(unknown, Vec::<String>::new());
         let (settings, unknown) = read(
             r#"{"layout": "canonical", "comments": "notes",
-                "overridePrefixes": false, "path": 1}"#,
+                "overridePrefixes": false, "relativeIris": "auto",
+                "path": 1}"#,
         )
         .unwrap();
         assert_eq!(settings, Settings::default());
@@ -184,6 +214,10 @@ mod tests {
             (
                 r#"{"layout": "fibo", "overridePrefixes": true}"#,
                 "overridePrefixes",
+            ),
+            (
+                r#"{"layout": "fibo", "relativeIris": "w3c"}"#,
+                "relativeIris",
             ),
         ] {
             assert_eq!(

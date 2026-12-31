@@ -10,6 +10,7 @@ use {
         Comments,
         DocumentBase,
         PrefixPrecedence,
+        RelativeIris,
         Syntax,
         opening::Opening,
     },
@@ -87,6 +88,12 @@ pub struct Arguments {
     /// others. Each change is reported
     #[arg(long, conflicts_with = "fibo")]
     pub override_prefixes: bool,
+    /// What the relative IRIs in OWL/XML mean, where Protégé and the W3C do
+    /// not agree. Without this option, a file that Protégé, ROBOT or another
+    /// program with the OWL API wrote is read as they do, and any other file
+    /// with such an IRI is refused. For all other formats it changes nothing
+    #[arg(long, value_name = "READING", conflicts_with = "fibo")]
+    pub relative_iris:     Option<RelativeIris>,
     /// Write nothing; list the files that would change and exit with code 1
     /// if there are any
     #[arg(long)]
@@ -120,13 +127,16 @@ pub enum Command {
 pub struct NamespacesArguments {
     /// The folder with the `.namespaces` file
     #[arg(value_name = "FOLDER", default_value = ".")]
-    pub folder: PathBuf,
+    pub folder:        PathBuf,
     /// Remove the lines for namespaces that no file uses
     #[arg(long)]
-    pub prune:  bool,
+    pub prune:         bool,
     /// Write nothing; exit with code 1 if the `.namespaces` file would change
     #[arg(long)]
-    pub check:  bool,
+    pub check:         bool,
+    /// What the relative IRIs in OWL/XML mean, as for `graphfmt`
+    #[arg(long, value_name = "READING")]
+    pub relative_iris: Option<RelativeIris>,
 }
 
 /// What the command line asks for.
@@ -281,6 +291,7 @@ impl Arguments {
                 PrefixPrecedence::DocumentFirst
             },
             base: self.base.clone(),
+            relative_iris: self.relative_iris,
             // Only the name says that it is JSON-LD.
             needs_keyword: self.syntax.is_none() &&
                 from == Syntax::JsonLd &&

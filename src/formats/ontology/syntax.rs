@@ -8,6 +8,7 @@ use {
         FormatError,
         LeftOutComments,
         Omissions,
+        RelativeIris,
         SourceError,
         SourceRemark,
         Syntax,
@@ -19,6 +20,17 @@ use {
     std::io,
     tokio::io::{AsyncRead, AsyncWrite},
 };
+
+/// What of a document has to be read before the reader starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LookAhead {
+    Never,
+    /// All of it.
+    Everything,
+    /// At most this many bytes at the end. That is for what other programs
+    /// write there: in the new document there is nothing to look for.
+    End(u64),
+}
 
 /// A syntax of OWL 2, with its reader and its writer.
 pub(crate) trait OntologySyntax {
@@ -33,8 +45,8 @@ pub(crate) trait OntologySyntax {
     /// Whether the axioms about a name are in frames, and the start of a frame
     /// declares its name.
     const HAS_FRAMES: bool = false;
-    /// Whether [`Self::look_ahead`] has to read a document first.
-    const LOOKS_AHEAD: bool = false;
+    /// What [`Self::look_ahead`] has to read of a document first.
+    const LOOKS_AHEAD: LookAhead = LookAhead::Never;
 
     /// What the reader has to know of the whole document before it starts.
     type Ahead: Default + Send;
@@ -57,7 +69,14 @@ pub(crate) trait OntologySyntax {
         ahead: Self::Ahead,
     ) -> Self::Reader<R>;
 
-    /// Read all of `source` for what the reader has to know.
+    /// What the reader has to know, if the caller says it. Then nothing has to
+    /// be read for it.
+    fn chosen(_relative_iris: Option<RelativeIris>) -> Option<Self::Ahead> {
+        None
+    }
+
+    /// Read `source` for what the reader has to know. It has as much of the
+    /// document as [`Self::LOOKS_AHEAD`] says.
     fn look_ahead<R: AsyncRead + Unpin + Send>(
         _source: R,
         _budget: &FormatBudget,

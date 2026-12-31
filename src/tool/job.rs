@@ -147,23 +147,24 @@ impl Formatters {
         &self,
         (source, length): (impl AsyncRead + Unpin + Send, u64),
         syntax: Syntax,
-        comments: Comments,
+        (comments, relative_iris): (Comments, Option<crate::RelativeIris>),
         directed: &mut crate::DirectedComments,
     ) -> Result<(), FormatError> {
         if syntax == Syntax::JsonLd {
             return self.json_ld.check(source).await;
         }
+        let options = (comments, relative_iris);
         if syntax == Syntax::OwlFunctional {
-            return self.functional.check(source, comments, directed).await;
+            return self.functional.check(source, options, directed).await;
         }
         if syntax == Syntax::OwlXml {
-            return self.owl_xml.check(source, comments, directed).await;
+            return self.owl_xml.check(source, options, directed).await;
         }
         if syntax == Syntax::OwlManchester {
-            return self.manchester.check(source, comments, directed).await;
+            return self.manchester.check(source, options, directed).await;
         }
         if syntax == Syntax::OwlJson {
-            return self.owl_json.check(source, comments, directed).await;
+            return self.owl_json.check(source, options, directed).await;
         }
         let source = (source, length);
         self.canonical
@@ -244,6 +245,15 @@ impl Layout {
         }
     }
 
+    /// What the relative IRIs of the document mean, if a person says it.
+    #[cfg(feature = "lsp")]
+    pub(crate) const fn relative_iris(&self) -> Option<crate::RelativeIris> {
+        match self {
+            Self::OwlXml(options) => options.relative_iris,
+            _ => None,
+        }
+    }
+
     /// What to say if a document needs its address.
     const fn base_advice(&self) -> BaseAdvice {
         match self {
@@ -274,9 +284,10 @@ impl Layout {
             }
             if from.is_owl() {
                 let own = OntologyOptions {
-                    base:       options.base,
-                    comments:   options.comments,
-                    precedence: options.precedence,
+                    base:          options.base,
+                    comments:      options.comments,
+                    precedence:    options.precedence,
+                    relative_iris: options.relative_iris,
                 };
                 return Ok(match from {
                     Syntax::OwlXml => Self::OwlXml(own),

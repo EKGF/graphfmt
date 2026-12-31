@@ -94,6 +94,30 @@ impl Store {
         Ok(StoreReader::new(self))
     }
 
+    /// The last bytes, at most `count` of them.
+    pub(in crate::formats) async fn end(
+        &mut self,
+        count: u64,
+    ) -> Result<Vec<u8>, FormatError> {
+        let kept = self.end.len() as u64;
+        let from = self.length.saturating_sub(count);
+        // bounded: `count` bytes.
+        let mut end = Vec::new();
+        if let Some(file) = &mut self.start &&
+            from < self.length - kept
+        {
+            file.flush().await?;
+            file.seek(SeekFrom::Start(from)).await?;
+            let read = file.read_to_end(&mut end).await;
+            read.map_err(FormatError::Write)?;
+        }
+        let missing = (self.length - from) - end.len() as u64;
+        let missing = usize::try_from(missing).unwrap_or(usize::MAX);
+        let start = self.end.len().saturating_sub(missing);
+        end.extend_from_slice(&self.end[start..]);
+        Ok(end)
+    }
+
     async fn rewind(&mut self) -> Result<(), FsError> {
         if let Some(file) = &mut self.start {
             file.flush().await?;
@@ -175,5 +199,41 @@ impl<S: BorrowMut<Store> + Unpin> AsyncRead for StoreReader<S> {
         buffer.put_slice(&rest[..size]);
         this.count += size;
         Poll::Ready(Ok(()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {super::Store, tokio::io::AsyncReadExt};
+
+    /// The end can be in memory, on disk, or in both.
+    #[tokio::test]
+    async fn the_end_is_the_same_wherever_it_is() {
+        const COUNT: u64 = Store::PART as u64;
+        for length in [
+            0,
+            10,
+            Store::PART + 1,
+            Store::IN_MEMORY,
+            Store::IN_MEMORY + 10,
+            Store::IN_MEMORY + 2 * Store::PART,
+        ] {
+            // bounded: `length` bytes. No part looks like another one.
+            let bytes: Vec<u8> =
+                (0_u32..).flat_map(u32::to_le_bytes).take(length).collect();
+            let mut store = Store::new(&std::env::temp_dir());
+            for part in bytes.chunks(Store::PART) {
+                store.push(part).await.unwrap();
+            }
+            let expected = &bytes[length.saturating_sub(Store::PART)..];
+            assert!(
+                store.end(COUNT).await.unwrap() == expected,
+                "{length}"
+            );
+            let mut all = Vec::new();
+            let mut reader = store.read().await.unwrap();
+            reader.read_to_end(&mut all).await.unwrap();
+            assert!(all == bytes, "{length}");
+        }
     }
 }

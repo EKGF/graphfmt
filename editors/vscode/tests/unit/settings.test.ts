@@ -8,11 +8,13 @@ function read(values: Readonly<Record<string, unknown>>): object {
 }
 
 test('the server gets the settings under their own names', () => {
-  assert.deepEqual(read({ layout: 'fibo', comments: 'keep', overridePrefixes: true, path: '/x' }), {
+  const values = {
     layout: 'fibo',
     comments: 'keep',
     overridePrefixes: true,
-  });
+    relativeIris: 'owl-api',
+  };
+  assert.deepEqual(read({ ...values, path: '/x' }), values);
 });
 
 test('a missing or wrong value is the default that the settings page shows', async () => {
@@ -22,11 +24,12 @@ test('a missing or wrong value is the default that the settings page shows', asy
   };
   const properties = contributes.configuration.properties;
   const defaults = Object.fromEntries(
-    ['layout', 'comments', 'overridePrefixes'].map((name) => [
+    ['layout', 'comments', 'overridePrefixes', 'relativeIris'].map((name) => [
       name,
       properties[`graphfmt.${name}`]?.default,
     ]),
   );
   assert.deepEqual(read({}), defaults);
-  assert.deepEqual(read({ layout: 'Fibo', comments: 1, overridePrefixes: 'true' }), defaults);
+  const wrong = { layout: 'Fibo', comments: 1, overridePrefixes: 'true', relativeIris: 'W3C' };
+  assert.deepEqual(read(wrong), defaults);
 });

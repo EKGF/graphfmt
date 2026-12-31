@@ -2,7 +2,13 @@
 
 use {
     super::{document::Unfollowed, settings::SettingsError},
-    crate::{DocumentBaseError, FormatError, ProjectError, Syntax},
+    crate::{
+        DocumentBaseError,
+        FormatError,
+        ProjectError,
+        Syntax,
+        relative_iris::ChoiceAdvice,
+    },
     async_fs_io::FsError,
     async_lsp::{ErrorCode, ResponseError},
     serde::Serialize,
@@ -114,8 +120,22 @@ impl Failure {
                  without them, and without comments"
                     .to_owned()
             },
-            _ => error.base_advice(syntax).unwrap_or_default(),
+            _ => Self::advice_while_typing(error, syntax),
         }
+    }
+
+    /// What to do about an error in a document that nobody formats yet.
+    pub(super) fn advice_while_typing(
+        error: &FormatError,
+        syntax: Syntax,
+    ) -> String {
+        error
+            .base_advice(syntax)
+            .or_else(|| {
+                let advice = error.choice_advice(ChoiceAdvice::EDITOR);
+                advice.map(str::to_owned)
+            })
+            .unwrap_or_default()
     }
 
     /// Whether the address of the document would help.
