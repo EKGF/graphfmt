@@ -25,7 +25,7 @@ fn intake<'a>(
 ) -> Intake<impl OntologyReader + 'a> {
     let source = document.as_bytes();
     Intake::new(
-        FunctionalSyntax::reader(source, budget, None, true),
+        FunctionalSyntax::reader(source, budget, None, true, ()),
         budget,
     )
 }
@@ -33,7 +33,7 @@ fn intake<'a>(
 async fn digest(document: &str) -> blake3::Hash {
     let budget = FormatBudget::default();
     let mut intake = intake(document, &budget);
-    let mut digest = Digest::new(OrderingLimits::default());
+    let mut digest = Digest::new(OrderingLimits::default(), false);
     while let Some(entry) = intake.next().await.unwrap() {
         for comment in intake.take_start() {
             digest.comment(&comment);

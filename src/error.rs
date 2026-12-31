@@ -9,11 +9,13 @@ use {
         Omissions,
         SourceError,
         Syntax,
-        formats::{ContextError, UnmappedNames, ontology},
+        WiderForm,
+        formats::{ContextError, UnmappedNames, manchester, ontology},
     },
     async_fs_io::FsError,
     owl_canonical_form::OrderingError as AxiomOrderingError,
     owl_functional_codec::WriteError as FunctionalWriteError,
+    owl_manchester_codec::WriteError as ManchesterWriteError,
     owl_xml_codec::{IriReadings, WriteError as OwlXmlWriteError},
     rdf_canonical_form::OrderingError,
     rdf_jsonld_codec::DocumentError as JsonLdDocumentError,
@@ -64,6 +66,45 @@ pub enum FormatError {
     /// OWL/XML cannot say what the ontology says.
     #[error(transparent)]
     OwlXml(Box<OwlXmlWriteError>),
+    /// The Manchester syntax of OWL cannot say what the ontology says.
+    #[error(transparent)]
+    OwlManchester(Box<ManchesterWriteError>),
+    /// A property in Manchester syntax without a frame.
+    #[error(
+        "{property} is not declared in this file, so it is not clear whether \
+         it is an object or a data property\n  graphfmt does not open \
+         imports. Add the frame that fits: `DataProperty: {property}` or \
+         `ObjectProperty: {property}`"
+    )]
+    UndeclaredProperty {
+        /// Its name, as the document writes it.
+        property: Box<str>,
+        /// Where it is used.
+        position: DocumentPosition,
+    },
+    /// A property in Manchester syntax with a frame of both kinds.
+    #[error(
+        "{property} is declared as an object property and as a data property, \
+         so it is not clear which one this is; OWL 2 allows only one of them"
+    )]
+    PropertyOfTwoKinds {
+        /// Its name, as the document writes it.
+        property: Box<str>,
+        /// Where it is used.
+        position: DocumentPosition,
+    },
+    /// Manchester syntax that the OWL API writes and the standard does not
+    /// have.
+    #[error(
+        "{form}. graphfmt does not support this form of Protégé and other \
+         programs with the OWL API yet, so the file stays as it is"
+    )]
+    WiderForm {
+        /// Which one.
+        form:     WiderForm,
+        /// Where it starts.
+        position: DocumentPosition,
+    },
     /// A relative IRI in OWL/XML that programs do not agree about.
     #[error(
         "\"{}\" is <{}> by the recommendation of the W3C, but <{}> in \
@@ -259,6 +300,12 @@ impl From<OwlXmlWriteError> for FormatError {
     fn from(error: OwlXmlWriteError) -> Self { Self::OwlXml(Box::new(error)) }
 }
 
+impl From<ManchesterWriteError> for FormatError {
+    fn from(error: ManchesterWriteError) -> Self {
+        Self::OwlManchester(Box::new(error))
+    }
+}
+
 impl FormatError {
     /// The error with the place of the context in the document.
     pub(crate) fn at(self, position: DocumentPosition) -> Self {
@@ -303,6 +350,9 @@ impl FormatError {
             Self::TwoReadings(readings) => Some(readings.position),
             Self::Omissions { first: position, .. } |
             Self::RepeatedName { position, .. } |
+            Self::UndeclaredProperty { position, .. } |
+            Self::PropertyOfTwoKinds { position, .. } |
+            Self::WiderForm { position, .. } |
             Self::Rule { position } => Some(*position),
             Self::Content(_) => Some(DocumentPosition::START),
             _ => None,
@@ -331,8 +381,11 @@ impl FormatError {
             Self::RepeatedName { .. } |
             Self::NoBase { .. } |
             Self::NoJsonLd |
+            Self::UndeclaredProperty { .. } |
+            Self::PropertyOfTwoKinds { .. } |
             Self::Content(_) => ExitCode::Parse,
             Self::AxiomOrder(error) => ontology::exit_code(error),
+            Self::OwlManchester(error) => manchester::write_exit_code(error),
             Self::ReadOnly(_) |
             Self::NoGraph(_) |
             Self::OnlyFormatted(_) |
@@ -359,6 +412,7 @@ impl FormatError {
             Self::OwlXml(_) |
             Self::TwoReadings(_) |
             Self::Rule { .. } |
+            Self::WiderForm { .. } |
             Self::JsonLd(_) |
             Self::ReplacedComments { .. } |
             Self::NamedGraph { .. } |

@@ -5,6 +5,7 @@ use {
         functional,
         jsonld,
         lines,
+        manchester,
         n3,
         owl_xml,
         rdf_xml,
@@ -127,6 +128,7 @@ impl Syntax {
             Self::JsonLd => &jsonld::FORMAT,
             Self::OwlFunctional => &functional::FORMAT,
             Self::OwlXml => &owl_xml::FORMAT,
+            Self::OwlManchester => &manchester::FORMAT,
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
             Self::TriG => &trig::FORMAT,
@@ -161,7 +163,10 @@ impl Syntax {
 
     /// Whether it writes the axioms of an ontology, and not a graph.
     pub(crate) const fn is_owl(self) -> bool {
-        matches!(self, Self::OwlFunctional | Self::OwlXml)
+        matches!(
+            self,
+            Self::OwlFunctional | Self::OwlXml | Self::OwlManchester
+        )
     }
 
     /// Whether it is XML, which names its encoding itself.

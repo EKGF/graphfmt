@@ -16,7 +16,7 @@ const TURTLE: &str = "PREFIX e: <http://e.x/>\n\ne:a e:p 1 . # \
                       \u{2066}x\u{2069}\n";
 
 /// Each of them has the first such comment on its fourth line.
-fn documents() -> [(&'static str, String); 8] {
+fn documents() -> [(&'static str, String); 9] {
     let lines = "<http://e.x/a> <http://e.x/p> \"1\" .\n# one\u{200B}\n\n\
                  <http://e.x/b> <http://e.x/p> \"2\" . # \u{202E}owt\n\
                  # three \u{2066}x\u{2069}\n";
@@ -37,6 +37,10 @@ fn documents() -> [(&'static str, String); 8] {
                    </Declaration>\n<!-- \u{202E}owt -->\n<!-- three \
                    \u{2066}x\u{2069} -->\n<Declaration><Class \
                    IRI=\"http://e.x/c\"/></Declaration>\n</Ontology>\n";
+    let manchester =
+        "Prefix: e: <http://e.x/>\nOntology: <http://e.x/o>\nClass: e:a # \
+         one\u{200B}\nClass: e:b # \u{202E}owt\n# three \
+         \u{2066}x\u{2069}\nClass: e:c\n";
     [
         ("a.ttl", TURTLE.to_owned()),
         ("a.trig", TURTLE.to_owned()),
@@ -45,6 +49,7 @@ fn documents() -> [(&'static str, String); 8] {
         ("a.nq", lines.to_owned()),
         ("a.ofn", functional.to_owned()),
         ("a.owx", owl_xml.to_owned()),
+        ("a.omn", manchester.to_owned()),
         ("a.rdf", rdf_xml.to_owned()),
     ]
 }

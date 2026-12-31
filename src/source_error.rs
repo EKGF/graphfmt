@@ -8,6 +8,7 @@ use {
             functional,
             jsonld,
             lines,
+            manchester,
             n3,
             owl_xml,
             rdf_xml,
@@ -16,6 +17,7 @@ use {
         },
     },
     owl_functional_codec::ReadError as FunctionalReadError,
+    owl_manchester_codec::ReadError as ManchesterReadError,
     owl_xml_codec::Error as OwlXmlReadError,
     rdf_jsonld_codec::DecodeError as JsonLdReadError,
     rdf_line_codec::LineError,
@@ -50,6 +52,9 @@ pub enum SourceError {
     /// It is not OWL/XML, or reading failed.
     #[error(transparent)]
     OwlXml(Box<OwlXmlReadError>),
+    /// It is not in the Manchester syntax of OWL, or reading failed.
+    #[error(transparent)]
+    OwlManchester(Box<ManchesterReadError>),
     /// The page or its RDFa is not valid, or reading failed.
     #[error(transparent)]
     Rdfa(#[from] RdfaReadError),
@@ -57,6 +62,12 @@ pub enum SourceError {
 
 impl From<OwlXmlReadError> for SourceError {
     fn from(error: OwlXmlReadError) -> Self { Self::OwlXml(Box::new(error)) }
+}
+
+impl From<ManchesterReadError> for SourceError {
+    fn from(error: ManchesterReadError) -> Self {
+        Self::OwlManchester(Box::new(error))
+    }
 }
 
 impl From<FunctionalReadError> for SourceError {
@@ -77,6 +88,7 @@ impl SourceError {
             Self::JsonLd(error) => jsonld::exit_code(error),
             Self::OwlFunctional(error) => functional::exit_code(error),
             Self::OwlXml(error) => owl_xml::exit_code(error),
+            Self::OwlManchester(error) => manchester::exit_code(error),
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
@@ -91,7 +103,10 @@ impl SourceError {
             Self::Rdfa(error) => rdfa::unresolved(error),
             Self::OwlXml(error) => owl_xml::unresolved(error),
             Self::JsonLd(error) => jsonld::unresolved(error),
-            Self::Lines(_) | Self::N3(_) | Self::OwlFunctional(_) => None,
+            Self::Lines(_) |
+            Self::N3(_) |
+            Self::OwlFunctional(_) |
+            Self::OwlManchester(_) => None,
         }
     }
 }
@@ -101,20 +116,14 @@ impl SourceError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ContentError {
-    /// It is a format that graphfmt does not have yet.
-    #[error(
-        "this is {0}, which graphfmt cannot format yet. If it is something \
-         else, add --syntax"
-    )]
-    Planned(&'static str),
     /// It is in UTF-16, and this format cannot be.
     #[error("this is {0} in UTF-16, but {0} is always in UTF-8; save it so")]
     Utf16(Syntax),
     /// It is no format that such a file usually has.
     #[error(
         "the start of the file does not tell its format: it is not RDF/XML, \
-         OWL/XML, OWL functional syntax or Turtle. If it has another one, add \
-         --syntax"
+         OWL/XML, OWL functional syntax, OWL Manchester syntax or Turtle. If \
+         it has another one, add --syntax"
     )]
     Unknown,
 }

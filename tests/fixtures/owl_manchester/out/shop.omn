@@ -1,0 +1,38 @@
+Prefix: ex: <http://example.com/shop#>
+
+Ontology: <http://example.com/shop>
+
+Class: ex:Cup
+
+Class: ex:Handle
+
+Class: ex:Jug
+
+Class: ex:Lid
+    DisjointWith: ex:Pot
+
+Class: ex:Pot
+
+Class: ex:Tea
+
+Class: ex:Teapot
+    Annotations: rdfs:label "teapot"@en
+    SubClassOf: ex:Pot
+    SubClassOf: ex:weight some xsd:decimal[<= 2.5]
+    # Only what is for sale.
+    EquivalentTo: ex:Pot and ex:hasPart some ex:Lid and ex:pours some ex:Tea and ex:hasPart exactly 1 ex:Handle
+
+Individual: ex:brownBetty
+    Types: ex:Teapot
+    Facts: ex:weight 1.2
+
+ObjectProperty: ex:hasPart
+
+ObjectProperty: ex:pours # since 2026
+    # Also a domain?
+    Range: ex:Tea
+
+DataProperty: ex:weight
+    Characteristics: Functional
+
+DisjointClasses: ex:Cup, ex:Jug, ex:Teapot

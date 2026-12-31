@@ -5,9 +5,14 @@ use {
         declarations::Declarations,
         digest::Digest,
         entry::Item,
+        frames::Frames,
         intake::Intake,
+        names::ShownNames,
         printer::{Printed, Printer},
+        repeats::Repeats,
+        source::Source,
         syntax::{GeneratedComments, OntologyReader, OntologySyntax},
+        unframed::UnframedNames,
     },
     crate::{
         Comments,
@@ -25,16 +30,18 @@ use {
         prefixes::{ChosenPrefixes, PrefixCollector},
         tool::Reporter,
     },
-    iri_namespace::{PrefixBinding, PrefixOrigin},
+    iri_namespace::{NameSyntax, PrefixBinding, PrefixOrigin},
     iri_rfc3987::Iri,
     owl_canonical_form::{
         OntologyPart,
         OrderedOntology,
         OrderingLimits,
+        OrderingRules,
         OrderingStage,
         PartComments,
     },
-    owl_structural_model::Comment,
+    owl_structural_model::{Axiom, Comment},
+    rdf_structural_model::DocumentPosition,
     sort_governor::SorterHandle,
     std::{
         marker::PhantomData,
@@ -66,6 +73,8 @@ struct Names {
     prefixes: PrefixCollector,
     limits:   OrderingLimits,
     ontology: Option<Iri<String>>,
+    /// Only for a syntax with frames, and to format a document.
+    unframed: Option<UnframedNames>,
 }
 
 /// A document whose axioms are in their new order.
@@ -81,18 +90,30 @@ struct Arranged {
     comments:     u64,
     generated:    LeftOutComments,
     directed:     DirectedComments,
-    remark:       Option<SourceRemark>,
+    // bounded: one for each kind.
+    remarks:      Vec<SourceRemark>,
+}
+
+/// What was written to a store.
+struct Written {
+    printed:      Printed,
+    /// The declarations that the source has more than once.
+    declarations: u64,
 }
 
 impl Names {
     async fn observe(
         &mut self,
         part: &OntologyPart,
+        position: DocumentPosition,
     ) -> Result<(), FormatError> {
         if let OntologyPart::Header(id) = part {
             self.ontology = id.ontology_iri().cloned();
         }
-        let Self { prefixes, limits, ontology } = self;
+        let Self { prefixes, limits, ontology, unframed } = self;
+        if let Some(unframed) = unframed {
+            unframed.observe(part, position, *limits).await?;
+        }
         prefixes
             .observe_part(part, *limits, ontology.as_ref())
             .await
@@ -132,7 +153,8 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     ) -> Result<bool, FormatError> {
         let comments = options.comments;
         let mut arranged = self.arrange(source, project, options).await?;
-        let (mut result, printed) = self.print(&mut arranged).await?;
+        let (mut result, written) = self.print(&mut arranged).await?;
+        let Written { printed, declarations } = written;
         let repetitions = arranged.ontology.repetitions();
         if printed.parts + repetitions.parts.count() != arranged.parts {
             return Err(FormatError::Changed { position: None });
@@ -149,7 +171,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
             return Err(FormatError::Changed { position: None });
         }
         reporter
-            .source(arranged.remark.as_slice())
+            .source(&arranged.remarks)
             .await
             .map_err(FormatError::Write)?;
         reporter
@@ -161,7 +183,13 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
             .await
             .map_err(FormatError::Write)?;
         reporter
-            .repetitions(repetitions)
+            .repetitions(
+                if S::HAS_FRAMES {
+                    Repeats::in_frames(repetitions, declarations)
+                } else {
+                    Repeats::in_list(repetitions)
+                },
+            )
             .await
             .map_err(FormatError::Write)?;
         let is_doubtful = Self::report(&arranged.chosen, reporter).await?;
@@ -201,9 +229,27 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         source: R,
         base: Option<&DocumentBase>,
         keeps_comments: bool,
+        ahead: S::Ahead,
     ) -> Intake<S::Reader<R>> {
-        let reader = S::reader(source, &self.budget, base, keeps_comments);
+        let reader =
+            S::reader(source, &self.budget, base, keeps_comments, ahead);
         Intake::new(reader, &self.budget)
+    }
+
+    /// Read `source` for what the reader has to know, if anything, and keep it
+    /// to read it again.
+    async fn open<R: AsyncRead + Unpin + Send>(
+        &self,
+        source: R,
+    ) -> Result<(Source<R>, S::Ahead), FormatError> {
+        if !S::LOOKS_AHEAD {
+            return Ok((Source::Direct(source), S::Ahead::default()));
+        }
+        let mut store =
+            Store::filled(&self.scratch, source, S::unreadable).await?;
+        let ahead = S::look_ahead(store.read().await?, &self.budget).await?;
+        let source = Box::new(store.into_reader().await?);
+        Ok((Source::Kept(source), ahead))
     }
 
     async fn names(&self) -> Result<Names, FormatError> {
@@ -213,6 +259,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 .await?,
             limits:   self.limits,
             ontology: None,
+            unframed: None,
         })
     }
 
@@ -225,7 +272,8 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         project: &ProjectPrefixes,
         survey: &mut NamespacesSurvey,
     ) -> Result<(), FormatError> {
-        let mut intake = self.intake(source, None, false);
+        let (source, ahead) = self.open(source).await?;
+        let mut intake = self.intake(source, None, false, ahead);
         let mut declarations = Declarations::new(0, S::STANDARD);
         let mut names = self.names().await?;
         while let Some(entry) = intake.next().await? {
@@ -233,7 +281,9 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 Item::Prefix { name, namespace } => {
                     declarations.add(name, namespace, entry.comments)?;
                 },
-                Item::Part(part) => names.observe(&part).await?,
+                Item::Part(part) => {
+                    names.observe(&part, entry.position).await?;
+                },
                 Item::End => {},
             }
         }
@@ -252,10 +302,17 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         let OntologyOptions { base, comments, precedence } = options;
         let keeps_comments = comments != Comments::Remove;
         let limit = self.budget.comment_bytes().get();
-        let mut intake = self.intake(source, base.as_ref(), keeps_comments);
-        let mut stage = OrderingStage::open(&self.sorter, self.limits).await?;
+        let (source, ahead) = self.open(source).await?;
+        let mut intake =
+            self.intake(source, base.as_ref(), keeps_comments, ahead);
+        let mut stage =
+            OrderingStage::open_with(&self.sorter, self.limits, Self::rules())
+                .await?;
         let mut declarations = Declarations::new(limit, S::STANDARD);
         let mut names = self.names().await?;
+        if S::HAS_FRAMES {
+            names.unframed = Some(UnframedNames::open(&self.sorter).await?);
+        }
         let mut above_end = PartComments::default();
         let mut generated = S::Generated::default();
         let mut parts = 0;
@@ -282,10 +339,14 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 },
                 Item::Part(part) => {
                     parts += 1;
-                    names.observe(&part).await?;
-                    stage
-                        .insert_at(part, entry.comments, entry.position)
-                        .await?;
+                    names.observe(&part, entry.position).await?;
+                    if Self::is_implied(&part) {
+                        stage.insert(part, entry.comments).await?;
+                    } else {
+                        stage
+                            .insert_at(part, entry.comments, entry.position)
+                            .await?;
+                    }
                 },
                 Item::End => above_end = entry.comments,
             }
@@ -299,6 +360,12 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         }
         look_at(&below);
         let document = declarations.bindings();
+        // bounded: one for each kind.
+        let mut remarks: Vec<_> =
+            intake.reader().remark().into_iter().collect();
+        if let Some(names) = names.unframed {
+            remarks.extend(Self::unframed(names, &document).await?);
+        }
         let chosen = names
             .prefixes
             .resolve(document, project, precedence)
@@ -314,8 +381,47 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
             comments: intake.comments(),
             generated: generated.left_out(),
             directed,
-            remark: intake.reader().remark(),
+            remarks,
         })
+    }
+
+    /// The order of the axioms.
+    fn rules() -> OrderingRules {
+        if S::HAS_FRAMES {
+            OrderingRules::new()
+                .with_pairs_by_declaration()
+                .with_keys_among_classes()
+                .with_disjoint_unions_first()
+        } else {
+            OrderingRules::new()
+        }
+    }
+
+    /// Whether `part` follows from the start of a frame. Such a declaration is
+    /// no repetition for a person, so its position does not count.
+    fn is_implied(part: &OntologyPart) -> bool {
+        S::HAS_FRAMES &&
+            matches!(part, OntologyPart::Axiom(axiom)
+                if matches!(**axiom, Axiom::Declaration { .. }))
+    }
+
+    /// What to say about the names without a frame, in a document that declares
+    /// `prefixes`.
+    async fn unframed(
+        names: UnframedNames,
+        prefixes: &[PrefixBinding],
+    ) -> Result<Option<SourceRemark>, FormatError> {
+        let found = names.finish().await?;
+        Ok(found.map(|found| {
+            let prefixes = prefixes.iter().cloned();
+            let mut names =
+                ShownNames::new(NameSyntax::OwlManchester, prefixes);
+            SourceRemark::UnframedNames {
+                name:  names.show(&found.first).into(),
+                count: found.count,
+                first: found.position,
+            }
+        }))
     }
 
     /// Refuse a document that has what the new one would lose.
@@ -331,22 +437,22 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     async fn print(
         &self,
         arranged: &mut Arranged,
-    ) -> Result<(Store, Printed), FormatError> {
+    ) -> Result<(Store, Written), FormatError> {
         let none = Declarations::new(0, S::STANDARD);
         let declarations = std::mem::replace(&mut arranged.declarations, none);
         let (mut text, rest) = tokio::io::duplex(Self::TEXT_BYTES);
         let above_end = std::mem::take(&mut arranged.above_end);
         let around_end = (above_end, arranged.below.as_slice());
-        let ontology = &mut arranged.ontology;
+        let mut frames = Frames::new(&mut arranged.ontology, S::HAS_FRAMES);
         // The printer drops its end when it is done or fails.
         let printing = async {
             let opening = S::OPENING.as_bytes();
             text.write_all(opening).await.map_err(FormatError::Write)?;
             let writer = S::writer(text, &self.budget);
-            Printer::new(writer, self.limits)
+            Printer::new(writer, self.digest())
                 .print(
                     declarations,
-                    ontology,
+                    &mut frames,
                     around_end,
                     S::HAS_HEADER_FIRST,
                 )
@@ -356,16 +462,28 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         let (outcome, stored) = tokio::join!(printing, storing);
         // If the store fails, the printer fails too, but it cannot tell why.
         let stored = stored?;
-        Ok((stored, outcome?))
+        let written = Written {
+            printed:      outcome?,
+            declarations: frames.repeated_declarations(),
+        };
+        Ok((stored, written))
     }
+
+    fn digest(&self) -> Digest { Digest::new(self.limits, S::HAS_FRAMES) }
 
     /// Read the new document, and sum up what it has.
     async fn sum_up(
         &self,
         document: &mut Store,
     ) -> Result<blake3::Hash, FormatError> {
-        let mut intake = self.intake(document.read().await?, None, true);
-        let mut digest = Digest::new(self.limits);
+        let ahead = if S::LOOKS_AHEAD {
+            S::look_ahead(document.read().await?, &self.budget).await?
+        } else {
+            S::Ahead::default()
+        };
+        let source = document.read().await?;
+        let mut intake = self.intake(source, None, true, ahead);
+        let mut digest = self.digest();
         while let Some(entry) = intake.next().await? {
             for comment in intake.take_start() {
                 digest.comment(&comment);
@@ -390,7 +508,8 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         directed: &mut DirectedComments,
     ) -> Result<(), FormatError> {
         let keeps_comments = comments != Comments::Remove;
-        let mut intake = self.intake(source, None, keeps_comments);
+        let (source, ahead) = self.open(source).await?;
+        let mut intake = self.intake(source, None, keeps_comments, ahead);
         loop {
             let mut entry = intake.next().await;
             let mut comments = intake.take_rest();

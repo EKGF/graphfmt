@@ -24,6 +24,7 @@ const FIXTURES = resolve(EXTENSION, '../../tests/fixtures/form1');
 const N3_FIXTURES = resolve(FIXTURES, '../n3');
 const OWL_FIXTURES = resolve(FIXTURES, '../functional');
 const OWL_XML_FIXTURES = resolve(FIXTURES, '../owl_xml');
+const OWL_MANCHESTER_FIXTURES = resolve(FIXTURES, '../owl_manchester');
 const JSONLD_FIXTURES = resolve(FIXTURES, '../jsonld');
 const TIMEOUT_MS = 180_000;
 const PAGE = '<p about="http://e.x/a" property="http://e.x/b">x</p>\n';
@@ -74,7 +75,7 @@ class TestRun {
   }
 
   async #prepareFake(): Promise<void> {
-    const names = 'a.ttl b.rdf c.owl d.n3 e.trig f.nt g.nq h.jsonld i.ofn j.owx other.xml';
+    const names = 'a.ttl b.rdf c.owl d.n3 e.trig f.nt g.nq h.jsonld i.ofn j.owx k.omn other.xml';
     for (const name of names.split(' ')) {
       await writeFile(join(this.#workspace, name), 'text\n');
     }
@@ -114,6 +115,13 @@ class TestRun {
       await copyFile(join(OWL_XML_FIXTURES, 'in/shop.owx'), join(this.#workspace, name));
       await copyFile(
         join(OWL_XML_FIXTURES, 'out/shop.owx'),
+        join(this.#workspace, 'expected', name),
+      );
+    }
+    for (const name of ['shop.omn', 'frames.owl']) {
+      await copyFile(join(OWL_MANCHESTER_FIXTURES, 'in/shop.omn'), join(this.#workspace, name));
+      await copyFile(
+        join(OWL_MANCHESTER_FIXTURES, 'out/shop.omn'),
         join(this.#workspace, 'expected', name),
       );
     }

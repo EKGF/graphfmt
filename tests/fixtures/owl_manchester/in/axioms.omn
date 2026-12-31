@@ -1,0 +1,68 @@
+# Every kind of axiom, but for the ones that this syntax cannot say.
+Prefix: ex: <http://example.com/all#>
+Ontology: <http://example.com/all> <http://example.com/all/1>
+Import: <http://example.com/other>
+Annotations: rdfs:comment "all of them"
+
+EquivalentClasses: ex:B, ex:C, ex:D
+DisjointClasses: ex:B, ex:C, ex:D
+EquivalentProperties: ex:p, ex:q, ex:r
+DisjointProperties: ex:p, ex:q, ex:r
+EquivalentProperties: ex:d, ex:e, ex:f
+DisjointProperties: ex:d, ex:e, ex:f
+SameIndividual: ex:i, ex:j, ex:k
+DifferentIndividuals: Annotations: ex:n "sure" ex:i, ex:j, ex:k
+
+Individual: ex:i
+    SameAs: ex:j
+    DifferentFrom: ex:k
+    Facts: ex:p ex:j, not ex:p ex:k, ex:d "a", not ex:d "b"
+    Types: ex:A
+    Annotations: ex:n <http://example.com/all#j>, ex:n _:x
+Individual: ex:j
+Individual: ex:k
+Individual: _:x
+    Types: ex:B
+
+AnnotationProperty: ex:n
+    SubPropertyOf: ex:m
+    Domain: <http://example.com/all#A>
+    Range: <http://example.com/all#B>
+AnnotationProperty: ex:m
+
+Datatype: ex:T
+    EquivalentTo: xsd:integer[>= 1, < 10] or {"none"}
+
+DataProperty: ex:d
+    DisjointWith: ex:f
+    EquivalentTo: ex:e
+    SubPropertyOf: ex:e
+    Characteristics: Functional
+    Range: xsd:string
+    Domain: ex:A
+DataProperty: ex:e
+DataProperty: ex:f
+
+ObjectProperty: ex:p
+    SubPropertyChain: ex:q o ex:r
+    InverseOf: ex:r
+    DisjointWith: ex:q
+    EquivalentTo: ex:r
+    SubPropertyOf: Annotations: ex:n "why" ex:q
+    Characteristics: Symmetric, Asymmetric, Transitive
+    Characteristics: Functional, InverseFunctional, Reflexive, Irreflexive
+    Range: ex:B
+    Domain: ex:A
+ObjectProperty: ex:q
+ObjectProperty: ex:r
+
+Class: ex:A
+    HasKey: ex:p ex:d
+    DisjointUnionOf: ex:B, ex:C
+    DisjointWith: ex:D
+    EquivalentTo: ex:C
+    SubClassOf: ex:B, ex:p some (ex:B or ex:C), inverse ex:p only {ex:i, ex:j}
+    SubClassOf: ex:p Self, ex:p value ex:i, ex:d min 2 xsd:string, not ex:D
+Class: ex:B
+Class: ex:C
+Class: ex:D

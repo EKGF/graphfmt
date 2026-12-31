@@ -7,6 +7,7 @@ use common::Folder;
 const XML: &str = include_str!("fixtures/form1/in/entities.rdf");
 const TURTLE: &str = include_str!("fixtures/form1/in/design.ttl");
 const FUNCTIONAL: &str = include_str!("fixtures/functional/in/shop.ofn");
+const MANCHESTER: &str = include_str!("fixtures/owl_manchester/in/shop.omn");
 
 async fn repository() -> Folder {
     let folder = Folder::new().await;
@@ -18,9 +19,12 @@ async fn repository() -> Folder {
 #[tokio::test]
 async fn the_content_tells_the_format() {
     let folder = repository().await;
-    for (clear, text) in
-        [("a.rdf", XML), ("a.ttl", TURTLE), ("a.ofn", FUNCTIONAL)]
-    {
+    for (clear, text) in [
+        ("a.rdf", XML),
+        ("a.ttl", TURTLE),
+        ("a.ofn", FUNCTIONAL),
+        ("a.omn", MANCHESTER),
+    ] {
         for text in [text.to_owned(), format!("\u{FEFF}\n{text}")] {
             if text.starts_with("\u{FEFF}\n<?xml") {
                 // Nothing may be before this.
@@ -80,28 +84,16 @@ async fn a_conversion_reads_the_format_of_the_content() {
 #[tokio::test]
 async fn what_fits_nothing_is_left_alone() {
     let folder = repository().await;
-    for (text, message) in [
-        (
-            "{}",
-            "the start of the file does not tell its format: it is not \
-             RDF/XML, OWL/XML, OWL functional syntax or Turtle. If it has \
-             another one, add --syntax",
-        ),
-        (
-            "Prefix: ex: <http://e.x/>\nOntology: <http://e.x/o>\n",
-            "this is OWL Manchester syntax, which graphfmt cannot format yet. \
-             If it is something else, add --syntax",
-        ),
-    ] {
-        folder.write("a.owl", text).await;
-        let ran = folder.run(&["a.owl"], "").await;
-        assert_eq!(ran.code, 3);
-        assert_eq!(
-            ran.errors,
-            format!("a.owl:1:1: error: {message}\n")
-        );
-        assert_eq!(folder.read("a.owl").await, text);
-    }
+    folder.write("a.owl", "{}").await;
+    let ran = folder.run(&["a.owl"], "").await;
+    assert_eq!(ran.code, 3);
+    assert_eq!(
+        ran.errors,
+        "a.owl:1:1: error: the start of the file does not tell its format: it \
+         is not RDF/XML, OWL/XML, OWL functional syntax, OWL Manchester \
+         syntax or Turtle. If it has another one, add --syntax\n"
+    );
+    assert_eq!(folder.read("a.owl").await, "{}");
 }
 
 /// Only XML can be in UTF-16.

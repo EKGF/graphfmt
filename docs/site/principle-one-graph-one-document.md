@@ -69,10 +69,10 @@ is the same for all, but two files with the same statements can still differ.
 [JSON-LD](json-ld.md) files keep their context and their shape, because programs may read them
 as plain JSON. graphfmt only sorts what has no order in JSON-LD.
 
-## Ontologies in OWL functional syntax and OWL/XML
+## Ontologies in OWL functional syntax, OWL/XML and OWL Manchester syntax
 
 An ontology is a set of axioms, so the same holds: the same axioms give [one
-file](owl-functional.md) in each of the two syntaxes, whatever their order was.
+file](owl-functional.md) in each of the three syntaxes, whatever their order was.
 
 ## What else counts
 

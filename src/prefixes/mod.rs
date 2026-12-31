@@ -4,8 +4,12 @@ mod collector;
 mod links;
 mod namespaces;
 mod rename;
+mod standard;
 mod subjects;
 mod vocabulary;
 
-pub(crate) use collector::{ChosenPrefixes, PrefixCollector};
 pub use rename::PrefixRename;
+pub(crate) use {
+    collector::{ChosenPrefixes, PrefixCollector},
+    standard::{FullIris, StandardName},
+};

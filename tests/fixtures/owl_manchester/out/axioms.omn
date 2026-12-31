@@ -1,0 +1,101 @@
+# Every kind of axiom, but for the ones that this syntax cannot say.
+Prefix: ex: <http://example.com/all#>
+
+Ontology: <http://example.com/all> <http://example.com/all/1>
+Import: <http://example.com/other>
+Annotations: rdfs:comment "all of them"
+
+Class: ex:A
+    DisjointUnionOf: ex:B, ex:C
+    SubClassOf: ex:B
+    SubClassOf: not ex:D
+    SubClassOf: ex:p some (ex:B or ex:C)
+    SubClassOf: inverse ex:p only {ex:i, ex:j}
+    SubClassOf: ex:p value ex:i
+    SubClassOf: ex:p Self
+    SubClassOf: ex:d min 2 xsd:string
+    EquivalentTo: ex:C
+    DisjointWith: ex:D
+    HasKey: ex:p ex:d
+
+Class: ex:B
+
+Class: ex:C
+
+Class: ex:D
+
+Datatype: ex:T
+    EquivalentTo: {"none"} or xsd:integer[< 10, >= 1]
+
+DataProperty: ex:d
+    SubPropertyOf: ex:e
+    EquivalentTo: ex:e
+    DisjointWith: ex:f
+    Domain: ex:A
+    Range: xsd:string
+    Characteristics: Functional
+
+DataProperty: ex:e
+
+DataProperty: ex:f
+
+Individual: ex:i
+    Annotations: ex:n <http://example.com/all#j>
+    Annotations: ex:n _:ca98dfedcebc8b58e
+    SameAs: ex:j
+    DifferentFrom: ex:k
+    Types: ex:A
+    Facts: ex:p ex:j
+    Facts: not ex:p ex:k
+    Facts: ex:d "a"
+    Facts: not ex:d "b"
+
+Individual: ex:j
+
+Individual: ex:k
+
+AnnotationProperty: ex:m
+
+AnnotationProperty: ex:n
+    SubPropertyOf: ex:m
+    Domain: <http://example.com/all#A>
+    Range: <http://example.com/all#B>
+
+ObjectProperty: ex:p
+    SubPropertyOf: Annotations: ex:n "why" ex:q
+    SubPropertyChain: ex:q o ex:r
+    Characteristics: Functional
+    Characteristics: InverseFunctional
+    Characteristics: Reflexive
+    Characteristics: Irreflexive
+    Characteristics: Symmetric
+    Characteristics: Asymmetric
+    Characteristics: Transitive
+    EquivalentTo: ex:r
+    DisjointWith: ex:q
+    InverseOf: ex:r
+    Domain: ex:A
+    Range: ex:B
+
+ObjectProperty: ex:q
+
+ObjectProperty: ex:r
+
+Individual: _:ca98dfedcebc8b58e
+    Types: ex:B
+
+EquivalentClasses: ex:B, ex:C, ex:D
+
+DisjointClasses: ex:B, ex:C, ex:D
+
+EquivalentProperties: ex:p, ex:q, ex:r
+
+DisjointProperties: ex:p, ex:q, ex:r
+
+EquivalentProperties: ex:d, ex:e, ex:f
+
+DisjointProperties: ex:d, ex:e, ex:f
+
+SameIndividual: ex:i, ex:j, ex:k
+
+DifferentIndividuals: Annotations: ex:n "sure" ex:i, ex:j, ex:k
