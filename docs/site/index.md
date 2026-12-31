@@ -21,8 +21,9 @@ EKGF tool
 
 A formatter and converter for graph files. A small change to a graph becomes a small diff.
 
-It works on any RDF: data, vocabularies, SHACL shapes and ontologies. It converts Turtle to
-RDF/XML and back, and web pages with RDFa to either of them. It formats ontologies in all five
+It works on any RDF: data, vocabularies, SHACL shapes and ontologies. It converts Turtle,
+TriG, N-Triples, N-Quads, RDF/XML and [JSON-LD](json-ld.md) to each other, and web pages with
+RDFa to any of them. It formats [Notation3](notation3.md) files with rules, and ontologies in all five
 OWL 2 syntaxes of the W3C: RDF/XML, Turtle, [functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
 [Manchester syntax](owl-manchester.md). It also formats [OWL/JSON](owl-json.md), a draft that is not from
 the W3C.
@@ -98,7 +99,8 @@ The tests cover the W3C's own test files and all of FIBO, a large financial onto
 ## Learn more
 
 - [Why format graph files](why.md)
-- [The canonical layout](canonical-layout.md), for Turtle, TriG and RDF/XML
+- [The canonical layout](canonical-layout.md), for Turtle, TriG, N-Triples, N-Quads and RDF/XML
+- The layouts for [JSON-LD](json-ld.md) and [Notation3](notation3.md)
 - The layouts for [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md),
   [OWL Manchester syntax](owl-manchester.md) and [OWL/JSON](owl-json.md)
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`

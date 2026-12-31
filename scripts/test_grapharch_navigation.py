@@ -2,8 +2,10 @@
 
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import sys
 
+SOURCES = Path(__file__).resolve().parents[1] / "docs/site"
 
 PRINCIPLES = [
     f"principles/{page}"
@@ -35,6 +37,17 @@ class Navigation(HTMLParser):
             self.active = None
 
 
+def pages():
+    """The address of every page, except the home page."""
+    found = []
+    for source in sorted(SOURCES.glob("*.md")):
+        permalink = re.search(r"(?m)^permalink: /(.*?)/?$", source.read_text()).group(1)
+        if permalink:
+            found.append(permalink)
+    assert set(PRINCIPLES) < set(found), found
+    return found
+
+
 def verify(site):
     canonical = "https://ekgf.org/graphfmt/"
     assert f'rel="canonical" href="{canonical}"' in (site / "index.html").read_text()
@@ -62,11 +75,7 @@ def verify(site):
 
     guide = Navigation(site / "usage/index.html").sections
     links = guide["sidebar-navigation"]
-    for page in (
-        "install", "usage", "why", "fibo-layout", "canonical-layout", "notation3", "namespaces",
-        "automation", "exit-codes", "library", "planned", "contributing",
-        *PRINCIPLES,
-    ):
+    for page in pages():
         assert any(link.endswith(f"{page}/") for link in links), f"Missing Documentation link: {page}"
 
     for page in PRINCIPLES:

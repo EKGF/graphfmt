@@ -30,7 +30,7 @@ pub enum Syntax {
     NTriples,
     /// N-Quads, up to RDF 1.2. It can have named graphs.
     NQuads,
-    /// JSON-LD. graphfmt cannot convert it yet.
+    /// JSON-LD. Its files keep their shape.
     ///
     /// For now, only the command and the language server format it: this
     /// library has no function for it.
