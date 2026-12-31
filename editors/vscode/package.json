@@ -61,7 +61,11 @@
   "activationEvents": [
     "onLanguage:xml",
     "onLanguage:rdfxml",
-    "onLanguage:ofn"
+    "onLanguage:rdf",
+    "onLanguage:owl",
+    "onLanguage:owl-xml",
+    "onLanguage:ofn",
+    "onLanguage:manchester"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
