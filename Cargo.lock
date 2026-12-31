@@ -1047,9 +1047,9 @@ dependencies = [
 
 [[package]]
 name = "owl-manchester-codec"
-version = "0.0.39"
+version = "0.0.40"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e828d933fadce8a0b86b726f8d0b60b0d2d102ef584688a52c64a4287bf3f79"
+checksum = "60f25af8fdf606059a4de63435eed0eb43bde61a9e2018bbeaf130397630b049"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",

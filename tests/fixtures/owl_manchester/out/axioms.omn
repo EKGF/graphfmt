@@ -16,7 +16,7 @@ Class: ex:A
     SubClassOf: ex:d min 2 xsd:string
     EquivalentTo: ex:C
     DisjointWith: ex:D
-    HasKey: ex:p ex:d
+    HasKey: ex:p, ex:d
 
 Class: ex:B
 

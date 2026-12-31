@@ -36,12 +36,6 @@ impl Unreadable for ReadFailure {
             ReadError::Unsupported { keyword, .. } if keyword == RULE => {
                 FormatError::Rule { position: place }
             },
-            ReadError::OwlApiForm { construct, .. } => {
-                FormatError::WiderForm {
-                    form:     (*construct).into(),
-                    position: place,
-                }
-            },
             ReadError::UnresolvedPropertyRole { property, .. } |
             ReadError::ClassExpression {
                 error: ParseError::UnresolvedProperty { property, .. },

@@ -6,10 +6,14 @@
 //! about one name. The text `ex:weight some xsd:decimal` does not tell whether
 //! `ex:weight` is an object or a data property, so a document is read twice:
 //! first for the properties that it declares.
+//!
+//! The OWL API writes some forms that the standard does not have. [`WiderForm`]
+//! has them.
 
 mod codec;
 mod error;
 mod format;
+mod opening;
 mod source;
 mod trailing;
 mod wider;

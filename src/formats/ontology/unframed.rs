@@ -8,36 +8,57 @@ use {
     futures_util::TryStreamExt,
     iri_rfc3987::Iri,
     owl_canonical_form::{IriRole, OntologyPart, OrderingLimits},
-    owl_structural_model::Axiom,
+    owl_structural_model::{Axiom, EntityKind},
     rdf_structural_model::DocumentPosition,
     sort_governor::{SortSession, SortSpec, SorterHandle},
     std::{collections::HashMap, num::NonZeroU64},
 };
 
-/// Where a name is: in its frame, or used at this byte and line. Frames come
-/// first.
-type Place = Option<(u64, NonZeroU64)>;
-/// A name and where it is.
-type Row = (String, Place);
+/// How a name is there. The first of these that a name has decides, so a row
+/// with a frame comes before its other rows.
+#[repr(u8)]
+#[derive(Clone, Copy)]
+enum Sight {
+    /// It has a frame.
+    Frame,
+    /// It has a frame in which the OWL API does not find it.
+    HiddenFrame,
+    Use,
+}
 
-/// Finds the names that an ontology uses and has no frame for. A frame can come
-/// after the use, and there can be as many names as there are axioms, so they
-/// are sorted, on disk when there are many.
+/// A name, a [`Sight`], the kind of a frame, and the byte and line of what is
+/// no plain frame.
+type Row = (String, u8, u8, Option<(u64, NonZeroU64)>);
+
+/// Finds the names that an ontology uses and has no frame for, and the names
+/// that have only a frame in which the OWL API does not find them. A frame can
+/// come after the use, and there can be as many names as there are axioms, so
+/// they are sorted, on disk when there are many.
 ///
 /// Protégé and other programs with the OWL API do not open a file with such a
 /// name, unless an ontology that they import declares it. So nothing is found
 /// in a document with imports.
 pub(super) struct UnframedNames {
     rows:        SortSession<Row, Row>,
-    /// Names that were seen, and whether that was in a frame.
+    /// Names that were seen, and what was sorted of them: a bit for each kind
+    /// of plain frame, and [`Self::USED`].
     // bounded: `RECENT` entries.
-    recent: HashMap<Iri<String>, bool>,
+    recent: HashMap<Iri<String>, u8>,
     has_imports: bool,
 }
 
 /// What was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Unframed {
+    /// Names without any frame.
+    pub(super) unframed: Option<FoundNames>,
+    /// Names with only a frame that hides them.
+    pub(super) hidden:   Option<FoundNames>,
+}
+
+/// Names of one sort.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct FoundNames {
     /// The first name in the document.
     pub(super) first:    Iri<String>,
     pub(super) position: DocumentPosition,
@@ -45,11 +66,38 @@ pub(super) struct Unframed {
     pub(super) count:    u64,
 }
 
+/// The names so far, and the first of them.
+#[derive(Default)]
+struct Tally {
+    count: u64,
+    first: Option<((u64, NonZeroU64), String)>,
+}
+
+impl Tally {
+    fn add(&mut self, name: &str, place: (u64, NonZeroU64)) {
+        self.count += 1;
+        if self.first.as_ref().is_none_or(|(at, _)| place < *at) {
+            self.first = Some((place, name.to_owned()));
+        }
+    }
+
+    fn found(self) -> Option<FoundNames> {
+        let ((byte, line), name) = self.first?;
+        Some(FoundNames {
+            first:    Iri::parse_owned(name).expect("it was an IRI before"),
+            position: DocumentPosition::new(byte, line),
+            count:    self.count,
+        })
+    }
+}
+
 impl UnframedNames {
     /// What a row takes beside its text.
     const OVERHEAD: usize = 128;
     /// A name that is seen again within this number is not sorted twice.
     const RECENT: usize = 16 * 1024;
+    /// The bit of a name that is used. The six kinds of frames are before it.
+    const USED: u8 = 1 << 6;
 
     pub(super) async fn open(
         sorter: &SorterHandle,
@@ -62,11 +110,13 @@ impl UnframedNames {
         })
     }
 
-    /// See a part that starts at `position`.
+    /// See a part that starts at `position`. If it `is_hidden`, it is a frame
+    /// in which the OWL API does not find the name.
     pub(super) async fn observe(
         &mut self,
         part: &OntologyPart,
         position: DocumentPosition,
+        is_hidden: bool,
         limits: OrderingLimits,
     ) -> Result<(), FormatError> {
         self.has_imports |= matches!(part, OntologyPart::Import(_));
@@ -74,10 +124,20 @@ impl UnframedNames {
         if self.has_imports {
             return Ok(());
         }
+        let place = (position.byte_offset(), position.line());
         if let OntologyPart::Axiom(axiom) = part &&
-            let Axiom::Declaration { entity, .. } = &**axiom
+            let Axiom::Declaration { entity, annotations } = &**axiom
         {
-            return self.add(entity.iri(), None).await;
+            let kind = Self::kind(entity.kind());
+            if is_hidden {
+                let sight = Sight::HiddenFrame;
+                self.add(entity.iri(), sight, kind, Some(place)).await?;
+            } else if self.is_new(entity.iri(), 1 << kind) {
+                self.add(entity.iri(), Sight::Frame, kind, None).await?;
+            }
+            if annotations.is_empty() {
+                return Ok(());
+            }
         }
         // bounded: the IRIs of one part.
         let mut used = Vec::new();
@@ -89,63 +149,86 @@ impl UnframedNames {
                 used.push(iri);
             }
         })?;
-        let place = Some((position.byte_offset(), position.line()));
         for iri in used {
-            self.add(iri, place).await?;
+            if self.is_new(iri, Self::USED) {
+                self.add(iri, Sight::Use, 0, Some(place)).await?;
+            }
         }
         Ok(())
+    }
+
+    const fn kind(kind: EntityKind) -> u8 {
+        match kind {
+            EntityKind::Class => 0,
+            EntityKind::Datatype => 1,
+            EntityKind::ObjectProperty => 2,
+            EntityKind::DataProperty => 3,
+            EntityKind::AnnotationProperty => 4,
+            EntityKind::NamedIndividual => 5,
+        }
+    }
+
+    /// Whether `bit` of this name says something that is not sorted yet, as
+    /// far as that is still known.
+    fn is_new(&mut self, iri: &Iri<String>, bit: u8) -> bool {
+        if let Some(seen) = self.recent.get_mut(iri) {
+            let before = *seen;
+            *seen |= bit;
+            // A use says nothing new about a name that was seen.
+            return bit != Self::USED && before & bit == 0;
+        }
+        if self.recent.len() == Self::RECENT {
+            self.recent.clear();
+        }
+        self.recent.insert(iri.clone(), bit);
+        true
     }
 
     async fn add(
         &mut self,
         iri: &Iri<String>,
-        place: Place,
+        sight: Sight,
+        kind: u8,
+        place: Option<(u64, NonZeroU64)>,
     ) -> Result<(), FormatError> {
-        let is_framed = place.is_none();
-        match self.recent.get_mut(iri) {
-            Some(was_framed) if *was_framed || !is_framed => return Ok(()),
-            Some(was_framed) => *was_framed = true,
-            None => {
-                if self.recent.len() == Self::RECENT {
-                    self.recent.clear();
-                }
-                self.recent.insert(iri.clone(), is_framed);
-            },
-        }
-        let row = (iri.as_str().to_owned(), place);
+        let row = (iri.as_str().to_owned(), sight as u8, kind, place);
         let bytes = 2 * iri.as_str().len() + Self::OVERHEAD;
         Ok(self.rows.push_with_size(row.clone(), row, bytes).await?)
     }
 
-    pub(super) async fn finish(
-        mut self,
-    ) -> Result<Option<Unframed>, FormatError> {
+    pub(super) async fn finish(mut self) -> Result<Unframed, FormatError> {
         let mut rows = self.rows.finish().await?;
-        let mut first: Option<((u64, NonZeroU64), String)> = None;
-        let mut count = 0;
-        let mut last = None;
+        let mut unframed = Tally::default();
+        let mut hidden = Tally::default();
+        let mut last = String::new();
+        // The kinds of plain frames of the last name, and whether it is
+        // counted already.
+        let (mut frames, mut is_counted) = (0_u8, false);
         while !self.has_imports &&
-            let Some((name, place)) = rows.try_next().await?
+            let Some((name, sight, kind, place)) = rows.try_next().await?
         {
-            // The first row of a name tells whether it has a frame.
-            if last.as_ref() == Some(&name) {
-                continue;
+            let is_first = name != last;
+            if is_first {
+                (frames, is_counted) = (0, false);
             }
-            if let Some(place) = place {
-                count += 1;
-                if first.as_ref().is_none_or(|(at, _)| place < *at) {
-                    first = Some((place, name.clone()));
-                }
+            match place {
+                None => frames |= 1 << kind,
+                Some(place) if sight == Sight::HiddenFrame as u8 => {
+                    if !is_counted && frames & (1 << kind) == 0 {
+                        hidden.add(&name, place);
+                        is_counted = true;
+                    }
+                },
+                // The first row of a name tells whether it has a frame.
+                Some(place) if is_first => unframed.add(&name, place),
+                Some(_) => {},
             }
-            last = Some(name);
+            last = name;
         }
         rows.close().await?;
-        Ok(first.map(|((byte, line), name)| {
-            Unframed {
-                first: Iri::parse_owned(name).expect("it was an IRI before"),
-                position: DocumentPosition::new(byte, line),
-                count,
-            }
-        }))
+        Ok(Unframed {
+            unframed: unframed.found(),
+            hidden:   hidden.found(),
+        })
     }
 }

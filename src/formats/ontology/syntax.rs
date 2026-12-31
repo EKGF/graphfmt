@@ -13,6 +13,7 @@ use {
         Syntax,
     },
     iri_namespace::StandardPrefix,
+    owl_canonical_form::OntologyPart,
     owl_structural_model::{Comment, CommentPlace, EventComments},
     rdf_structural_model::DocumentPosition,
     std::io,
@@ -101,8 +102,13 @@ pub(crate) trait OntologyReader: Send {
     /// written it.
     fn lost(&self) -> Omissions { Omissions::default() }
 
-    /// What a person should know about the document.
-    fn remark(&self) -> Option<SourceRemark> { None }
+    /// What a person should know about the document, after its last entry.
+    // bounded: one for each kind.
+    fn remarks(&self) -> Vec<SourceRemark> { Vec::new() }
+
+    /// Whether `part` is a frame that hides its name from programs with the
+    /// OWL API, unless the document has another frame for the name.
+    fn hides_its_name(&self, _part: &OntologyPart) -> bool { false }
 }
 
 /// Writes the prefixes and the parts of a document one by one.

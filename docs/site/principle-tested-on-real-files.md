@@ -52,12 +52,12 @@ in the tests, because they belong to others.
 | | OWL/XML | Manchester syntax |
 | --- | --- | --- |
 | Files | 3,979 | 147 |
-| Formatted | 2,317 | 117 |
-| Left alone, with an error | 1,662 | 30 |
+| Formatted | 2,317 | 118 |
+| Left alone, with an error | 1,662 | 29 |
 
 A second run changed none of the formatted files. Of the OWL/XML files that were left alone, 1,142 have
 [relative IRIs that programs read in two ways](owl-xml.md#relative-iris), and 139 have rules. Most of
-the others are not valid. Of the Manchester files, four have rules, two have [a form that the standard
+the others are not valid. Of the Manchester files, four have rules, one has [a form that the standard
 does not have](owl-manchester.md#what-is-refused), and the others are not valid.
 
 We also opened the files with the OWL API, the library in Protégé and ROBOT, before and after. Every

@@ -3,6 +3,7 @@
 
 use {
     crate::FormatError,
+    iri_rfc3987::Iri,
     owl_canonical_form::{
         OntologyPart,
         OrderedOntology,
@@ -35,6 +36,15 @@ pub(super) struct Frames<'a> {
     next:      Option<OrderedPart>,
     /// The repeated declarations.
     repeated:  u64,
+    datatype:  Option<DatatypeFrames>,
+}
+
+/// The frames of the last datatype so far.
+struct DatatypeFrames {
+    name:        Iri<String>,
+    /// Whether one of them has no annotations before the name.
+    has_plain:   bool,
+    definitions: u64,
 }
 
 /// The kinds of frames, in their order. It is the order in which
@@ -124,6 +134,7 @@ impl<'a> Frames<'a> {
             held: VecDeque::new(),
             next: None,
             repeated: 0,
+            datatype: None,
         }
     }
 
@@ -142,6 +153,57 @@ impl<'a> Frames<'a> {
                 PlacedPart::new(it, is_apart)
             }));
         }
+        let part = self.next_in_frames().await?;
+        if let Some(part) = &part {
+            self.check(&part.part)?;
+        }
+        Ok(part)
+    }
+
+    /// Refuse a second definition of a datatype that has only frames with
+    /// annotations before its name. A frame has room for one definition, and
+    /// a new frame without them would declare the name once more.
+    fn check(&mut self, part: &OntologyPart) -> Result<(), FormatError> {
+        let OntologyPart::Axiom(axiom) = part else {
+            return Ok(());
+        };
+        match &**axiom {
+            Axiom::Declaration { entity, annotations }
+                if entity.kind() == EntityKind::Datatype =>
+            {
+                let has_plain = annotations.is_empty();
+                match &mut self.datatype {
+                    Some(it) if it.name == *entity.iri() => {
+                        it.has_plain |= has_plain;
+                    },
+                    last => {
+                        *last = Some(DatatypeFrames {
+                            name: entity.iri().clone(),
+                            has_plain,
+                            definitions: 0,
+                        });
+                    },
+                }
+            },
+            Axiom::DatatypeDefinition { datatype, .. } => {
+                if let Some(it) = &mut self.datatype &&
+                    it.name == *datatype
+                {
+                    it.definitions += 1;
+                    if it.definitions > 1 && !it.has_plain {
+                        let datatype = it.name.as_str().into();
+                        return Err(FormatError::SecondDefinition { datatype });
+                    }
+                }
+            },
+            _ => {},
+        }
+        Ok(())
+    }
+
+    async fn next_in_frames(
+        &mut self,
+    ) -> Result<Option<PlacedPart>, FormatError> {
         if self.next.is_none() {
             self.next = self.take().await?;
         }
@@ -186,11 +248,20 @@ impl<'a> Frames<'a> {
     async fn take(&mut self) -> Result<Option<OrderedPart>, FormatError> {
         let before = self.ontology.repetitions().parts.count();
         let part = self.ontology.next_part().await?;
-        if part.as_ref().is_some_and(Self::is_declaration) {
+        let is_plain = |it: &OrderedPart| Self::is_plain_declaration(it.part());
+        if part.as_ref().is_some_and(is_plain) {
             let after = self.ontology.repetitions().parts.count();
             self.repeated += after - before;
         }
         Ok(part)
+    }
+
+    /// Whether `part` is what the start of a frame says. With annotations, it
+    /// says more.
+    pub(super) fn is_plain_declaration(part: &OntologyPart) -> bool {
+        matches!(part, OntologyPart::Axiom(axiom)
+            if matches!(&**axiom, Axiom::Declaration { annotations, .. }
+                if annotations.is_empty()))
     }
 
     fn is_declaration(part: &OrderedPart) -> bool {

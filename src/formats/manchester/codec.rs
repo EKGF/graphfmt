@@ -2,7 +2,12 @@
 //! owl-manchester-codec.
 
 use {
-    super::{error::Unreadable, source::ManchesterSource},
+    super::{
+        error::Unreadable,
+        opening::Opening,
+        source::ManchesterSource,
+        wider::FoundForms,
+    },
     crate::{
         DocumentBase,
         FormatBudget,
@@ -64,17 +69,24 @@ impl OntologySyntax for ManchesterSyntax {
         keeps_comments: bool,
         properties: DeclarationFacts,
     ) -> Self::Reader<R> {
-        let reader = budget.manchester_reader(source).with_declared_properties(
-            budget.manchester_expressions(),
-            None,
-            properties,
-        );
+        let forms = FoundForms::default();
+        let found = forms.clone();
+        let reader = budget
+            .manchester_reader(source)
+            .with_owl_api_forms(move |it| found.add(&it))
+            .with_declared_properties(
+                budget.manchester_expressions(),
+                None,
+                properties,
+            );
         ManchesterSource::new(
             if keeps_comments {
                 reader.with_comments(budget.comment_bytes())
             } else {
                 reader
             },
+            forms,
+            Self::writer(tokio::io::sink(), budget, &()),
         )
     }
 
@@ -84,7 +96,9 @@ impl OntologySyntax for ManchesterSyntax {
     ) -> Result<DeclarationFacts, FormatError> {
         let limit = NonZeroUsize::new(budget.name_bytes())
             .expect("the budget is not zero");
-        let mut reader = budget.manchester_reader(source);
+        // The forms that are refused are found when it is read again.
+        let mut reader =
+            budget.manchester_reader(source).with_owl_api_forms(|_| ());
         reader.declared_properties(limit).await.map_err(|failure| {
             let mut names = ShownNames::new(NameSyntax::OwlManchester, []);
             failure.into_error(&mut names)
@@ -100,6 +114,8 @@ impl OntologySyntax for ManchesterSyntax {
             .manchester_writer(sink)
             .with_line_width(Self::LINE_WIDTH)
             .with_short_numbers()
+            .with_owl_api_forms()
+            .with_commas_in_keys()
     }
 
     fn unreadable(error: io::Error) -> SourceError {
@@ -113,7 +129,10 @@ impl<W: AsyncWrite + Unpin + Send> OntologyWriter for ManchesterWriter<W> {
         item: Item,
         comments: EventComments<'_>,
     ) -> Result<(), FormatError> {
-        let event = DocumentEvent::from(item);
+        let mut event = DocumentEvent::from(item);
+        if let DocumentEvent::Axiom(axiom) = &mut event {
+            Opening(&*self).arrange(axiom);
+        }
         self.write_commented(&event, comments).await?;
         Ok(())
     }

@@ -12,7 +12,7 @@ use {
         repeats::Repeats,
         source::Source,
         syntax::{GeneratedComments, OntologyReader, OntologySyntax},
-        unframed::UnframedNames,
+        unframed::{Unframed, UnframedNames},
     },
     crate::{
         Comments,
@@ -40,7 +40,7 @@ use {
         OrderingStage,
         PartComments,
     },
-    owl_structural_model::{Axiom, Comment},
+    owl_structural_model::Comment,
     rdf_structural_model::DocumentPosition,
     sort_governor::SorterHandle,
     std::{
@@ -107,13 +107,14 @@ impl Names {
         &mut self,
         part: &OntologyPart,
         position: DocumentPosition,
+        is_hidden: bool,
     ) -> Result<(), FormatError> {
         if let OntologyPart::Header(id) = part {
             self.ontology = id.ontology_iri().cloned();
         }
         let Self { prefixes, limits, ontology, unframed } = self;
         if let Some(unframed) = unframed {
-            unframed.observe(part, position, *limits).await?;
+            unframed.observe(part, position, is_hidden, *limits).await?;
         }
         prefixes
             .observe_part(part, *limits, ontology.as_ref())
@@ -287,7 +288,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                     declarations.add(name, namespace, entry.comments)?;
                 },
                 Item::Part(part) => {
-                    names.observe(&part, entry.position).await?;
+                    names.observe(&part, entry.position, false).await?;
                 },
                 Item::End => {},
             }
@@ -344,7 +345,8 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 },
                 Item::Part(part) => {
                     parts += 1;
-                    names.observe(&part, entry.position).await?;
+                    let is_hidden = intake.reader().hides_its_name(&part);
+                    names.observe(&part, entry.position, is_hidden).await?;
                     if Self::is_implied(&part) {
                         stage.insert(part, entry.comments).await?;
                     } else {
@@ -366,8 +368,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         look_at(&below);
         let document = declarations.bindings();
         // bounded: one for each kind.
-        let mut remarks: Vec<_> =
-            intake.reader().remark().into_iter().collect();
+        let mut remarks = intake.reader().remarks();
         if let Some(names) = names.unframed {
             remarks.extend(Self::unframed(names, &document).await?);
         }
@@ -406,28 +407,33 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     /// Whether `part` follows from the start of a frame. Such a declaration is
     /// no repetition for a person, so its position does not count.
     fn is_implied(part: &OntologyPart) -> bool {
-        S::HAS_FRAMES &&
-            matches!(part, OntologyPart::Axiom(axiom)
-                if matches!(**axiom, Axiom::Declaration { .. }))
+        S::HAS_FRAMES && Frames::is_plain_declaration(part)
     }
 
-    /// What to say about the names without a frame, in a document that declares
-    /// `prefixes`.
+    /// What to say about the names without a frame, and those with only a frame
+    /// that hides them, in a document that declares `prefixes`.
     async fn unframed(
         names: UnframedNames,
         prefixes: &[PrefixBinding],
-    ) -> Result<Option<SourceRemark>, FormatError> {
-        let found = names.finish().await?;
-        Ok(found.map(|found| {
-            let prefixes = prefixes.iter().cloned();
-            let mut names =
-                ShownNames::new(NameSyntax::OwlManchester, prefixes);
+    ) -> Result<impl Iterator<Item = SourceRemark>, FormatError> {
+        let Unframed { unframed, hidden } = names.finish().await?;
+        let prefixes = prefixes.iter().cloned();
+        let mut names = ShownNames::new(NameSyntax::OwlManchester, prefixes);
+        let unframed = unframed.map(|found| {
             SourceRemark::UnframedNames {
                 name:  names.show(&found.first).into(),
                 count: found.count,
                 first: found.position,
             }
-        }))
+        });
+        let hidden = hidden.map(|found| {
+            SourceRemark::HiddenNames {
+                name:  names.show(&found.first).into(),
+                count: found.count,
+                first: found.position,
+            }
+        });
+        Ok(unframed.into_iter().chain(hidden))
     }
 
     /// Refuse a document that has what the new one would lose.
