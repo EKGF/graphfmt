@@ -22,8 +22,8 @@ EKGF tool
 A formatter and converter for graph files. A small change to a graph becomes a small diff.
 
 It works on any RDF: data, vocabularies, SHACL shapes and ontologies. It converts Turtle to
-RDF/XML and back, and web pages with RDFa to either of them. It formats ontologies in every OWL
-syntax: RDF/XML, Turtle, [functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
+RDF/XML and back, and web pages with RDFa to either of them. It formats ontologies in all five
+OWL 2 syntaxes of the W3C: RDF/XML, Turtle, [functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
 [Manchester syntax](owl-manchester.md).
 
 [Why](why.md) [Install](install.md) [Usage](usage.md) [Source on GitHub](https://github.com/EKGF/graphfmt)

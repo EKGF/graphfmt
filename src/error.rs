@@ -9,6 +9,7 @@ use {
         Omissions,
         SourceError,
         Syntax,
+        VersionedPart,
         WiderForm,
         formats::{ContextError, UnmappedNames, manchester, ontology},
     },
@@ -119,6 +120,17 @@ pub enum FormatError {
     Rule {
         /// Where the first one starts.
         position: DocumentPosition,
+    },
+    /// RDF/XML has a part of RDF 1.2, and does not say that it is RDF 1.2.
+    #[error(
+        "{part} has no meaning without rdf:version=\"1.2\", so it would be \
+         lost; add rdf:version=\"1.2\" to rdf:RDF"
+    )]
+    NeedsVersion {
+        /// Which part.
+        part:     VersionedPart,
+        /// Where the first one is, if it is known.
+        position: Option<DocumentPosition>,
     },
     /// The format to write can only be read.
     #[error("graphfmt can read {0}, but not write it")]
@@ -345,6 +357,7 @@ impl FormatError {
             Self::Context { position, .. } |
             Self::NoBase { position, .. } |
             Self::NamedGraph { position, .. } |
+            Self::NeedsVersion { position, .. } |
             Self::UnmappedNames { position, .. } => *position,
             Self::ReplacedComments { lost, .. } => lost.first(),
             Self::TwoReadings(readings) => Some(readings.position),
@@ -412,6 +425,7 @@ impl FormatError {
             Self::OwlXml(_) |
             Self::TwoReadings(_) |
             Self::Rule { .. } |
+            Self::NeedsVersion { .. } |
             Self::WiderForm { .. } |
             Self::JsonLd(_) |
             Self::ReplacedComments { .. } |

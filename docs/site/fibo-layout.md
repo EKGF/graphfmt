@@ -133,4 +133,7 @@ ontology.rdf: error: blank node _:house cannot be written inline: 2 statements r
 
 Give the node an IRI, or repeat its content in each place.
 
+Parts of RDF 1.2 in a file that does not say `rdf:version="1.2"` are refused too, as in
+[the canonical layout](canonical-layout.md#what-rdfxml-has-no-meaning-for).
+
 The other cases are about prefixes: see [Namespaces](namespaces.md).

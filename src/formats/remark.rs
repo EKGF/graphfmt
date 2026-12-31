@@ -28,6 +28,16 @@ pub enum SourceRemark {
         /// Where the first one is.
         first: DocumentPosition,
     },
+    /// RDF/XML has attributes that say nothing about the graph where they are,
+    /// such as `xml:lang` on a value with a datatype.
+    LostAttributes {
+        /// The first one, as in "`xml:id`".
+        what:  Box<str>,
+        /// How many there are.
+        count: u64,
+        /// Where the tag with the first one starts.
+        first: DocumentPosition,
+    },
     /// An ontology uses names that have no frame in it, and imports nothing
     /// that can declare them.
     UnframedNames {
@@ -75,17 +85,19 @@ impl SourceRemark {
             Self::DeclaredEncoding(_) => None,
             Self::JsonLdScripts { first, .. } |
             Self::IgnoredIndexes { first, .. } |
+            Self::LostAttributes { first, .. } |
             Self::UnframedNames { first, .. } => Some(*first),
         }
     }
 
-    /// Whether statements can be missing, or other programs can refuse the
-    /// document.
+    /// Whether something that a person wrote can be missing, or other programs
+    /// can refuse the document.
     pub(crate) const fn is_warning(&self) -> bool {
         matches!(
             self,
             Self::NoStatements |
                 Self::JsonLdScripts { .. } |
+                Self::LostAttributes { .. } |
                 Self::UnframedNames { .. }
         )
     }
@@ -121,6 +133,19 @@ impl fmt::Display for SourceRemark {
                     f,
                     "the JSON-LD in {count} scripts is not read, of which \
                      this is the first; graphfmt reads only the RDFa of a page"
+                )
+            },
+            Self::LostAttributes { what, count: 1, .. } => {
+                write!(
+                    f,
+                    "{what} is left out, because the graph has no place for it"
+                )
+            },
+            Self::LostAttributes { what, count, .. } => {
+                write!(
+                    f,
+                    "{count} attributes are left out, because the graph has \
+                     no place for them; the first is {what}"
                 )
             },
             Self::UnframedNames { name, count, .. } => {

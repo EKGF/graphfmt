@@ -7,7 +7,7 @@ use {
         SourceRemark,
         jsonld::JsonLdSource,
         lines::LinesReader,
-        rdf_xml,
+        rdf_xml::{self, RdfXmlSource},
         rdfa::{Host, RdfaReader},
         reader::PlacedGraph,
         turtle,
@@ -17,7 +17,6 @@ use {
     rdf_canonical_form::{Comment, DocumentPlace},
     rdf_structural_model::{DatasetItem, GraphName},
     rdf_turtle_codec::{Syntax as TurtleSyntax, TurtleReader},
-    rdf_xml_codec::RdfXmlReader,
     tokio::io::AsyncRead,
 };
 
@@ -25,7 +24,7 @@ use {
 pub(crate) enum Source<R> {
     /// Turtle or TriG.
     Turtle(Box<TurtleReader<R>>),
-    RdfXml(Box<RdfXmlReader<R>>),
+    RdfXml(Box<RdfXmlSource<R>>),
     Lines(Box<LinesReader<R>>),
     Rdfa(Box<RdfaReader<R>>),
     JsonLd(Box<JsonLdSource>),

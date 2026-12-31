@@ -64,5 +64,6 @@ pub(crate) use {
 pub use {
     jsonld::{ContextError, ContextProblem, UnmappedNames},
     manchester::WiderForm,
+    rdf_xml::VersionedPart,
     remark::SourceRemark,
 };

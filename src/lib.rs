@@ -41,6 +41,7 @@ pub use {
         ContextProblem,
         SourceRemark,
         UnmappedNames,
+        VersionedPart,
         WiderForm,
     },
     formatter::FiboFormatter,
