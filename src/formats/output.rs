@@ -50,9 +50,8 @@ impl<'a> Output<'a> {
             Syntax::N3 |
             Syntax::OwlFunctional |
             Syntax::OwlXml |
-            Syntax::OwlManchester => {
-                return Err(FormatError::unconvertible(syntax))
-            },
+            Syntax::OwlManchester |
+            Syntax::OwlJson => return Err(FormatError::unconvertible(syntax)),
             Syntax::NTriples | Syntax::NQuads => {
                 unreachable!("`LinesWriter` writes lines")
             },

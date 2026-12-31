@@ -14,9 +14,13 @@ from pathlib import Path
 from native_packages import NOTICES, PLATFORMS, ROOT, version
 
 EXTENSION = ROOT / 'editors/vscode'
-FILES = ['README.md', 'icon.png', 'language-configuration.json',
-         'jsonld-configuration.json', 'jsonld.tmLanguage.json', 'dist/extension.cjs',
-         'dist/THIRD-PARTY-NOTICES.md']
+MANIFEST = json.loads((EXTENSION / 'package.json').read_text())
+# These come from the repository and from the ZIP.
+ELSEWHERE = {'CHANGELOG.md', *NOTICES}
+# The files that the manifest names, and what the build makes for `dist/`.
+FILES = [name for name in MANIFEST['files']
+         if not name.endswith('/') and name not in ELSEWHERE]
+FILES += ['dist/extension.cjs', 'dist/THIRD-PARTY-NOTICES.md']
 
 
 def package_name(item):

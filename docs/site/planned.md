@@ -15,8 +15,8 @@ This is a plan, not a current feature. It has no date.
   [OWL Manchester syntax](owl-manchester.md).
 - **More of what Protégé writes in [OWL Manchester syntax](owl-manchester.md)**, such as a
   frame for a class expression.
-- **Converting [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
-  [OWL Manchester syntax](owl-manchester.md)** from and to the other formats.
+- **Converting [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md),
+  [OWL Manchester syntax](owl-manchester.md) and [OWL/JSON](owl-json.md)** from and to the other formats.
 - **An extension for VS Code**, with graphfmt inside. [Other editors](editors.md) can
   format your files already.
 

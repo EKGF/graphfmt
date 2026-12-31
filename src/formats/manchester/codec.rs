@@ -7,11 +7,9 @@ use {
         DocumentBase,
         FormatBudget,
         FormatError,
-        LeftOutComments,
         SourceError,
         Syntax,
         formats::ontology::{
-            GeneratedComments,
             Item,
             OntologyFormatter,
             OntologySyntax,
@@ -38,10 +36,6 @@ pub(crate) type ManchesterFormatter = OntologyFormatter<ManchesterSyntax>;
 /// The Manchester syntax of OWL 2.
 pub(crate) struct ManchesterSyntax;
 
-/// The OWL API writes no comments of its own in this syntax.
-#[derive(Default)]
-pub(crate) struct NoneGenerated;
-
 impl ManchesterSyntax {
     /// The most characters of a line, if its clause can be opened.
     const LINE_WIDTH: NonZeroUsize = NonZeroUsize::new(120).unwrap();
@@ -50,8 +44,10 @@ impl ManchesterSyntax {
 impl OntologySyntax for ManchesterSyntax {
     /// The object and data properties that the document declares.
     type Ahead = DeclarationFacts;
-    type Generated = NoneGenerated;
+    /// The OWL API writes no comments of its own in this syntax.
+    type Generated = ();
     type Reader<R: AsyncRead + Unpin + Send> = ManchesterSource<R>;
+    type Shape = ();
     type Writer<W: AsyncWrite + Unpin + Send> = ManchesterWriter<W>;
 
     const HAS_FRAMES: bool = true;
@@ -98,6 +94,7 @@ impl OntologySyntax for ManchesterSyntax {
     fn writer<W: AsyncWrite + Unpin + Send>(
         sink: W,
         budget: &FormatBudget,
+        (): &(),
     ) -> Self::Writer<W> {
         budget
             .manchester_writer(sink)
@@ -133,10 +130,4 @@ impl<W: AsyncWrite + Unpin + Send> OntologyWriter for ManchesterWriter<W> {
         Self::write_comments(self, comments).await?;
         Ok(())
     }
-}
-
-impl GeneratedComments for NoneGenerated {
-    fn sift(&mut self, _comments: &mut Vec<Comment>) {}
-
-    fn left_out(&self) -> LeftOutComments { LeftOutComments::NONE }
 }

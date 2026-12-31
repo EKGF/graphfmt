@@ -48,6 +48,7 @@ impl OntologySyntax for FunctionalSyntax {
     type Ahead = ();
     type Generated = OwlApiComments;
     type Reader<R: AsyncRead + Unpin + Send> = FunctionalReader<R>;
+    type Shape = ();
     type Writer<W: AsyncWrite + Unpin + Send> = FunctionalWriter<W>;
 
     const STANDARD: &'static [StandardPrefix] = &StandardPrefix::OWL2;
@@ -72,6 +73,7 @@ impl OntologySyntax for FunctionalSyntax {
     fn writer<W: AsyncWrite + Unpin + Send>(
         sink: W,
         budget: &FormatBudget,
+        (): &(),
     ) -> Self::Writer<W> {
         budget
             .functional_writer(sink)

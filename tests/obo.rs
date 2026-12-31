@@ -14,7 +14,16 @@ use {
         shuffle::Shuffler,
         turtle::Graph,
     },
-    std::path::PathBuf,
+    owl_functional_codec::{Event, FunctionalReader, Limits},
+    owl_json_codec::{
+        DocumentForm,
+        Header,
+        ImportEntry,
+        OwlJsonWriter,
+        Prefixes,
+    },
+    rdf_canonical_form::InvisibleCharacters,
+    std::{num::NonZeroUsize, path::PathBuf},
 };
 
 const SEEDS: u64 = 4;
@@ -216,5 +225,71 @@ async fn ontologies_in_functional_syntax_have_one_document() {
             assert!(from_shuffled == bare, "{name}: seed {seed}");
         }
         println!("{name}: {} axioms", axioms.lines.len());
+    }
+}
+
+/// The ontology in `functional`, in OWL/JSON with lines. Nothing changes its
+/// place, and individuals keep their labels.
+async fn to_owl_json(functional: &str) -> String {
+    let token_bytes = NonZeroUsize::new(16 * 1024 * 1024).unwrap();
+    let limits = Limits { token_bytes, prefixes: 1000 };
+    let mut reader = FunctionalReader::new(functional.as_bytes(), limits);
+    let mut writer = OwlJsonWriter::new(Vec::new(), DocumentForm::Lines)
+        .with_full_addresses()
+        .with_codes_for(InvisibleCharacters::contains);
+    let (mut prefixes, mut header) = (Prefixes::default(), Header::default());
+    let mut has_header = false;
+    while let Some(event) = reader.next_event().await.unwrap() {
+        match event {
+            Event::Prefix { name, namespace } => {
+                prefixes.declare(&name, namespace).unwrap();
+            },
+            Event::Ontology(id) => header = header.with_ontology_id(id),
+            Event::Import(iri) => {
+                header = header.with_import(ImportEntry::new(iri));
+            },
+            Event::OntologyAnnotation(it) => {
+                header = header.with_annotation(*it);
+            },
+            Event::Axiom(axiom) => {
+                if !has_header {
+                    has_header = true;
+                    let header = std::mem::take(&mut header);
+                    let prefixes = std::mem::take(&mut prefixes);
+                    let header = header.with_prefixes(prefixes);
+                    writer.write_header(&header).await.unwrap();
+                }
+                writer.write_axiom(&axiom).await.unwrap();
+            },
+            Event::End => {},
+        }
+    }
+    String::from_utf8(writer.finish().await.unwrap()).unwrap()
+}
+
+/// The order, the prefixes and the labels of OWL/JSON are those of functional
+/// syntax.
+#[tokio::test]
+#[ignore = "needs the OBO ontologies and a release build"]
+async fn ontologies_in_json_have_the_order_of_functional_syntax() {
+    const JSON: &[&str] = &["--syntax", "owl-json"];
+    for name in ["bfo-core", "cl-edit", "envo-edit"] {
+        let ontology = Ontology::open(name).await;
+        let functional = &["--syntax", "owl-functional", "--remove-comments"];
+        let expected = ontology.format(functional, &ontology.source).await;
+        let expected = to_owl_json(&expected).await;
+
+        let source = to_owl_json(&ontology.source).await;
+        let (header, axioms) = source.split_once('\n').unwrap();
+        let mut axioms: Vec<_> = axioms.lines().collect();
+        for seed in 0..SEEDS {
+            Random::new(seed).shuffle(&mut axioms);
+            let document = format!("{header}\n{}\n", axioms.join("\n"));
+            let output = ontology.format(JSON, &document).await;
+            assert!(output == expected, "{name}: seed {seed}");
+        }
+        let check = [JSON, &["--check", Ontology::FILE]].concat();
+        assert_eq!(ontology.run(&check, 0).await, "", "{name}");
+        println!("{name}: {} axioms in OWL/JSON", axioms.len());
     }
 }

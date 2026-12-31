@@ -226,6 +226,8 @@ const fake: Test[] = [
         'i.ofn': 'owl-functional',
         'j.owx': 'xml',
         'k.omn': 'owl-manchester',
+        'l.owj': 'owl-json',
+        'm.owjl': 'owl-json',
       };
       for (const [name, languageId] of Object.entries(languageIds)) {
         const document = await open(name);
@@ -240,6 +242,7 @@ const fake: Test[] = [
         'n3',
         'jsonld',
         'owl-functional',
+        'owl-json',
       ]) {
         const unsaved = await workspace.openTextDocument({ language, content: 'x' });
         assert.equal((await told(unsaved))['languageId'], language);
@@ -392,6 +395,7 @@ const real: Test[] = [
         'shop.owx',
         'xml.owl',
         'shop.omn',
+        'shop.owj',
         'frames.owl',
       ]) {
         const formatted = await formatAndSave(name);

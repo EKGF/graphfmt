@@ -77,6 +77,11 @@
   file. Rules (SWRL), and forms that the standard does not have, are refused for now. The language
   server and VS Code know `.omn` too. See
   [OWL Manchester syntax](https://ekgf.org/graphfmt/owl-manchester/).
+- **Ontologies in OWL/JSON.** `graphfmt shop.owj` puts them in the same order as OWL functional
+  syntax. A file keeps its form: one object, or a line for each axiom, as in `shop.owjl`. The locations
+  of imports stay in your order. OWL/JSON is a draft, and not one of the five OWL 2 syntaxes of the
+  W3C. Axioms in named graphs are refused for now. The language server and VS Code know `.owj` and
+  `.owjl` too. See [OWL/JSON](https://ekgf.org/graphfmt/owl-json/).
 - **`.owl` files in every format that graphfmt knows for them.** `graphfmt shop.owl` looks at how the
   file starts, and takes it for RDF/XML, OWL/XML, OWL functional syntax, OWL Manchester syntax or
   Turtle. The file keeps its format. RDF/XML in a file that ends in `.owx` is formatted as RDF/XML, with a note.

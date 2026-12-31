@@ -152,6 +152,32 @@ fn manchester() -> String {
     text
 }
 
+/// The same in OWL/JSON, with a line for each axiom.
+fn owl_json() -> String {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::from(
+        "{\"owlJson\":\"1\",\"prefixes\":{\"x\":\"http://e.x/\"},\
+         \"ontology\":\"<http://e.x/o>\"}\n",
+    );
+    for id in ids {
+        writeln!(
+            text,
+            "{{\"AnnotationAssertion\":[\"rdfs:label\",\"x:c{id}\",{{\"\
+             Literal\":[\"class number \
+             {id}\"]}}]}}\n{{\"SubClassOf\":[\"x:c{id}\",{{\"ObjectUnionOf\":\
+             [\"x:c{}\",\"x:c{}\"]}}]}}\n{{\"ClassAssertion\":[\"x:c{id}\",\"\
+             _:s{id}\"]}}\n{{\"ObjectPropertyAssertion\":[\"x:p\",\"_:s{id}\",\
+             \"_:s{}\"]}}\n{{\"Class\":\"x:c{id}\"}}",
+            id / 2,
+            id / 3,
+            id / 7 * 7,
+        )
+        .unwrap();
+    }
+    text
+}
+
 async fn resident_kib(id: u32) -> Option<u64> {
     let id = id.to_string();
     let output = Command::new("ps")
@@ -243,6 +269,13 @@ async fn a_large_ontology_in_xml_is_sorted_on_disk() {
 #[ignore = "takes minutes, and needs a release build"]
 async fn a_large_ontology_in_frames_is_sorted_on_disk() {
     let peak = peak("large.omn", &manchester(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_ontology_in_json_is_sorted_on_disk() {
+    let peak = peak("large.owjl", &owl_json(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
 

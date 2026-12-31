@@ -1,0 +1,22 @@
+{
+  "owlJson": "1",
+  "prefixes": {"ex": "http://example.com/shop#"},
+  "ontology": "<http://example.com/shop>",
+  "axioms": [
+    {"Class": "ex:Teapot"},
+    {"AnnotationAssertion": ["rdfs:label", "ex:Teapot", {"Literal": ["teapot", "@en"]}]},
+    {"SubClassOf": ["ex:Teapot", "ex:Pot"]},
+    {"EquivalentClasses": [
+      "ex:Teapot",
+      {"ObjectIntersectionOf": [
+        "ex:Pot",
+        {"ObjectSomeValuesFrom": ["ex:hasPart", "ex:Lid"]},
+        {"ObjectSomeValuesFrom": ["ex:pours", "ex:Tea"]}
+      ]}
+    ]},
+
+    {"ObjectProperty": "ex:pours"},
+
+    {"DisjointClasses": ["ex:Cup", "ex:Jug", "ex:Teapot"]}
+  ]
+}

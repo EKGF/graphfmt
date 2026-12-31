@@ -58,6 +58,11 @@ class VscodePackagesTests(unittest.TestCase):
             staged = json.loads((stage / 'package.json').read_text())
             self.assertEqual(staged['version'], version())
             self.assertNotIn('devDependencies', staged)
+            # The package has what its manifest names, and what VS Code opens.
+            opened = re.findall(r'"\./([^"]+)"', json.dumps(staged))
+            self.assertIn('owl-json.tmLanguage.json', opened)
+            for name in staged['files'] + opened:
+                self.assertTrue((stage / name).exists(), name)
 
     def test_a_zip_with_another_checksum_is_refused(self):
         archive, _ = self.archive(PLATFORMS[0])

@@ -24,7 +24,8 @@ A formatter and converter for graph files. A small change to a graph becomes a s
 It works on any RDF: data, vocabularies, SHACL shapes and ontologies. It converts Turtle to
 RDF/XML and back, and web pages with RDFa to either of them. It formats ontologies in all five
 OWL 2 syntaxes of the W3C: RDF/XML, Turtle, [functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
-[Manchester syntax](owl-manchester.md).
+[Manchester syntax](owl-manchester.md). It also formats [OWL/JSON](owl-json.md), a draft that is not from
+the W3C.
 
 [Why](why.md) [Install](install.md) [Usage](usage.md) [Source on GitHub](https://github.com/EKGF/graphfmt)
 
@@ -98,8 +99,8 @@ The tests cover the W3C's own test files and all of FIBO, a large financial onto
 
 - [Why format graph files](why.md)
 - [The canonical layout](canonical-layout.md), for Turtle, TriG and RDF/XML
-- The layouts for [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
-  [OWL Manchester syntax](owl-manchester.md)
+- The layouts for [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md),
+  [OWL Manchester syntax](owl-manchester.md) and [OWL/JSON](owl-json.md)
 - [RDF/XML in the FIBO layout](fibo-layout.md), with `--fibo`
 - [Convert a file](convert.md)
 - [CI and pre-commit](automation.md)

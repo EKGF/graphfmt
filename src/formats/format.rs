@@ -7,6 +7,7 @@ use {
         lines,
         manchester,
         n3,
+        owl_json,
         owl_xml,
         rdf_xml,
         rdfa,
@@ -129,6 +130,7 @@ impl Syntax {
             Self::OwlFunctional => &functional::FORMAT,
             Self::OwlXml => &owl_xml::FORMAT,
             Self::OwlManchester => &manchester::FORMAT,
+            Self::OwlJson => &owl_json::FORMAT,
             Self::Html => &rdfa::HTML,
             Self::Xhtml => &rdfa::XHTML,
             Self::TriG => &trig::FORMAT,
@@ -165,7 +167,10 @@ impl Syntax {
     pub(crate) const fn is_owl(self) -> bool {
         matches!(
             self,
-            Self::OwlFunctional | Self::OwlXml | Self::OwlManchester
+            Self::OwlFunctional |
+                Self::OwlXml |
+                Self::OwlManchester |
+                Self::OwlJson
         )
     }
 

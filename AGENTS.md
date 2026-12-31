@@ -33,8 +33,8 @@ on disk. To convert it (`src/formats/jsonld/convert`), `JsonLdSource` is a reade
 of the other formats, on the `JsonLdReader` of the codec. To make it from another format,
 `JsonLdWriter` writes a `JsonLdDraft`, which goes through the same formatter.
 
-OWL functional syntax (`src/formats/functional`), OWL/XML (`src/formats/owl_xml`) and OWL
-Manchester syntax (`src/formats/manchester`) are formatted as axioms, never as triples. They share `src/formats/ontology`, and an
+OWL functional syntax (`src/formats/functional`), OWL/XML (`src/formats/owl_xml`), OWL
+Manchester syntax (`src/formats/manchester`) and OWL/JSON (`src/formats/owl_json`) are formatted as axioms, never as triples. They share `src/formats/ontology`, and an
 `OntologySyntax` says what differs. For functional syntax:
 `FunctionalReader` (owl-functional-codec) → `Intake`, which gives every comment its axiom →
 `OrderingStage` (owl-canonical-form, sorted on disk when large) → `Printer`, with
@@ -51,7 +51,8 @@ that takes the square of their number.
   functional syntax in
   [owl-functional-codec](https://github.com/legra-ai/owl-functional-codec), and that of OWL/XML in
   [owl-xml-codec](https://github.com/legra-ai/owl-xml-codec), and that of OWL Manchester syntax in
-  [owl-manchester-codec](https://github.com/legra-ai/owl-manchester-codec).
+  [owl-manchester-codec](https://github.com/legra-ai/owl-manchester-codec), and that of OWL/JSON in
+  [owl-json-codec](https://github.com/legra-ai/owl-json-codec).
 - The order of statements belongs in
   [rdf-canonical-form](https://github.com/legra-ai/rdf-canonical-form), the
   layout of Turtle in
@@ -143,8 +144,8 @@ GRAPHFMT_JSONLD_DIR=target/jsonld cargo test --test w3c_jsonld -- --ignored --no
 
 `tests/fixtures/form1/out` is the canonical form of `tests/fixtures/form1/in`.
 `tests/fixtures/n3`, `tests/fixtures/jsonld`, `tests/fixtures/functional`,
-`tests/fixtures/owl_xml` and `tests/fixtures/owl_manchester` are the same for Notation3, JSON-LD,
-OWL functional syntax, OWL/XML and OWL Manchester syntax.
+`tests/fixtures/owl_xml`, `tests/fixtures/owl_manchester` and `tests/fixtures/owl_json` are the same
+for Notation3, JSON-LD, OWL functional syntax, OWL/XML, OWL Manchester syntax and OWL/JSON.
 Look at every changed line before you replace a file there.
 
 `tests/fixtures/out` is the output of rdf-toolkit 2.0 for `tests/fixtures/in`:

@@ -54,6 +54,13 @@ pub enum Syntax {
     /// library has no function for it.
     #[value(name = "owl-manchester", alias = "omn")]
     OwlManchester,
+    /// OWL/JSON, a JSON syntax for OWL 2 that is no recommendation of the W3C.
+    /// graphfmt cannot convert it yet.
+    ///
+    /// For now, only the command and the language server format it: this
+    /// library has no function for it.
+    #[value(name = "owl-json", aliases = ["owj", "owjl"])]
+    OwlJson,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -67,7 +74,8 @@ impl Syntax {
     /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
     /// Notation3, `.jsonld` and `.json` for JSON-LD, `.ofn` for the functional
     /// syntax of OWL, `.owx` for OWL/XML, `.omn` for the Manchester syntax of
-    /// OWL, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
+    /// OWL, `.owj` and `.owjl` for OWL/JSON, `.html` and `.htm` for HTML, and
+    /// `.xhtml` for XHTML.
     ///
     /// An `.owl` file can also be in another format, and an `.owx` file can be
     /// RDF/XML. The command and the language server look at the content too.
@@ -166,6 +174,8 @@ mod tests {
             ("a.ofn", Some(Syntax::OwlFunctional), true),
             ("a.owx", Some(Syntax::OwlXml), true),
             ("a.omn", Some(Syntax::OwlManchester), true),
+            ("a.owj", Some(Syntax::OwlJson), true),
+            ("a.owjl", Some(Syntax::OwlJson), true),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),

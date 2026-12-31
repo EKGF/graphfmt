@@ -68,6 +68,7 @@ vim.filetype.add({
   extension = {
     ttl = 'turtle', trig = 'trig', nt = 'ntriples', nq = 'nquads', n3 = 'n3',
     rdf = 'xml', owl = 'xml', ofn = 'ofn', owx = 'xml', omn = 'omn',
+    owj = 'owl-json', owjl = 'owl-json',
   },
 })
 
@@ -75,6 +76,7 @@ vim.lsp.config('graphfmt', {
   cmd = { 'graphfmt', 'lsp' },
   filetypes = {
     'turtle', 'trig', 'ntriples', 'nquads', 'n3', 'jsonld', 'xml', 'ofn', 'omn',
+    'owl-json',
   },
   root_markers = { '.git' },
 })
@@ -84,7 +86,7 @@ vim.lsp.enable('graphfmt')
 vim.api.nvim_create_autocmd('BufWritePre', {
   pattern = {
     '*.ttl', '*.trig', '*.nt', '*.nq', '*.n3', '*.jsonld', '*.rdf', '*.owl', '*.ofn',
-    '*.owx', '*.omn',
+    '*.owx', '*.omn', '*.owj', '*.owjl',
   },
   callback = function()
     vim.lsp.buf.format({ name = 'graphfmt' })
@@ -92,7 +94,7 @@ vim.api.nvim_create_autocmd('BufWritePre', {
 })
 ```
 
-The first line is needed because Neovim does not know `.owl`, `.ofn`, `.owx` and `.omn`, and takes some `.ttl` files
+The first line is needed because Neovim does not know `.owl`, `.ofn`, `.owx`, `.omn`, `.owj` and `.owjl`, and takes some `.ttl` files
 for something else.
 
 ## Helix
@@ -135,6 +137,14 @@ name = "owl-manchester"
 scope = "source.owl-manchester"
 file-types = ["omn"]
 comment-token = "#"
+language-servers = ["graphfmt"]
+auto-format = true
+
+[[language]]
+name = "owl-json"
+scope = "source.json.owl-json"
+grammar = "json"
+file-types = ["owj", "owjl"]
 language-servers = ["graphfmt"]
 auto-format = true
 ```
@@ -183,7 +193,7 @@ We have not run these yet either.
 - **JetBrains** IDEs need the plugin
   [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij). Add a new language server
   there with the command `graphfmt lsp`, and the file name patterns `*.ttl`, `*.rdf`,
-  `*.owl`, `*.ofn`, `*.owx` and `*.omn`.
+  `*.owl`, `*.ofn`, `*.owx`, `*.omn`, `*.owj` and `*.owjl`.
 
 ## Other editors
 
@@ -246,10 +256,10 @@ config = { comments = "keep" }
   one, the first one is marked. There is no mark if your settings remove the comments.
 - **Which files.** `.ttl` files are Turtle, `.trig` files are TriG, `.nt` files are
   N-Triples, `.nq` files are N-Quads, `.n3` files are Notation3, `.jsonld` files are JSON-LD,
-  `.ofn` files are OWL functional syntax, `.owx` files are OWL/XML, `.omn` files are OWL Manchester syntax, and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
+  `.ofn` files are OWL functional syntax, `.owx` files are OWL/XML, `.omn` files are OWL Manchester syntax, `.owj` and `.owjl` files are OWL/JSON, and `.rdf` files are RDF/XML. For `.owl` files, [the content tells](usage.md#owl-files), as for the
   command. A document with another name, or without one, is
   formatted if your editor says that its language is `turtle`, `trig`, `ntriples`, `nquads`,
-  `n3`, `jsonld`, `owl-functional`, `ofn`, `owl-xml`, `owx`, `owl-manchester` or `omn`. `.xml` and `.json` files are left alone, because most of them have no
+  `n3`, `jsonld`, `owl-functional`, `ofn`, `owl-xml`, `owx`, `owl-manchester`, `omn`, `owl-json`, `owj` or `owjl`. `.xml` and `.json` files are left alone, because most of them have no
   graph. Use the command for those that do. Web pages are never changed.
 - **[`.namespaces` files](namespaces.md) count**, as they are on disk. A document that you
   never saved has none.

@@ -597,6 +597,7 @@ dependencies = [
  "iri-rfc3987",
  "owl-canonical-form",
  "owl-functional-codec",
+ "owl-json-codec",
  "owl-manchester-codec",
  "owl-structural-model",
  "owl-xml-codec",
@@ -1022,6 +1023,26 @@ dependencies = [
  "rdf-winnow",
  "tokio",
  "winnow",
+]
+
+[[package]]
+name = "owl-json-codec"
+version = "0.0.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60d8bef93c3ccbb9b76508d5b52d8cf0979e26b54dcbf3cfc5ef2e31824e8319"
+dependencies = [
+ "futures-util",
+ "iri-namespace",
+ "iri-rfc3987",
+ "memchr",
+ "memory-budget",
+ "owl-structural-model",
+ "rdf-structural-model",
+ "serde",
+ "sha2",
+ "sort-governor",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

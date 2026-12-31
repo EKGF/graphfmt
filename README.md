@@ -12,8 +12,9 @@ files, with rules, get one layout too, but keep the order of their author.
 [JSON-LD](https://ekgf.org/graphfmt/json-ld/) files keep their context and shape. They
 convert to Turtle, TriG, N-Triples, N-Quads and RDF/XML, and back. Ontologies in
 [OWL functional syntax](https://ekgf.org/graphfmt/owl-functional/),
-[OWL/XML](https://ekgf.org/graphfmt/owl-xml/) and
-[OWL Manchester syntax](https://ekgf.org/graphfmt/owl-manchester/) have one document too.
+[OWL/XML](https://ekgf.org/graphfmt/owl-xml/),
+[OWL Manchester syntax](https://ekgf.org/graphfmt/owl-manchester/) and
+[OWL/JSON](https://ekgf.org/graphfmt/owl-json/) have one document too.
 
 **Documentation: <https://ekgf.org/graphfmt/>**
 
@@ -24,6 +25,7 @@ graphfmt shop.jsonld                         # JSON-LD, in the same shape
 graphfmt shop.ofn                            # OWL functional syntax
 graphfmt shop.owx                            # OWL/XML
 graphfmt shop.omn                            # OWL Manchester syntax
+graphfmt shop.owj                            # OWL/JSON
 graphfmt --check *.ttl                       # list the files that would change
 graphfmt --syntax turtle < in.ttl > out.ttl  # standard input to standard output
 graphfmt shop.rdf --output shop.ttl          # RDF/XML to Turtle, or back
@@ -33,7 +35,8 @@ graphfmt --fibo ontology.rdf                 # RDF/XML in the layout of FIBO
 
 The file name tells the syntax: `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples,
 `.nq` is N-Quads, `.n3` is Notation3, `.jsonld` is JSON-LD, `.ofn` is OWL functional
-syntax, `.owx` is OWL/XML, `.omn` is OWL Manchester syntax, and `.rdf` and `.xml` are RDF/XML.
+syntax, `.owx` is OWL/XML, `.omn` is OWL Manchester syntax, `.owj` and `.owjl` are OWL/JSON,
+and `.rdf` and `.xml` are RDF/XML.
 An `.owl` file can be RDF/XML, OWL/XML, OWL functional syntax, OWL Manchester syntax or Turtle:
 graphfmt looks at how it starts. `.html`, `.htm` and `.xhtml` are web pages with RDFa, which graphfmt reads but
 never writes. A `.json` file is JSON-LD if it has a keyword such as `@context` at its top,

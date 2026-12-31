@@ -34,6 +34,7 @@
     "owl-functional",
     "owl-xml",
     "owl-manchester",
+    "owl-json",
     "shacl",
     "formatter",
     "converter",
@@ -51,6 +52,7 @@
     "language-configuration.json",
     "jsonld-configuration.json",
     "jsonld.tmLanguage.json",
+    "owl-json.tmLanguage.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -173,6 +175,17 @@
         "configuration": "./language-configuration.json"
       },
       {
+        "id": "owl-json",
+        "aliases": [
+          "OWL/JSON"
+        ],
+        "extensions": [
+          ".owj",
+          ".owjl"
+        ],
+        "configuration": "./jsonld-configuration.json"
+      },
+      {
         "id": "xml",
         "extensions": [
           ".owx"
@@ -184,6 +197,11 @@
         "language": "jsonld",
         "scopeName": "source.json.jsonld",
         "path": "./jsonld.tmLanguage.json"
+      },
+      {
+        "language": "owl-json",
+        "scopeName": "source.json.owl-json",
+        "path": "./owl-json.tmLanguage.json"
       }
     ],
     "configuration": {
@@ -196,7 +214,7 @@
             "fibo"
           ],
           "enumDescriptions": [
-            "The canonical layout, for Turtle, TriG, N-Triples, N-Quads, RDF/XML, OWL functional syntax, OWL/XML and OWL Manchester syntax. JSON-LD files keep their shape, and Notation3 files your order.",
+            "The canonical layout, for Turtle, TriG, N-Triples, N-Quads, RDF/XML, OWL functional syntax, OWL/XML, OWL Manchester syntax and OWL/JSON. JSON-LD files keep their shape, and Notation3 files your order.",
             "For RDF/XML files: the layout that rdf-toolkit 2.0 writes for FIBO."
           ],
           "default": "canonical",

@@ -30,7 +30,7 @@
 //!
 //! A syntax of OWL 2 shares its layout with the others. It implements
 //! [`OntologySyntax`](ontology::OntologySyntax), as [`functional`],
-//! [`owl_xml`] and [`manchester`] do.
+//! [`owl_xml`], [`manchester`] and [`owl_json`] do.
 
 mod format;
 pub(crate) mod functional;
@@ -40,6 +40,7 @@ pub(crate) mod manchester;
 pub(crate) mod n3;
 pub(crate) mod ontology;
 mod output;
+pub(crate) mod owl_json;
 pub(crate) mod owl_xml;
 pub(crate) mod rdf_xml;
 pub(crate) mod rdfa;

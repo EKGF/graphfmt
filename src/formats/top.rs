@@ -56,6 +56,7 @@ impl Top {
             Syntax::OwlFunctional |
             Syntax::OwlXml |
             Syntax::OwlManchester |
+            Syntax::OwlJson |
             Syntax::Html |
             Syntax::Xhtml => None,
         }
