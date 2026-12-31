@@ -131,6 +131,8 @@
   OWL/XML and XHTML. In XHTML also entities that refer to one another in too long a chain.
 - **A limit for namespaces in Turtle and TriG.** All prefixes and their namespaces together can have
   16 MiB, as in RDF/XML. A file with more stays as it is, with exit code 6.
+- **The checksum files of the ZIPs for Windows work with `shasum -c`.** They had the line
+  ending of Windows, so `shasum` on macOS and Linux did not find the ZIP.
 
 ## 0.0.2 (2026-12-26)
 - **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and
