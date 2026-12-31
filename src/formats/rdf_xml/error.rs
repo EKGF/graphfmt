@@ -25,20 +25,7 @@ pub(crate) fn failure(
 pub(crate) const fn exit_code(error: &Error) -> ExitCode {
     match error {
         Error::Io(_) => ExitCode::Io,
-        Error::InputLimit { .. } |
-        Error::IdLimit { .. } |
-        Error::PrefixLimit { .. } |
-        Error::EventLimit { .. } |
-        Error::CommentLimit { .. } |
-        Error::LiteralLimit { .. } |
-        Error::XmlLiteralLimit { .. } |
-        Error::DepthLimit { .. } |
-        Error::TripleTermLimit { .. } |
-        Error::EntityDepthLimit { .. } |
-        Error::EntityExpansionLimit { .. } |
-        Error::Encoding(EncodingError::DeclarationLimit { .. }) => {
-            ExitCode::Budget
-        },
+        error if error.is_limit() => ExitCode::Budget,
         _ => ExitCode::Parse,
     }
 }
