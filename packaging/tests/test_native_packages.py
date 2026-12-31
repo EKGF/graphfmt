@@ -28,7 +28,7 @@ class NativePackagesTests(unittest.TestCase):
                     archive = output / f"graphfmt-{item['target']}.zip"
                     with zipfile.ZipFile(archive) as zipped:
                         self.assertEqual(zipped.read(exe.name), exe.read_bytes())
-                        for notice in ('LICENSE', 'NOTICE.md'):
+                        for notice in ('LICENSE', 'NOTICE.md', 'THIRD-PARTY-LICENSES.txt'):
                             self.assertEqual(zipped.read(notice), (ROOT / notice).read_bytes())
                     expected = hashlib.sha256(archive.read_bytes()).hexdigest()
                     self.assertEqual(Path(str(archive) + '.sha256').read_text(), f'{expected}  {archive.name}\n')
@@ -36,7 +36,9 @@ class NativePackagesTests(unittest.TestCase):
                     metadata = json.loads((package / 'package.json').read_text())
                     self.assertEqual(metadata['name'], f"@ekgf/graphfmt-{item['key']}")
                     self.assertEqual(metadata['version'], module.version())
-                    self.assertEqual((package / 'NOTICE.md').read_bytes(), (ROOT / 'NOTICE.md').read_bytes())
+                    for notice in module.NOTICES:
+                        self.assertIn(notice, metadata['files'])
+                        self.assertEqual((package / notice).read_bytes(), (ROOT / notice).read_bytes())
                     self.assertEqual((package / 'bin' / exe.name).read_bytes(), exe.read_bytes())
             main = root / 'main'
             module.build_main(main)

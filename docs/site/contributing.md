@@ -93,6 +93,7 @@ cargo clippy --bins -- -D warnings
 cargo clippy --tests -- -D warnings
 cargo test --lib
 cargo test --tests
+python3 packaging/third_party_licenses.py
 python3 -m unittest discover -s packaging/tests
 node --test npm/tests/launcher.test.cjs
 ```

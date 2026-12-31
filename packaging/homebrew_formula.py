@@ -34,6 +34,7 @@ FORMULA = '''class Graphfmt < Formula
 
   def install
     bin.install "graphfmt"
+    prefix.install "THIRD-PARTY-LICENSES.txt"
   end
 
   test do

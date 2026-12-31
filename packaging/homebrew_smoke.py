@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 import homebrew_formula
-from native_packages import version
+from native_packages import ROOT, THIRD_PARTY, version
 from smoke_format import smoke as smoke_format
 
 TAP = 'ekgf/graphfmt-smoke'
@@ -61,6 +61,9 @@ def smoke(output, target):
             try:
                 brew('test', FORMULA)
                 smoke_format([str(brew_path('--prefix') / 'bin/graphfmt')], root)
+                licences = brew_path('--prefix') / 'opt/graphfmt' / THIRD_PARTY
+                if licences.read_bytes() != (ROOT / THIRD_PARTY).read_bytes():
+                    raise ValueError(f'{licences} is not the file of this build')
             finally:
                 brew('uninstall', FORMULA)
         finally:

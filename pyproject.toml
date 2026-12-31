@@ -9,7 +9,9 @@ description = "A formatter and converter for graph files: RDF data, vocabularies
 readme = "packaging/PYPI_README.md"
 requires-python = ">=3.10"
 license = "MIT"
-license-files = ["LICENSE", "NOTICE.md"]
+# The last one is made by packaging/third_party_licenses.py. maturin leaves it out
+# if it is not there; packaging/smoke_wheel.py checks the wheels of a release.
+license-files = ["LICENSE", "NOTICE.md", "THIRD-PARTY-LICENSES.txt"]
 authors = [{name = "Jacobus Geluk", email = "jacobus.geluk@ekgf.org"}]
 keywords = ["rdf", "owl", "ontology", "formatter", "converter", "turtle", "rdf-xml", "pre-commit"]
 classifiers = [

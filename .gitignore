@@ -4,6 +4,7 @@ rustc-ice-*.txt
 /dist/
 /native/
 /npm-main/
+/THIRD-PARTY-LICENSES.txt
 /.smoke/
 /.venv/
 __pycache__/
