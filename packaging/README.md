@@ -148,7 +148,7 @@ people get.
   workflow `ci.yml`, environment `crates-io`. **Confirm this before the first
   release**: without it, crates.io is the one channel that fails.
 
-- [x] **7. Homebrew.** The line `graphfmt` in `tools.txt` of
+- [x] **7. Homebrew.** The tool `graphfmt` in `.github/workflows/sync.yml` of
   [EKGF/homebrew-tap](https://github.com/EKGF/homebrew-tap), and a row in the
   table of its README. The tap skips a tool that has no release.
 

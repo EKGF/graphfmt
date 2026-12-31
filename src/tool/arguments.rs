@@ -24,13 +24,16 @@ use {
 
 /// A formatter and converter for graph files.
 ///
-/// Rewrites Turtle, TriG and RDF/XML in one canonical layout. Files are
-/// replaced in place, each one only after it was formatted completely. Without
-/// files, or with `-`, the tool reads standard input and writes to standard
-/// output.
+/// Rewrites Turtle, TriG, N-Triples, N-Quads and RDF/XML in one canonical
+/// layout, and ontologies in OWL functional syntax, OWL/XML, OWL Manchester
+/// syntax and OWL/JSON too. Notation3 files keep their order, and JSON-LD files
+/// their shape. Files are replaced in place, each one only after it was
+/// formatted completely. Without files, or with `-`, the tool reads standard
+/// input and writes to standard output.
 ///
 /// With `--output`, the input stays as it is and the result goes to a file of
-/// its own: Turtle, TriG or RDF/XML, also from a web page with RDFa.
+/// its own: Turtle, TriG, N-Triples, N-Quads, RDF/XML or JSON-LD, also from a
+/// web page with RDFa.
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "graphfmt",

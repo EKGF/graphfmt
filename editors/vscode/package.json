@@ -1,7 +1,7 @@
 {
   "name": "graphfmt",
   "displayName": "graphfmt: formatter and converter for graph files",
-  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle, TriG, N-Triples, N-Quads and RDF/XML, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review. Also formats ontologies in OWL functional syntax, JSON-LD in the shape that you gave it, and Notation3 (N3) rules in the order that you wrote.",
+  "description": "Format and convert graph files: data, vocabularies, shapes and ontologies, in Turtle, TriG, N-Triples, N-Quads, RDF/XML and JSON-LD, and web pages with RDFa. The same graph always gives the same file, so changes are easy to review. Also formats ontologies in OWL functional syntax, OWL/XML, OWL Manchester syntax and OWL/JSON, and Notation3 (N3) rules. JSON-LD files keep their shape, and Notation3 files your order.",
   "version": "0.0.0",
   "publisher": "EKGF",
   "license": "MIT",
