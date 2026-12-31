@@ -2,10 +2,11 @@
 
 use {
     crate::{
+        DocumentGraph,
         FormatError,
         Omissions,
         SourceError,
-        formats::{ReadSettings, Reader},
+        formats::{ReadSettings, Reader, reader::PlacedGraph},
     },
     iri_namespace::PrefixBinding,
     rdf_canonical_form::{Comment, CommentPlace, DocumentPlace},
@@ -143,6 +144,16 @@ impl<R: AsyncRead + Unpin + Send> Reader for LinesReader<R> {
         self.place(quad.as_ref().ok().and_then(Option::as_ref));
         self.is_at_start = false;
         Ok(quad?.map(DatasetItem::Quad))
+    }
+
+    /// Every graph has a name in the document, and it stays as it is.
+    fn graph(
+        &mut self,
+        graph: &GraphName,
+    ) -> impl Future<Output = Result<PlacedGraph, FormatError>> + Send {
+        let name = DocumentGraph::name(graph);
+        let graph = name.map_or(DocumentGraph::Nameless, DocumentGraph::Named);
+        std::future::ready(Ok((graph, None)))
     }
 
     fn take_comments(&mut self) -> Vec<(DocumentPlace, Comment)> {

@@ -173,6 +173,20 @@ async fn an_error_tells_where_it_is() {
             "\"a b\" is not a valid language tag",
         ),
         (
+            "\"@id\": \"urn:a\",\n\"p\": {\"@value\": \"cup\", \"@type\": \
+             \"http://www.w3.org/1999/02/22-rdf-syntax-ns#langString\"}",
+            3,
+            4,
+            "\"cup\" is a language-tagged string without a language",
+        ),
+        (
+            "\"@id\": \"urn:a\",\n\"p\": {\"@value\": \"cup\", \"@type\": \
+             \"http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString\"}",
+            3,
+            4,
+            "\"cup\" is a language-tagged string without a language",
+        ),
+        (
             "\"p\": [1,\n{\"@id\": \"urn:a b\"}]",
             3,
             4,

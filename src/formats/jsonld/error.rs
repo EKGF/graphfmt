@@ -47,6 +47,7 @@ const fn loss_exit_code(kind: LossKind) -> ExitCode {
         LossKind::InvalidBase |
         LossKind::InvalidTerm |
         LossKind::InvalidLanguage |
+        LossKind::MissingLanguage |
         LossKind::RepeatedMember => ExitCode::Parse,
         _ => ExitCode::Form,
     }
