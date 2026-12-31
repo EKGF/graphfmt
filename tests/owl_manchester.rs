@@ -68,7 +68,13 @@ async fn the_fixtures_have_their_layout() {
             "<stdin>:22: note: this axiom about two names is already in the \
              file above, and is written once\n",
         ),
-        ("axioms.omn", ""),
+        (
+            "axioms.omn",
+            "<stdin>:60: note: a key with more than one property is written \
+             with commas, which the standard does not have; no version of the \
+             OWL API that we tried, the library in Protégé and ROBOT, reads \
+             it without them\n",
+        ),
     ] {
         let input = common::read(&root.join("in").join(name)).await;
         let expected = common::read(&root.join("out").join(name)).await;
@@ -215,6 +221,37 @@ async fn a_second_definition_has_a_second_frame() {
         "Datatype: ex:T\n    EquivalentTo: xsd:integer\n\nDatatype: ex:T\n    \
          EquivalentTo: xsd:string\n"
     );
+}
+
+/// The second frame would have to declare the datatype without annotations.
+#[tokio::test]
+async fn a_second_definition_needs_a_frame_without_annotations() {
+    let text = "Datatype: Annotations: rdfs:comment \"a\" ex:T\n    \
+                EquivalentTo: xsd:string\nDatatype: Annotations: rdfs:comment \
+                \"a\" ex:T\n    EquivalentTo: xsd:integer\n";
+    refused(
+        text,
+        4,
+        " error: the datatype <http://e.x/T> has more than one definition, \
+         and all its frames have annotations before the name. graphfmt cannot \
+         write this without adding a frame, so the file stays as it is. Add \
+         the line `Datatype: <http://e.x/T>` yourself, or remove the \
+         annotations of one of the frames",
+    )
+    .await;
+    // Both ways out of it.
+    let added = text.to_owned() + "Datatype: <http://e.x/T>\n";
+    let removed =
+        text.replacen("Annotations: rdfs:comment \"a\" ex:T", "ex:T", 1);
+    for text in [added, removed] {
+        let (output, _) = formatted(&(START.to_owned() + &text)).await;
+        assert_eq!(
+            body(&output),
+            "Datatype: ex:T\n\nDatatype: Annotations: rdfs:comment \"a\" \
+             ex:T\n    EquivalentTo: xsd:integer\n\nDatatype: ex:T\n    \
+             EquivalentTo: xsd:string\n"
+        );
+    }
 }
 
 /// Many files repeat a frame, which says nothing twice. A repeated clause does.
@@ -389,38 +426,210 @@ async fn a_property_needs_a_frame() {
     .await;
 }
 
+const NAMES: &str = "ObjectProperty: ex:p\nObjectProperty: ex:q\nClass: \
+                     ex:A\nClass: ex:B\nClass: ex:C\nIndividual: \
+                     ex:i\nIndividual: ex:j\n";
+
+/// Format an ontology with [`NAMES`] and these frames, and return the frames
+/// after those of the names, and what was reported.
+async fn wider(text: &str) -> (String, String) {
+    let text = format!("{START}{NAMES}{text}");
+    let (output, errors) = formatted(&text).await;
+    let names = "ObjectProperty: ex:q\n";
+    let (_, frames) = output.split_once(names).expect("the last name");
+    (frames.trim_start().to_owned(), errors)
+}
+
 /// What programs with the OWL API write, and the standard does not have.
 #[tokio::test]
-async fn other_forms_are_refused() {
-    const END: &str = " there. graphfmt does not support this form of Protégé \
-                       and other programs with the OWL API yet, so the file \
-                       stays as it is";
-    for (text, message) in [
+async fn an_expression_can_have_a_frame() {
+    let (output, errors) = wider(
+        "Class: ex:B and ex:A\n    HasKey: ex:p\n    # why\n    SubClassOf: \
+         ex:C # yes\nClass: ex:p some ex:A\n    SubClassOf: ex:C, \
+         ex:B\nClass: ex:A and ex:B\n    SubClassOf: ex:B\n",
+    )
+    .await;
+    assert_eq!(
+        output,
+        "Class: ex:A and ex:B\n    SubClassOf: ex:B\n    # why\n    \
+         SubClassOf: ex:C # yes\n\nClass: ex:p some ex:A\n    SubClassOf: \
+         ex:B\n    SubClassOf: ex:C\n\nClass: ex:A and ex:B\n    HasKey: \
+         ex:p\n"
+    );
+    assert_eq!(
+        errors,
+        "<stdin>:12: note: a class expression after `Class:`; the standard \
+         has only a name there, and this is the first of 3. Programs with \
+         some versions of the OWL API, such as Protégé, read it, others do \
+         not\n"
+    );
+}
+
+#[tokio::test]
+async fn a_declaration_can_have_annotations() {
+    let (output, errors) = formatted(
+        &(START.to_owned() +
+            "Class: Annotations: ex:n true, rdfs:comment \"new\" ex:A\n    \
+             SubClassOf: ex:B\n    Annotations: rdfs:label \
+             \"a\"@en\nAnnotationProperty: ex:n\nClass: ex:B\n"),
+    )
+    .await;
+    assert_eq!(
+        body(&output),
+        "Class: Annotations: rdfs:comment \"new\", ex:n true ex:A\n    \
+         Annotations: rdfs:label \"a\"@en\n    SubClassOf: ex:B\n\nClass: \
+         ex:B\n\nAnnotationProperty: ex:n\n"
+    );
+    assert_eq!(
+        errors,
+        "<stdin>:5: note: annotations before the name of a frame; the \
+         standard has none there. Programs with some versions of the OWL API, \
+         such as Protégé, read it, others do not\n"
+    );
+}
+
+/// No version of the OWL API finds the name behind these annotations.
+#[tokio::test]
+async fn a_hidden_name_gets_a_warning() {
+    const NOTE: &str = "note: annotations before the name";
+    let hidden = "Class: Annotations: rdfs:comment \"new\"@en ex:A\n";
+    let message = |line: u32, names: &str| {
+        format!(
+            "<stdin>:{line}: warning: no version of the OWL API that we \
+             tried, the library in Protégé and ROBOT, opens a file with a \
+             language or a datatype in the annotations before {names}; one \
+             more line such as `Class: ex:A` helps\n"
+        )
+    };
+    for (text, expected) in [
+        (hidden.to_owned(), message(5, "ex:A")),
+        // It is the name of an individual too, and that is something else.
         (
-            "ObjectProperty: ex:p\nClass: ex:p some ex:A\n    SubClassOf: \
-             ex:B\n",
-            "6:13: error: a class expression after `Class:`; the standard has \
-             only a name",
+            format!("Individual: ex:A\n{hidden}"),
+            message(6, "ex:A"),
         ),
         (
-            "ObjectProperty: ex:p\nObjectProperty: inverse (ex:p)\n    \
-             Domain: ex:A\n",
-            "6:17: error: an inverse property after `ObjectProperty:`; the \
-             standard has only a name",
+            format!("{hidden}{}", hidden.replace("ex:A", "ex:B")),
+            message(5, "ex:A and another name"),
         ),
         (
-            "Class: Annotations: ex:n \"a\" ex:A\n",
-            "5:8: error: annotations before the name of a frame; the standard \
-             has none",
+            format!("{hidden}{}", hidden.replace("new", "old")),
+            message(5, "ex:A"),
+        ),
+        // Before or after it.
+        (format!("{hidden}Class: ex:A\n"), String::new()),
+        (format!("Class: ex:A\n{hidden}"), String::new()),
+    ] {
+        let (output, errors) = formatted(&(START.to_owned() + &text)).await;
+        let warnings: String = errors
+            .split_inclusive('\n')
+            .filter(|it| !it.contains(NOTE))
+            .collect();
+        assert_eq!(warnings, expected, "{text}");
+        // Both frames stay.
+        assert_eq!(
+            output.contains("Class: ex:A\n"),
+            text.contains("\nClass: ex:A\n") || text.starts_with("Class: ex:A"),
+            "{output}"
+        );
+        assert!(output.contains("@en ex:A\n"), "{output}");
+    }
+    // An import can have the other frame.
+    let import = START.replace("o>\n", "o>\nImport: <http://e.x/i>\n");
+    let ran = run(&[], &(import + hidden)).await;
+    assert!(!ran.errors.contains("warning"), "{}", ran.errors);
+}
+
+/// The OWL API does not open a frame that starts with two brackets, so another
+/// operand goes first.
+#[tokio::test]
+async fn a_frame_starts_with_an_operand_that_can_be_opened() {
+    for (texts, expected) in [
+        (
+            ["({ex:i} or ex:B) and ex:C", "ex:C and ({ex:i} or ex:B)"],
+            "ex:C and (ex:B or {ex:i})",
+        ),
+        // It can be opened, so it stays in the usual order.
+        (
+            ["(ex:A or ex:B) and ex:C", "ex:C and (ex:B or ex:A)"],
+            "ex:C and (ex:A or ex:B)",
         ),
         (
-            "ObjectProperty: ex:p\nObjectProperty: ex:q\nClass: ex:A\n    \
-             HasKey: ex:p, ex:q\n",
-            "8:17: error: a comma in `HasKey:`; the standard has only spaces",
+            [
+                "({ex:i} or ex:B) and ({ex:j} or ex:C)",
+                "(ex:C or {ex:j}) and ({ex:i} or ex:B)",
+            ],
+            "(ex:B or {ex:i}) and (ex:C or {ex:j})",
         ),
     ] {
-        refused(text, 4, &format!("{message}{END}")).await;
+        for text in texts {
+            let frame = format!("Class: {text}\n    SubClassOf: ex:A\n");
+            let (output, _) = wider(&frame).await;
+            assert_eq!(
+                output,
+                format!("Class: {expected}\n    SubClassOf: ex:A\n")
+            );
+        }
     }
+}
+
+/// The standard has spaces in a key, and programs with the OWL API read only
+/// commas.
+#[tokio::test]
+async fn a_key_with_more_properties_has_commas() {
+    const NOTE: &str = "note: a key with more than one property is written \
+                        with commas, which the standard does not have; no \
+                        version of the OWL API that we tried, the library in \
+                        Protégé and ROBOT, reads it without them\n";
+    const NAMES: &str = "Class: ex:A\n    HasKey: ex:p\n    HasKey: ";
+    const PROPERTIES: &str = "\n\nObjectProperty: ex:p\n\nObjectProperty: \
+                              ex:q\n\nDataProperty: ex:r\n";
+    let expected = format!("{NAMES}ex:p, inverse ex:q, ex:r{PROPERTIES}");
+    for (key, code) in [
+        ("ex:p, inverse ex:q, ex:r", 0),
+        ("ex:p inverse ex:q ex:r", 1),
+        ("ex:r, inverse (ex:q), ex:p", 1),
+    ] {
+        let text = format!("{START}{NAMES}{key}{PROPERTIES}");
+        let (output, errors) = formatted(&text).await;
+        assert_eq!(body(&output), expected, "{key}");
+        assert_eq!(errors, format!("<stdin>:7: {NOTE}"), "{key}");
+
+        let folder = repository(&[("a.omn", &text)]).await;
+        let checked = folder.run(&["--check", "a.omn"], "").await;
+        assert_eq!(checked.code, code, "{key}: {}", checked.errors);
+        assert_eq!(folder.run(&["a.omn"], "").await.code, 0, "{key}");
+        let checked = folder.run(&["--check", "a.omn"], "").await;
+        assert_eq!(checked.code, 0, "{key}: {}", checked.errors);
+    }
+    // One property has no comma, and there is nothing to tell.
+    let one = "Class: ex:A\n    HasKey: ex:p\n\nObjectProperty: ex:p\n";
+    assert_eq!(frames(one).await, one);
+}
+
+#[tokio::test]
+async fn other_forms_are_refused() {
+    refused(
+        "ObjectProperty: ex:p\nObjectProperty: inverse (ex:p)\n    Domain: \
+         ex:A\n",
+        4,
+        "6:17: error: an inverse property after `ObjectProperty:`; the \
+         standard has only a name there. graphfmt does not support this form \
+         of Protégé and other programs with the OWL API yet, so the file \
+         stays as it is",
+    )
+    .await;
+    refused(
+        "Class: ex:A\n    SubClassOf: ex:B\nClass: ({ex:i} or {ex:j}) and \
+         ({ex:i} or {ex:k})\n    SubClassOf: ex:A\n",
+        4,
+        "7:8: error: no version of the OWL API that we tried opens a file \
+         with this class expression after `Class:`, because each part of it \
+         starts with brackets, `{` or `inverse`; Protégé and ROBOT use the \
+         OWL API, so the file stays as it is. A class with a name for one of \
+         the parts helps",
+    )
+    .await;
     refused(
         "Class: ex:A\nRule: ex:A(?x) -> ex:B(?x)\n",
         4,

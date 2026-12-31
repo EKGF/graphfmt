@@ -1,6 +1,7 @@
 //! [`SourceRemark`] — what a person should know about a source.
 
 use {
+    crate::WiderForm,
     rdf_structural_model::DocumentPosition,
     rdf_xml_codec::CharacterEncoding,
     std::fmt,
@@ -48,6 +49,26 @@ pub enum SourceRemark {
         /// Where the axiom with the first one starts.
         first: DocumentPosition,
     },
+    /// An ontology in Manchester syntax has a form that the standard does not
+    /// have, and that some programs read.
+    WiderForm {
+        /// Which one.
+        form:  WiderForm,
+        /// How many there are.
+        count: u64,
+        /// Where the first one starts.
+        first: DocumentPosition,
+    },
+    /// An ontology in Manchester syntax has frames with annotations before the
+    /// name that make the OWL API miss the name, and no other frame for it.
+    HiddenNames {
+        /// The first one, as the document writes it.
+        name:  Box<str>,
+        /// How many there are.
+        count: u64,
+        /// Where the first frame is.
+        first: DocumentPosition,
+    },
     /// The source is in this encoding. The new document is in UTF-8.
     Encoding(CharacterEncoding),
     /// The source was decoded before it came here, and its XML declaration
@@ -86,7 +107,9 @@ impl SourceRemark {
             Self::JsonLdScripts { first, .. } |
             Self::IgnoredIndexes { first, .. } |
             Self::LostAttributes { first, .. } |
-            Self::UnframedNames { first, .. } => Some(*first),
+            Self::UnframedNames { first, .. } |
+            Self::WiderForm { first, .. } |
+            Self::HiddenNames { first, .. } => Some(*first),
         }
     }
 
@@ -98,8 +121,23 @@ impl SourceRemark {
             Self::NoStatements |
                 Self::JsonLdScripts { .. } |
                 Self::LostAttributes { .. } |
-                Self::UnframedNames { .. }
+                Self::UnframedNames { .. } |
+                Self::HiddenNames { .. }
         )
+    }
+}
+
+/// The first of so many names, and how many others there are.
+struct AndOthers<'a>(&'a str, u64);
+
+impl fmt::Display for AndOthers<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(name, count) = self;
+        match count {
+            1 => f.write_str(name),
+            2 => write!(f, "{name} and another name"),
+            _ => write!(f, "{name} and {} other names", count - 1),
+        }
     }
 }
 
@@ -149,29 +187,41 @@ impl fmt::Display for SourceRemark {
                 )
             },
             Self::UnframedNames { name, count, .. } => {
-                match count {
-                    1 => write!(f, "{name} has no frame in this file")?,
-                    2 => {
-                        write!(
-                            f,
-                            "{name} and another name have no frame in this \
-                             file"
-                        )?;
-                    },
-                    count => {
-                        write!(
-                            f,
-                            "{name} and {} other names have no frame in this \
-                             file",
-                            count - 1
-                        )?;
-                    },
-                }
+                let has = if *count == 1 { "has" } else { "have" };
+                let names = AndOthers(name, *count);
+                write!(f, "{names} {has} no frame in this file")?;
                 f.write_str(
                     ", so some versions of Protégé do not open it; a line \
                      such as `Class: ",
                 )?;
                 write!(f, "{name}` helps")
+            },
+            Self::WiderForm { form: WiderForm::KeyCommas, .. } => {
+                f.write_str(
+                    "a key with more than one property is written with \
+                     commas, which the standard does not have; no version of \
+                     the OWL API that we tried, the library in Protégé and \
+                     ROBOT, reads it without them",
+                )
+            },
+            Self::WiderForm { form, count, .. } => {
+                write!(f, "{form}")?;
+                if *count > 1 {
+                    write!(f, ", and this is the first of {count}")?;
+                }
+                f.write_str(
+                    ". Programs with some versions of the OWL API, such as \
+                     Protégé, read it, others do not",
+                )
+            },
+            Self::HiddenNames { name, count, .. } => {
+                f.write_str(
+                    "no version of the OWL API that we tried, the library in \
+                     Protégé and ROBOT, opens a file with a language or a \
+                     datatype in the annotations before ",
+                )?;
+                write!(f, "{}", AndOthers(name, *count))?;
+                write!(f, "; one more line such as `Class: {name}` helps")
             },
             Self::Encoding(encoding) => {
                 write!(

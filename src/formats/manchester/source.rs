@@ -1,9 +1,15 @@
 //! [`ManchesterSource`] — reads a document in Manchester syntax.
 
 use {
-    super::{error::Unreadable, trailing::Trailing},
+    super::{
+        error::Unreadable,
+        opening::Opening,
+        trailing::Trailing,
+        wider::FoundForms,
+    },
     crate::{
         FormatError,
+        SourceRemark,
         formats::ontology::{Item, OntologyReader, ShownNames},
     },
     iri_namespace::{NameSyntax, PrefixBinding, PrefixLabel},
@@ -13,9 +19,11 @@ use {
         CommentPlace,
         DocumentEvent,
         ManchesterReader,
+        ManchesterWriter,
     },
+    owl_structural_model::Axiom,
     rdf_structural_model::DocumentPosition,
-    tokio::io::AsyncRead,
+    tokio::io::{AsyncRead, Sink},
 };
 
 /// Reads a document. It knows the prefixes so far, for its messages.
@@ -23,15 +31,44 @@ pub(crate) struct ManchesterSource<R> {
     reader:   ManchesterReader<R>,
     names:    ShownNames,
     trailing: Trailing,
+    forms:    FoundForms,
+    /// Never writes. It tells what the OWL API opens of what it would write.
+    writer:   ManchesterWriter<Sink>,
 }
 
 impl<R: AsyncRead + Unpin + Send> ManchesterSource<R> {
-    pub(super) fn new(reader: ManchesterReader<R>) -> Self {
+    /// A source that reads with `reader`, which adds the forms that the
+    /// standard does not have to `forms`. `writer` has the options with which
+    /// the new document is written.
+    pub(super) fn new(
+        reader: ManchesterReader<R>,
+        forms: FoundForms,
+        writer: ManchesterWriter<Sink>,
+    ) -> Self {
         Self {
             reader,
             names: ShownNames::new(NameSyntax::OwlManchester, []),
             trailing: Trailing::default(),
+            forms,
+            writer,
         }
+    }
+
+    /// Refuse a frame about a class expression that the OWL API does not open
+    /// in any order.
+    fn check(
+        &self,
+        axiom: &Axiom,
+        position: DocumentPosition,
+    ) -> Result<(), FormatError> {
+        let opening = Opening(&self.writer);
+        if Opening::<Sink>::subject(axiom)
+            .is_some_and(|class| opening.arranged(class).is_none())
+        {
+            let position = self.forms.frame().unwrap_or(position);
+            return Err(FormatError::UnopenedFrame { position });
+        }
+        Ok(())
     }
 }
 
@@ -44,6 +81,9 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for ManchesterSource<R> {
             .next_event()
             .await
             .map_err(|failure| failure.into_error(&mut self.names))?;
+        if let Some((form, position)) = self.forms.refused() {
+            return Err(FormatError::WiderForm { form, position });
+        }
         let Some(event) = event else {
             return Ok(None);
         };
@@ -56,6 +96,10 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for ManchesterSource<R> {
         self.trailing.see(&event);
         let position = self.reader.event_position();
         let position = position.unwrap_or(DocumentPosition::START);
+        if let DocumentEvent::Axiom(axiom) = &event {
+            self.check(axiom, position)?;
+            self.forms.see(axiom, position);
+        }
         Ok(Some((Item::from(event), position)))
     }
 
@@ -66,6 +110,14 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for ManchesterSource<R> {
     }
 
     fn comments(&self) -> u64 { self.reader.comments().count() }
+
+    fn remarks(&self) -> Vec<SourceRemark> { self.forms.remarks() }
+
+    fn hides_its_name(&self, part: &OntologyPart) -> bool {
+        matches!(part, OntologyPart::Axiom(axiom)
+            if matches!(**axiom, Axiom::Declaration { .. }) &&
+                !self.writer.opens_in_owl_api(axiom))
+    }
 }
 
 impl From<DocumentEvent> for Item {

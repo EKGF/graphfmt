@@ -74,8 +74,11 @@
   individual one frame, in the same order as OWL functional syntax, with each statement on a line of
   its own. A property that has no frame in the file is an error, because it can be an object or a data
   property. If other names have no frame, graphfmt warns that some versions of Protégé do not open the
-  file. Rules (SWRL), and forms that the standard does not have, are refused for now. The language
-  server and VS Code know `.omn` too. See
+  file. Two forms of Protégé that the standard does not have are formatted, with a note: a frame such
+  as `Class: ex:Pot and ex:Red`, and annotations before a name. A key with more than one property gets
+  commas, as in `HasKey: ex:street, ex:number`, because the versions of the OWL API that we tried do not
+  open it with the spaces of the standard. Rules (SWRL) and frames for inverse properties are refused
+  for now. The language server and VS Code know `.omn` too. See
   [OWL Manchester syntax](https://ekgf.org/graphfmt/owl-manchester/).
 - **Ontologies in OWL/JSON.** `graphfmt shop.owj` puts them in the same order as OWL functional
   syntax. A file keeps its form: one object, or a line for each axiom, as in `shop.owjl`. The locations

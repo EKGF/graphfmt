@@ -116,6 +116,32 @@ pub enum FormatError {
         /// Where it starts.
         position: DocumentPosition,
     },
+    /// A frame about a class expression in Manchester syntax that no version of
+    /// the OWL API opens, in whatever order its operands are.
+    #[error(
+        "no version of the OWL API that we tried opens a file with this class \
+         expression after `Class:`, because each part of it starts with \
+         brackets, `{{` or `inverse`; Protégé and ROBOT use the OWL API, so \
+         the file stays as it is. A class with a name for one of the parts \
+         helps"
+    )]
+    UnopenedFrame {
+        /// Where the expression starts.
+        position: DocumentPosition,
+    },
+    /// A datatype in Manchester syntax with more than one definition, and with
+    /// annotations before the name in all its frames.
+    #[error(
+        "the datatype <{datatype}> has more than one definition, and all its \
+         frames have annotations before the name. graphfmt cannot write this \
+         without adding a frame, so the file stays as it is. Add the line \
+         `Datatype: <{datatype}>` yourself, or remove the annotations of one \
+         of the frames"
+    )]
+    SecondDefinition {
+        /// The name of the datatype.
+        datatype: Box<str>,
+    },
     /// A relative IRI in OWL/XML that programs do not agree about.
     #[error(
         "\"{}\" is <{}> by the recommendation of the W3C, but <{}> in \
@@ -386,6 +412,7 @@ impl FormatError {
             Self::PropertyOfTwoKinds { position, .. } |
             Self::WiderForm { position, .. } |
             Self::OntologyGraphs { position } |
+            Self::UnopenedFrame { position } |
             Self::Rule { position } => Some(*position),
             Self::Content(_) => Some(DocumentPosition::START),
             _ => None,
@@ -449,6 +476,8 @@ impl FormatError {
             Self::OntologyGraphs { .. } |
             Self::NeedsVersion { .. } |
             Self::WiderForm { .. } |
+            Self::UnopenedFrame { .. } |
+            Self::SecondDefinition { .. } |
             Self::JsonLd(_) |
             Self::ReplacedComments { .. } |
             Self::NamedGraph { .. } |

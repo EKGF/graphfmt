@@ -140,12 +140,14 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for OwlXmlSource<R> {
         Omissions::new(comments.count(), instructions.count(), first)
     }
 
-    fn remark(&self) -> Option<SourceRemark> {
+    fn remarks(&self) -> Vec<SourceRemark> {
         let (encoding, declared) = (
             self.reader.encoding(),
             self.reader.declared_encoding(),
         );
         SourceRemark::of_encoding(encoding, declared)
+            .into_iter()
+            .collect()
     }
 }
 

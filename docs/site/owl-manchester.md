@@ -102,6 +102,9 @@ becomes `2.5f`.
 **Labels of individuals without a name** are made from what the ontology says about them, so they
 stay the same.
 
+**Keys** get commas: `HasKey: ex:street ex:number` becomes `HasKey: ex:street, ex:number`. See [commas in
+a key](#commas-in-a-key).
+
 **What is there twice** is written once, and graphfmt tells you where. Many programs write an axiom
 about two names in the frame of each. That is one axiom too:
 
@@ -121,20 +124,95 @@ shop.omn:14:17: error: ex:weight is not declared in this file, so it is not clea
   graphfmt does not open imports. Add the frame that fits: `DataProperty: ex:weight` or `ObjectProperty: ex:weight`
 ```
 
-**Forms that the standard does not have.** Protégé, ROBOT and other programs with the OWL API write
-some files that the standard does not allow. graphfmt does not support these yet:
+**A frame for an inverse property**, such as `ObjectProperty: inverse (ex:pours)`. The standard does not
+have it, but Protégé, ROBOT and other programs with the OWL API write it, as they do with [other
+forms](#forms-that-only-some-programs-read). graphfmt does not support this one yet.
 
-| Form | Example |
-| --- | --- |
-| A class expression with a frame | `Class: ex:Pot and ex:Red` |
-| An inverse property with a frame | `ObjectProperty: inverse (ex:pours)` |
-| Annotations before a name | `Class: Annotations: rdfs:comment "new" ex:Pot` |
-| Commas in a key | `HasKey: ex:street, ex:number` |
+**A frame that no program opens**, such as `Class: ({ex:Lid} or {ex:Cup}) and ({ex:Red} or {ex:Blue})`. See
+[the order after `Class:`](#the-order-after-class).
+
+**A datatype with two definitions**, if all its frames have [annotations before the
+name](#forms-that-only-some-programs-read). A frame has room for one definition, and graphfmt adds no
+frame of its own. The message says which line to add.
 
 **Rules (SWRL)**, which start with `Rule:`. They are not part of OWL 2, and graphfmt does not support
 them yet.
 
 **[`--base`](usage.md#relative-iris).** This syntax has only full IRIs.
+
+## Forms that only some programs read
+
+"Everything with a lid is a pot" has no place in the standard, but Protégé can write it. graphfmt
+formats these two forms, and [commas in a key](#commas-in-a-key):
+
+```text
+Class: ex:hasPart some ex:Lid
+    SubClassOf: ex:Pot
+
+Class: Annotations: rdfs:comment "new" ex:Jug
+```
+
+The first is a frame about a class expression. The second has the annotations of the declaration, which
+stand before the name. Not every program reads them, so graphfmt tells you:
+
+```text
+shop.omn:8: note: a class expression after `Class:`; the standard has only a name there. Programs with some versions of the OWL API, such as Protégé, read it, others do not
+```
+
+We tried three versions of the OWL API: 4.5.29 and 5.5.1 read both forms, and 5.1.20 reads neither. If
+every program has to read your file, use [functional syntax](owl-functional.md), which has a standard form for
+both.
+
+### Commas in a key
+
+A shop is known by its street and number together:
+
+```text
+Class: ex:Shop
+    HasKey: ex:street, ex:number
+```
+
+The standard has only a space between the two. But none of the three versions of the OWL API that we tried
+opens a file with a space there, and all three open it with a comma. So graphfmt reads both and always
+writes commas, and tells you:
+
+```text
+shop.omn:12: note: a key with more than one property is written with commas, which the standard does not have; no version of the OWL API that we tried, the library in Protégé and ROBOT, reads it without them
+```
+
+A key with one property is the same in both. A program that follows the standard strictly can refuse the
+commas. [Functional syntax](owl-functional.md) has a standard form, `HasKey(ex:Shop () (ex:street ex:number))`.
+
+### The order after `Class:`
+
+The parts of `ex:Pot and ex:Red` are sorted, as everywhere. But no version of the OWL API that we tried
+opens this file:
+
+```text
+Class: ({ex:Lid} or ex:Pot) and ex:Red
+    SubClassOf: ex:Ware
+```
+
+It stumbles over a frame that starts with two brackets, with `({`, or with `(inverse`. So graphfmt puts
+the first part that it can open in front:
+
+```text
+Class: ex:Red and ({ex:Lid} or ex:Pot)
+    SubClassOf: ex:Ware
+```
+
+The meaning is the same. Only a frame that would not open gets this order, so the same expression can
+have another order elsewhere in the file, such as after `SubClassOf:`. If no order helps, graphfmt
+refuses the file. A class with a name for one of the parts then helps.
+
+### Annotations with a language
+
+```text
+shop.omn:11: warning: no version of the OWL API that we tried, the library in Protégé and ROBOT, opens a file with a language or a datatype in the annotations before ex:Jug; one more line such as `Class: ex:Jug` helps
+```
+
+This is about `Class: Annotations: rdfs:comment "new"@en ex:Jug`. graphfmt formats the file, and does
+not add the line itself. If the file has a frame `Class: ex:Jug` too, both stay, and there is no warning.
 
 ## Names without a frame
 
