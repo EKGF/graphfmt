@@ -242,6 +242,29 @@ impl fmt::Display for Unquoted<'_> {
     }
 }
 
+/// How relative IRIs were read, with the first one as an example.
+struct ReadRelative<'a> {
+    reading: RelativeIris,
+    written: &'a str,
+    iri:     &'a str,
+}
+
+impl fmt::Display for ReadRelative<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { reading, written, iri } = self;
+        let who = match reading {
+            RelativeIris::OwlApi => {
+                "Protégé, ROBOT and other programs with the OWL API read them"
+            },
+            RelativeIris::W3c => "the recommendation of the W3C says",
+        };
+        write!(
+            f,
+            "relative IRIs were read as {who}: \"{written}\" became <{iri}>"
+        )
+    }
+}
+
 impl fmt::Display for SourceRemark {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -322,18 +345,7 @@ impl fmt::Display for SourceRemark {
                 Unquoted(Lines(lines, *more)).fmt(f)
             },
             Self::RelativeIris { reading, written, iri, .. } => {
-                let who = match reading {
-                    RelativeIris::OwlApi => {
-                        "Protégé, ROBOT and other programs with the OWL API \
-                         read them"
-                    },
-                    RelativeIris::W3c => "the recommendation of the W3C says",
-                };
-                write!(
-                    f,
-                    "relative IRIs were read as {who}: \"{written}\" became \
-                     <{iri}>"
-                )
+                ReadRelative { reading: *reading, written, iri }.fmt(f)
             },
             Self::Encoding(encoding) => {
                 write!(
