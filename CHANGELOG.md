@@ -125,6 +125,12 @@
   the RDFa of a web page in another format, as a new document. Other editors can do the
   same with two requests of `graphfmt lsp`. See
   [Editors](https://ekgf.org/graphfmt/editors/#convert-in-an-editor).
+- **Exit code 6 for more limits.** If a file reaches one of these, `graphfmt shop.rdf` now ends with 6 and
+  no longer with 3, because the file can be valid. In RDF/XML: an XML literal of more than 16 MiB, triple
+  terms that nest too deep, and an XML declaration of more than 1,024 bytes. The last one is the same in
+  OWL/XML and XHTML. In XHTML also entities that refer to one another in too long a chain.
+- **A limit for namespaces in Turtle and TriG.** All prefixes and their namespaces together can have
+  16 MiB, as in RDF/XML. A file with more stays as it is, with exit code 6.
 
 ## 0.0.2 (2026-12-26)
 - **Format in your editor.** `graphfmt lsp` is a language server, for Neovim, Helix and

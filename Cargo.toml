@@ -56,7 +56,7 @@ rdf-line-codec = "0.0.42"
 rdf-n3-codec = "0.0.21"
 rdf-rdfa-codec = "0.0.35"
 rdf-structural-model = "0.7.51"
-rdf-turtle-codec = { version = "0.0.68", features = ["document-writer"] }
+rdf-turtle-codec = { version = "0.0.70", features = ["document-writer"] }
 rdf-xml-codec = { version = "0.0.61", features = ["document-writer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", optional = true }

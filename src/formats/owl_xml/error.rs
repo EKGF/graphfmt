@@ -88,7 +88,10 @@ pub(crate) const fn exit_code(error: &Error) -> ExitCode {
         Error::EntityExpansionLimit { .. } |
         Error::CommentLimit { .. } |
         Error::BlankNodeScopeLimit { .. } |
-        Error::Prefix(PrefixDeclarationError::Limit { .. }) => ExitCode::Budget,
+        Error::Prefix(PrefixDeclarationError::Limit { .. }) |
+        Error::Encoding(EncodingError::DeclarationLimit { .. }) => {
+            ExitCode::Budget
+        },
         _ => ExitCode::Parse,
     }
 }

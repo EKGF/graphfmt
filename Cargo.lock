@@ -1362,9 +1362,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-turtle-codec"
-version = "0.0.68"
+version = "0.0.70"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e3f397f7bcf5e8bb33aa02e1ec1cfe5e6af2f802e890c7684e10253e949f6be"
+checksum = "2972a3969d0318a78153be8983b2b1f9b56e8279104a75d1b94e7aa25fb96853"
 dependencies = [
  "borrow-or-share",
  "iri-namespace",

@@ -35,7 +35,11 @@ pub(crate) const fn exit_code(error: &Error) -> ExitCode {
         Error::DeclaredIriLimit { .. } |
         Error::HeadLimit { .. } |
         Error::ElementLimit { .. } |
-        Error::ExpansionLimit { .. } => ExitCode::Budget,
+        Error::ExpansionLimit { .. } |
+        Error::EntityDepthLimit { .. } |
+        Error::Encoding(EncodingError::DeclarationLimit { .. }) => {
+            ExitCode::Budget
+        },
         _ => ExitCode::Parse,
     }
 }
