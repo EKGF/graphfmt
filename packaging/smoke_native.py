@@ -1,5 +1,6 @@
 """Install the ZIP and npm tarballs offline and format a file with each."""
 import argparse
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -10,10 +11,19 @@ from native_packages import PLATFORMS, npm_command, version
 from smoke_format import smoke as smoke_format
 
 
+def check_checksum(archive):
+    """The file beside a ZIP has the bytes that `shasum -c` can read, on every system."""
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    recorded = Path(f'{archive}.sha256').read_bytes()
+    if recorded != f'{digest}  {archive.name}\n'.encode():
+        raise ValueError(f'{archive.name}: the checksum file has {recorded!r}')
+
+
 def smoke(output, target, main):
     item = next(item for item in PLATFORMS if item['target'] == target)
     exe = 'graphfmt.exe' if item['os'] == 'win32' else 'graphfmt'
     npm = npm_command()
+    check_checksum(output / f'graphfmt-{target}.zip')
     with tempfile.TemporaryDirectory(prefix='graphfmt native smoke ') as directory:
         root = Path(directory)
         with zipfile.ZipFile(output / f'graphfmt-{target}.zip') as archive:

@@ -44,7 +44,8 @@ def build(binary, target, output):
             zipped.write(ROOT / notice, notice)
     with archive.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    Path(str(archive) + '.sha256').write_text(f'{digest}  {archive.name}\n')
+    # Not the line ending of Windows: `shasum -c` takes that as part of the name.
+    Path(str(archive) + '.sha256').write_text(f'{digest}  {archive.name}\n', newline='\n')
     package = output / 'npm' / f"graphfmt-{item['key']}"
     (package / 'bin').mkdir(parents=True)
     shutil.copy2(binary, package / 'bin' / expected)
