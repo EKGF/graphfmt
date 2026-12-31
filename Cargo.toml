@@ -42,7 +42,7 @@ clap = { version = "4", features = ["derive"] }
 futures-util = { version = "0.3", default-features = false }
 ignore = "0.4.35"
 imara-diff = { version = "0.2.0", default-features = false, optional = true }
-iri-namespace = "0.2.53"
+iri-namespace = "0.2.54"
 iri-rfc3987 = "0.3.34"
 owl-canonical-form = "0.0.13"
 owl-functional-codec = "0.0.30"
@@ -57,7 +57,7 @@ rdf-n3-codec = "0.0.21"
 rdf-rdfa-codec = "0.0.35"
 rdf-structural-model = "0.7.51"
 rdf-turtle-codec = { version = "0.0.70", features = ["document-writer"] }
-rdf-xml-codec = { version = "0.0.61", features = ["document-writer"] }
+rdf-xml-codec = { version = "0.0.62", features = ["document-writer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", optional = true }
 sort-governor = "0.4.38"
