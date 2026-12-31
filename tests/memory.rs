@@ -128,6 +128,30 @@ fn owl_xml() -> String {
     text
 }
 
+/// The same in Manchester syntax.
+fn manchester() -> String {
+    let mut ids: Vec<_> = (0..SUBJECTS).collect();
+    Random::new(1).shuffle(&mut ids);
+    let mut text = String::from(
+        "Prefix: x: <http://e.x/>\nOntology: <http://e.x/o>\nObjectProperty: \
+         x:p\n",
+    );
+    for id in ids {
+        writeln!(
+            text,
+            "# about number {id}\nClass: x:c{id}\n    Annotations: rdfs:label \
+             \"class number {id}\"\n    SubClassOf: x:c{} or x:c{} # a \
+             class\nIndividual: _:s{id}\n    Types: x:c{id}\n    Facts: x:p \
+             _:s{}",
+            id / 2,
+            id / 3,
+            id / 7 * 7,
+        )
+        .unwrap();
+    }
+    text
+}
+
 async fn resident_kib(id: u32) -> Option<u64> {
     let id = id.to_string();
     let output = Command::new("ps")
@@ -212,6 +236,13 @@ async fn a_large_ontology_is_sorted_on_disk() {
 #[ignore = "takes minutes, and needs a release build"]
 async fn a_large_ontology_in_xml_is_sorted_on_disk() {
     let peak = peak("large.owx", &owl_xml(), &[]).await;
+    assert!(peak < CEILING_KIB, "{peak} KiB");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "takes minutes, and needs a release build"]
+async fn a_large_ontology_in_frames_is_sorted_on_disk() {
+    let peak = peak("large.omn", &manchester(), &[]).await;
     assert!(peak < CEILING_KIB, "{peak} KiB");
 }
 

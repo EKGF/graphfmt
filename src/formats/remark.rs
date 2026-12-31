@@ -28,6 +28,16 @@ pub enum SourceRemark {
         /// Where the first one is.
         first: DocumentPosition,
     },
+    /// An ontology uses names that have no frame in it, and imports nothing
+    /// that can declare them.
+    UnframedNames {
+        /// The first one, as the document writes it.
+        name:  Box<str>,
+        /// How many there are.
+        count: u64,
+        /// Where the axiom with the first one starts.
+        first: DocumentPosition,
+    },
     /// The source is in this encoding. The new document is in UTF-8.
     Encoding(CharacterEncoding),
     /// The source was decoded before it came here, and its XML declaration
@@ -64,15 +74,19 @@ impl SourceRemark {
             Self::Encoding(_) |
             Self::DeclaredEncoding(_) => None,
             Self::JsonLdScripts { first, .. } |
-            Self::IgnoredIndexes { first, .. } => Some(*first),
+            Self::IgnoredIndexes { first, .. } |
+            Self::UnframedNames { first, .. } => Some(*first),
         }
     }
 
-    /// Whether statements can be missing.
+    /// Whether statements can be missing, or other programs can refuse the
+    /// document.
     pub(crate) const fn is_warning(&self) -> bool {
         matches!(
             self,
-            Self::NoStatements | Self::JsonLdScripts { .. }
+            Self::NoStatements |
+                Self::JsonLdScripts { .. } |
+                Self::UnframedNames { .. }
         )
     }
 }
@@ -108,6 +122,31 @@ impl fmt::Display for SourceRemark {
                     "the JSON-LD in {count} scripts is not read, of which \
                      this is the first; graphfmt reads only the RDFa of a page"
                 )
+            },
+            Self::UnframedNames { name, count, .. } => {
+                match count {
+                    1 => write!(f, "{name} has no frame in this file")?,
+                    2 => {
+                        write!(
+                            f,
+                            "{name} and another name have no frame in this \
+                             file"
+                        )?;
+                    },
+                    count => {
+                        write!(
+                            f,
+                            "{name} and {} other names have no frame in this \
+                             file",
+                            count - 1
+                        )?;
+                    },
+                }
+                f.write_str(
+                    ", so some versions of Protégé do not open it; a line \
+                     such as `Class: ",
+                )?;
+                write!(f, "{name}` helps")
             },
             Self::Encoding(encoding) => {
                 write!(

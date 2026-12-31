@@ -45,6 +45,7 @@ impl FunctionalSyntax {
 }
 
 impl OntologySyntax for FunctionalSyntax {
+    type Ahead = ();
     type Generated = OwlApiComments;
     type Reader<R: AsyncRead + Unpin + Send> = FunctionalReader<R>;
     type Writer<W: AsyncWrite + Unpin + Send> = FunctionalWriter<W>;
@@ -58,6 +59,7 @@ impl OntologySyntax for FunctionalSyntax {
         // It has no relative IRIs.
         _base: Option<&DocumentBase>,
         keeps_comments: bool,
+        (): (),
     ) -> Self::Reader<R> {
         let reader = budget.functional_reader(source);
         if keeps_comments {

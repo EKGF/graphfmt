@@ -5,15 +5,11 @@ use {
         declarations::Declarations,
         digest::Digest,
         entry::Item,
+        frames::{Frames, PlacedPart},
         syntax::OntologyWriter,
     },
     crate::FormatError,
-    owl_canonical_form::{
-        OrderedOntology,
-        OrderedPart,
-        OrderingLimits,
-        PartComments,
-    },
+    owl_canonical_form::PartComments,
     owl_structural_model::Comment,
 };
 
@@ -32,30 +28,31 @@ pub(in crate::formats) struct Printed {
 }
 
 impl<W: OntologyWriter> Printer<W> {
-    pub(in crate::formats) fn new(writer: W, limits: OrderingLimits) -> Self {
-        Self { writer, digest: Digest::new(limits), parts: 0 }
+    /// A printer that sums up in `digest`, which is empty.
+    pub(in crate::formats) const fn new(writer: W, digest: Digest) -> Self {
+        Self { writer, digest, parts: 0 }
     }
 
     /// Write the whole document, with the header before the prefixes if
     /// `has_header_first`. `above_end` stands before the end of the ontology,
     /// and `below` after it.
-    pub(in crate::formats) async fn print(
+    pub(super) async fn print(
         mut self,
         mut declarations: Declarations,
-        ontology: &mut OrderedOntology,
+        frames: &mut Frames<'_>,
         (above_end, below): (PartComments, &[Comment]),
         has_header_first: bool,
     ) -> Result<Printed, FormatError> {
         let start = std::mem::take(&mut declarations.start);
         self.loose(&start).await?;
-        if has_header_first && let Some(header) = ontology.next_part().await? {
+        if has_header_first && let Some(header) = frames.next_part().await? {
             self.part(header).await?;
         }
         for (item, comments) in declarations.sorted() {
             self.write(item, &comments).await?;
         }
-        while let Some(part) = ontology.next_part().await? {
-            if part.starts_group() {
+        while let Some(part) = frames.next_part().await? {
+            if part.is_apart {
                 self.writer.write_empty_line().await?;
             }
             self.part(part).await?;
@@ -65,8 +62,8 @@ impl<W: OntologyWriter> Printer<W> {
         Ok(Printed { digest: self.digest, parts: self.parts })
     }
 
-    async fn part(&mut self, part: OrderedPart) -> Result<(), FormatError> {
-        let (part, comments) = part.into_parts();
+    async fn part(&mut self, part: PlacedPart) -> Result<(), FormatError> {
+        let PlacedPart { part, comments, .. } = part;
         self.write(Item::Part(part), &comments).await?;
         self.parts += 1;
         Ok(())

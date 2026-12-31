@@ -272,6 +272,28 @@ async fn it_agrees_with_the_command_for_ontologies() {
                 "<?page a?>\n<Ontology \
                  xmlns='http://www.w3.org/2002/07/owl#'/>",
             ),
+            (
+                "a.omn",
+                include_str!("fixtures/owl_manchester/in/shop.omn"),
+            ),
+            (
+                "b.omn",
+                "# \u{1F600}\nOntology: <http://e.x/o>\nClass: \
+                 <http://e.x/\u{E9}> # \u{1F601}\n    SubClassOf: \
+                 <http://e.x/A>\n",
+            ),
+            (
+                "c.omn",
+                "Ontology:\nClass: <http://e.x/A>\n    # \u{1F600}\n    \
+                 SubClassOf: \u{1F600}",
+            ),
+            (
+                "d.omn",
+                "Ontology:\nClass: <http://e.x/A>\n    SubClassOf: \
+                 <http://e.x/p> some <http://e.x/A>",
+            ),
+            ("e.omn", "Ontology:\nRule: <http://e.x/A>(?x) ->"),
+            ("f.omn", ""),
         ] {
             agrees(&mut editor, &folder, file, flags, units).await;
         }
@@ -301,6 +323,10 @@ async fn it_agrees_with_the_command_about_owl_files() {
         ),
         ("j.owx", TURTLE_IN_XML),
         ("k.owx", TURTLE),
+        (
+            "l.owl",
+            include_str!("fixtures/owl_manchester/in/shop.omn"),
+        ),
     ] {
         let file = (name, text);
         agrees(&mut editor, &folder, file, &[], Units::Utf16).await;

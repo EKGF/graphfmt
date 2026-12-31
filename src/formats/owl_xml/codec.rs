@@ -53,6 +53,7 @@ impl OwlXmlSyntax {
 }
 
 impl OntologySyntax for OwlXmlSyntax {
+    type Ahead = ();
     type Generated = OwlApiSignature;
     type Reader<R: AsyncRead + Unpin + Send> = OwlXmlSource<R>;
     type Writer<W: AsyncWrite + Unpin + Send> = OwlXmlWriter<W>;
@@ -69,6 +70,7 @@ impl OntologySyntax for OwlXmlSyntax {
         budget: &FormatBudget,
         base: Option<&DocumentBase>,
         keeps_comments: bool,
+        (): (),
     ) -> Self::Reader<R> {
         let reader = budget
             .owl_xml_reader(source, base)

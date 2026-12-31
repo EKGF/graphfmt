@@ -5,6 +5,7 @@ use {
         links::LinkNamespaces,
         namespaces::Namespaces,
         rename::PrefixRename,
+        standard::{FullIris, StandardName},
         subjects::SubjectNamespaces,
         vocabulary::Vocabulary,
     },
@@ -61,6 +62,7 @@ impl PrefixCollector {
         let names = match syntax {
             Syntax::OwlFunctional => NameSyntax::OwlFunctional,
             Syntax::OwlXml => NameSyntax::OwlXml,
+            Syntax::OwlManchester => NameSyntax::OwlManchester,
             _ if place == Some(PrefixUse::Elements) => NameSyntax::RdfXml,
             _ => NameSyntax::Turtle,
         };
@@ -167,12 +169,18 @@ impl PrefixCollector {
         let mut links = Vec::new();
         let mut result = Ok(());
         let names = self.names;
+        let is_framed = names == NameSyntax::OwlManchester;
+        let full = FullIris::of(part);
         part.iris(limits, |role, iri| {
+            if is_framed && full.has(role, iri) {
+                return;
+            }
             let is_link = match role {
                 // No writer writes the second.
                 IriRole::Address | IriRole::ImpliedOperand => return,
                 IriRole::Value => true,
-                IriRole::Subject => Some(iri) == ontology,
+                // In a frame, it is the name of the frame.
+                IriRole::Subject => !is_framed && Some(iri) == ontology,
                 // OWL/XML always writes these in full.
                 IriRole::LiteralDatatype | IriRole::Facet
                     if names == NameSyntax::OwlXml =>
@@ -207,20 +215,23 @@ impl PrefixCollector {
         let split = IriSplit::of(iri).ok()?;
         let is_standard = StandardPrefix::of(names)
             .iter()
-            .any(|it| it.namespace() == split.namespace());
+            .any(|it| it.namespace() == split.namespace()) &&
+            // Its codec knows only the names of OWL 2 without a declaration.
+            (names != NameSyntax::OwlManchester || StandardName::is(iri));
         let grammar = names.local_grammar()?;
         let is_name = grammar.validate(split.local()).is_ok();
         (!is_standard && is_name).then_some(split)
     }
 
     /// Whether a document can declare the prefix of `binding`. Turtle allows
-    /// a few that XML does not. OWL 2 gives some prefixes their namespace.
+    /// a few that XML does not. OWL 2 gives some prefixes their namespace, and
+    /// that namespace has no other prefix.
     fn accepts(names: NameSyntax, binding: &PrefixBinding) -> bool {
         let label = binding.label();
         names.accepts_prefix(label) &&
             StandardPrefix::of(names).iter().all(|it| {
-                it.label() != label.as_str() ||
-                    it.namespace() == binding.namespace().as_str()
+                (it.label() == label.as_str()) ==
+                    (it.namespace() == binding.namespace().as_str())
             })
     }
 

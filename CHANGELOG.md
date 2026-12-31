@@ -65,9 +65,16 @@
   it fits. Relative IRIs become full ones. If programs disagree about what such an IRI means, graphfmt
   leaves the file alone and shows both. Rules (SWRL) are refused for now. The language server and VS
   Code know `.owx` too. See [OWL/XML](https://ekgf.org/graphfmt/owl-xml/).
+- **Ontologies in OWL Manchester syntax.** `graphfmt shop.omn` gives each class, property and
+  individual one frame, in the same order as OWL functional syntax, with each statement on a line of
+  its own. A property that has no frame in the file is an error, because it can be an object or a data
+  property. If other names have no frame, graphfmt warns that some versions of Protégé do not open the
+  file. Rules (SWRL), and forms that the standard does not have, are refused for now. The language
+  server and VS Code know `.omn` too. See
+  [OWL Manchester syntax](https://ekgf.org/graphfmt/owl-manchester/).
 - **`.owl` files in every format that graphfmt knows for them.** `graphfmt shop.owl` looks at how the
-  file starts, and takes it for RDF/XML, OWL/XML, OWL functional syntax or Turtle. The file keeps its
-  format. RDF/XML in a file that ends in `.owx` is formatted as RDF/XML, with a note.
+  file starts, and takes it for RDF/XML, OWL/XML, OWL functional syntax, OWL Manchester syntax or
+  Turtle. The file keeps its format. RDF/XML in a file that ends in `.owx` is formatted as RDF/XML, with a note.
   See [which syntax](https://ekgf.org/graphfmt/usage/#owl-files).
 - **Get the graph of a web page.** `graphfmt shop.html --output shop.ttl` writes the RDFa of
   an HTML or XHTML page as Turtle, or in every other format. The page stays as it is. `--base` tells the

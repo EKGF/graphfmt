@@ -48,6 +48,12 @@ pub enum Syntax {
     /// library has no function for it.
     #[value(name = "owl-xml", alias = "owx")]
     OwlXml,
+    /// The Manchester syntax of OWL 2. graphfmt cannot convert it yet.
+    ///
+    /// For now, only the command and the language server format it: this
+    /// library has no function for it.
+    #[value(name = "owl-manchester", alias = "omn")]
+    OwlManchester,
     /// The RDFa in a web page. graphfmt can read it, but not write it.
     Html,
     /// The RDFa in a web page that is XML. graphfmt can read it, but not write
@@ -60,8 +66,8 @@ impl Syntax {
     /// case: `.ttl` for Turtle, `.rdf`, `.owl` and `.xml` for RDF/XML, `.trig`
     /// for TriG, `.nt` for N-Triples, `.nq` for N-Quads, `.n3` for
     /// Notation3, `.jsonld` and `.json` for JSON-LD, `.ofn` for the functional
-    /// syntax of OWL, `.owx` for OWL/XML, `.html` and `.htm` for HTML, and
-    /// `.xhtml` for XHTML.
+    /// syntax of OWL, `.owx` for OWL/XML, `.omn` for the Manchester syntax of
+    /// OWL, `.html` and `.htm` for HTML, and `.xhtml` for XHTML.
     ///
     /// An `.owl` file can also be in another format, and an `.owx` file can be
     /// RDF/XML. The command and the language server look at the content too.
@@ -97,23 +103,21 @@ impl Syntax {
             });
         }
         match opening.format() {
-            Ok(format) => Self::of_owl(format),
+            Ok(format) => Ok(Self::of_owl(format)),
             Err(Unclear::Utf16(format)) => {
-                Err(ContentError::Utf16(Self::of_owl(format)?))
+                Err(ContentError::Utf16(Self::of_owl(format)))
             },
             Err(Unclear::Unknown) => Err(ContentError::Unknown),
         }
     }
 
-    const fn of_owl(format: OwlFormat) -> Result<Self, ContentError> {
+    const fn of_owl(format: OwlFormat) -> Self {
         match format {
-            OwlFormat::RdfXml => Ok(Self::RdfXml),
-            OwlFormat::Functional => Ok(Self::OwlFunctional),
-            OwlFormat::Turtle => Ok(Self::Turtle),
-            OwlFormat::OwlXml => Ok(Self::OwlXml),
-            OwlFormat::Manchester => {
-                Err(ContentError::Planned("OWL Manchester syntax"))
-            },
+            OwlFormat::RdfXml => Self::RdfXml,
+            OwlFormat::Functional => Self::OwlFunctional,
+            OwlFormat::Turtle => Self::Turtle,
+            OwlFormat::OwlXml => Self::OwlXml,
+            OwlFormat::Manchester => Self::OwlManchester,
         }
     }
 
@@ -161,6 +165,7 @@ mod tests {
             ("a.json", Some(Syntax::JsonLd), false),
             ("a.ofn", Some(Syntax::OwlFunctional), true),
             ("a.owx", Some(Syntax::OwlXml), true),
+            ("a.omn", Some(Syntax::OwlManchester), true),
             ("a.html", Some(Syntax::Html), false),
             ("a.HTM", Some(Syntax::Html), false),
             ("a.xhtml", Some(Syntax::Xhtml), false),

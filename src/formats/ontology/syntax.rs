@@ -29,6 +29,14 @@ pub(crate) trait OntologySyntax {
     /// The prefixes that every document has without declaring them.
     const STANDARD: &'static [StandardPrefix];
 
+    /// Whether the axioms about a name are in frames, and the start of a frame
+    /// declares its name.
+    const HAS_FRAMES: bool = false;
+    /// Whether [`Self::look_ahead`] has to read a document first.
+    const LOOKS_AHEAD: bool = false;
+
+    /// What the reader has to know of the whole document before it starts.
+    type Ahead: Default + Send;
     type Generated: GeneratedComments;
     type Reader<R: AsyncRead + Unpin + Send>: OntologyReader;
     type Writer<W: AsyncWrite + Unpin + Send>: OntologyWriter;
@@ -36,13 +44,22 @@ pub(crate) trait OntologySyntax {
     /// Read `source`. Anonymous individuals have the scope that the ordering
     /// stage gives them, so that a new document can be compared with what was
     /// written. Relative IRIs are resolved against `base`, if the syntax has
-    /// any.
+    /// any. `ahead` is what [`Self::look_ahead`] found.
     fn reader<R: AsyncRead + Unpin + Send>(
         source: R,
         budget: &FormatBudget,
         base: Option<&DocumentBase>,
         keeps_comments: bool,
+        ahead: Self::Ahead,
     ) -> Self::Reader<R>;
+
+    /// Read all of `source` for what the reader has to know.
+    fn look_ahead<R: AsyncRead + Unpin + Send>(
+        _source: R,
+        _budget: &FormatBudget,
+    ) -> impl Future<Output = Result<Self::Ahead, FormatError>> + Send {
+        async { Ok(Self::Ahead::default()) }
+    }
 
     fn writer<W: AsyncWrite + Unpin + Send>(
         sink: W,

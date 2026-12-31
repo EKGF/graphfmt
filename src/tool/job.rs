@@ -20,6 +20,7 @@ use {
         formats::{
             functional::FunctionalFormatter,
             jsonld::JsonLdFormatter,
+            manchester::ManchesterFormatter,
             n3::{N3Formatter, N3Options},
             ontology::OntologyOptions,
             owl_xml::OwlXmlFormatter,
@@ -56,6 +57,8 @@ pub(crate) enum Layout {
     Functional(OntologyOptions),
     /// OWL/XML, with the axioms in canonical order.
     OwlXml(OntologyOptions),
+    /// The Manchester syntax of OWL, with the axioms in canonical order.
+    Manchester(OntologyOptions),
 }
 
 /// What a person should look at, although the document could be formatted.
@@ -84,6 +87,7 @@ pub(crate) struct Formatters {
     json_ld:              JsonLdFormatter,
     functional:           FunctionalFormatter,
     owl_xml:              OwlXmlFormatter,
+    manchester:           ManchesterFormatter,
 }
 
 impl Formatters {
@@ -106,6 +110,11 @@ impl Formatters {
                 budget,
             ),
             owl_xml:    OwlXmlFormatter::new(
+                sorter.clone(),
+                scratch.clone(),
+                budget,
+            ),
+            manchester: ManchesterFormatter::new(
                 sorter.clone(),
                 scratch.clone(),
                 budget,
@@ -140,6 +149,9 @@ impl Formatters {
         }
         if syntax == Syntax::OwlXml {
             return self.owl_xml.check(source, comments, directed).await;
+        }
+        if syntax == Syntax::OwlManchester {
+            return self.manchester.check(source, comments, directed).await;
         }
         let source = (source, length);
         self.canonical
@@ -198,6 +210,7 @@ impl Layout {
             Self::JsonLd { .. } => Syntax::JsonLd,
             Self::Functional(_) => Syntax::OwlFunctional,
             Self::OwlXml(_) => Syntax::OwlXml,
+            Self::Manchester(_) => Syntax::OwlManchester,
         }
     }
 
@@ -206,9 +219,9 @@ impl Layout {
     pub(crate) const fn comments(&self) -> Comments {
         match self {
             Self::Canonical { options, .. } => options.comments,
-            Self::Functional(options) | Self::OwlXml(options) => {
-                options.comments
-            },
+            Self::Functional(options) |
+            Self::OwlXml(options) |
+            Self::Manchester(options) => options.comments,
             Self::N3(N3Options { keeps_comments: true, .. }) => Comments::Keep,
             // JSON-LD has none.
             Self::Fibo | Self::N3(_) | Self::JsonLd { .. } => Comments::Remove,
@@ -221,7 +234,8 @@ impl Layout {
             Self::Fibo |
             Self::N3(_) |
             Self::JsonLd { .. } |
-            Self::Functional(_) => BaseAdvice::None,
+            Self::Functional(_) |
+            Self::Manchester(_) => BaseAdvice::None,
             Self::Canonical { .. } | Self::OwlXml(_) => BaseAdvice::Option,
         }
     }
@@ -249,6 +263,7 @@ impl Layout {
                 };
                 return Ok(match from {
                     Syntax::OwlXml => Self::OwlXml(own),
+                    Syntax::OwlManchester => Self::Manchester(own),
                     _ => Self::Functional(own),
                 });
             }
@@ -321,6 +336,12 @@ impl Layout {
             },
             Self::OwlXml(options) => {
                 let formatter = &formatters.owl_xml;
+                let work =
+                    formatter.format(source, project, options, reporter, sink);
+                return Ok(Findings::of(Box::pin(work).await?));
+            },
+            Self::Manchester(options) => {
+                let formatter = &formatters.manchester;
                 let work =
                     formatter.format(source, project, options, reporter, sink);
                 return Ok(Findings::of(Box::pin(work).await?));

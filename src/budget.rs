@@ -10,6 +10,13 @@ use {
         StructureLimits,
         WriteLimits,
     },
+    owl_manchester_codec::{
+        DocumentLimits,
+        Limits as ManchesterLimits,
+        ManchesterReader,
+        ManchesterWriter,
+        RenderLimits,
+    },
     owl_xml_codec::{
         CharacterEncoding as OwlXmlEncoding,
         Config as OwlXmlConfig,
@@ -305,6 +312,52 @@ impl FormatBudget {
         };
         let (_, depth) = Self::owl_xml_structure();
         OwlXmlWriter::new(sink, limits).with_depth_limit(depth)
+    }
+
+    /// A reader for an ontology in Manchester syntax. Anonymous individuals
+    /// have the scope that the ordering stage gives them.
+    pub(crate) fn manchester_reader<R: AsyncRead + Unpin>(
+        &self,
+        source: R,
+    ) -> ManchesterReader<R> {
+        let limits = DocumentLimits {
+            token_bytes: self.event_bytes,
+            prefixes:    self.name_bytes() / Self::PREFIX_BYTES,
+        };
+        ManchesterReader::new(source, limits)
+            .with_axiom_operand_limit(Self::nonzero(Self::MAX_AXIOM_NODES))
+            .with_annotation_depth_limit(Self::nonzero(
+                ManchesterLimits::MAX_DEPTH,
+            ))
+            .with_event_bytes_limit(Self::nonzero(Self::MAX_AXIOM_BYTES))
+            .with_blank_scope(LabellingStage::scope())
+    }
+
+    /// What a class expression or a data range in Manchester syntax may take.
+    pub(crate) const fn manchester_expressions(&self) -> ManchesterLimits {
+        ManchesterLimits {
+            input_bytes: Self::nonzero(Self::MAX_AXIOM_BYTES),
+            iri_bytes:   self.event_bytes,
+            depth:       ManchesterLimits::MAX_DEPTH,
+        }
+    }
+
+    /// A writer that allows what the reader does.
+    pub(crate) fn manchester_writer<W: AsyncWrite + Unpin>(
+        &self,
+        sink: W,
+    ) -> ManchesterWriter<W> {
+        let limits = RenderLimits {
+            output_bytes: Self::nonzero(Self::MAX_AXIOM_BYTES),
+            iri_bytes:    self.event_bytes,
+            depth:        ManchesterLimits::MAX_DEPTH,
+        };
+        ManchesterWriter::new(sink, limits)
+            .expect("the depth is the largest one that is allowed")
+            .with_annotation_depth_limit(Self::nonzero(
+                ManchesterLimits::MAX_DEPTH,
+            ))
+            .with_blank_scope(LabellingStage::scope())
     }
 
     /// The most parts of an axiom, and how deep they may nest.

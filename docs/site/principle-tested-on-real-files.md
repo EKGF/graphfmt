@@ -40,6 +40,26 @@ that the result is the same every time.
 With `--fibo`, 290 of the 291 files that FIBO's own commit hook formats come out the same
 as FIBO has them, byte for byte. [The FIBO layout](fibo-layout.md) explains the other one.
 
+## Public files in OWL/XML and Manchester syntax
+
+Before we released these two layouts, we ran graphfmt on public files from GitHub. These files are not
+in the tests, because they belong to others.
+
+| | OWL/XML | Manchester syntax |
+| --- | --- | --- |
+| Files | 3,979 | 148 |
+| Formatted | 2,317 | 117 |
+| Left alone, with an error | 1,662 | 31 |
+
+A second run changed none of the formatted files. Of the OWL/XML files that were left alone, 1,142 have
+[relative IRIs that programs read in two ways](owl-xml.md#relative-iris), and 139 have rules. Most of
+the others are not valid. Of the Manchester files, five have rules, two have [a form that the standard
+does not have](owl-manchester.md#what-is-refused), and the others are not valid.
+
+We also opened the files with the OWL API, the library in Protégé and ROBOT, before and after. Every
+Manchester file that it opened before, it opened after. In OWL/XML, it read the same axioms in 2,278
+of 2,284 files; two of the others it could not read before either, and four are small test files.
+
 ## Why
 
 Small examples only show the cases that we thought of. The W3C's files cover the unusual
