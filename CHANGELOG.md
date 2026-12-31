@@ -1,7 +1,6 @@
 # Changelog
 
-## Unreleased
-
+## 0.0.3 (2026-12-31)
 - **Notation3 files, with their rules.** `graphfmt rules.n3` puts a rule such as
   `{ ?p a :Bargain } => { ?p :isPopular true } .` in one layout. The order of the
   statements and all comments stay as you wrote them. `--check` and the language server

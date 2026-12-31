@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "graphfmt"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-fs-io",
  "async-lsp",
