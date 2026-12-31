@@ -1,0 +1,12 @@
+# Flags for every build from this repository. Cargo ignores all of them when the
+# environment has RUSTFLAGS, even an empty one: do not set it in a workflow.
+
+# The executable then needs no Visual C++ runtime on the user's computer.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# What is sorted on disk is encrypted. The crate that looks for the AES
+# instructions of the processor cannot do so on Windows for ARM, and would always
+# take the slow way without them. `aes` includes PMULL, for the authentication.
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+aes"]

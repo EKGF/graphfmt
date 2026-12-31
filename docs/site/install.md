@@ -108,6 +108,10 @@ minutes:
 cargo install graphfmt --locked
 ```
 
+On Windows for ARM64, set the environment variable `RUSTFLAGS` to
+`-C target-feature=+aes,+crt-static` first, as for the executables above. Without it,
+large files take more time.
+
 ## Supported platforms
 
 | System | CPU | ZIP | Requirement |
@@ -116,7 +120,7 @@ cargo install graphfmt --locked
 | Linux | ARM64 | `graphfmt-aarch64-unknown-linux-gnu.zip` | glibc 2.28 or newer |
 | macOS | Apple silicon | `graphfmt-aarch64-apple-darwin.zip` | macOS 11 or newer |
 | Windows | x64 | `graphfmt-x86_64-pc-windows-msvc.zip` | |
-| Windows | ARM64 | `graphfmt-aarch64-pc-windows-msvc.zip` | |
+| Windows | ARM64 | `graphfmt-aarch64-pc-windows-msvc.zip` | a processor with the AES instructions |
 
 The packages for Python, npm and cargo-binstall support the same systems. The Python
 package needs Python 3.10 or newer. On another system, such as a Mac with an Intel

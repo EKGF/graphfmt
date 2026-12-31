@@ -144,7 +144,6 @@ jobs:
       }')[matrix.target] }}
     env: &wheel-env
       MACOSX_DEPLOYMENT_TARGET: "11.0"
-      RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
     steps: &wheel-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -165,6 +164,7 @@ jobs:
           if [[ -x .smoke/bin/python ]]; then py=.smoke/bin/python; bin=.smoke/bin; else py=.smoke/Scripts/python.exe; bin=.smoke/Scripts; fi
           "$py" -m pip install --no-index --find-links dist graphfmt || exit $?
           python packaging/smoke_format.py "$PWD/$bin/graphfmt" || exit $?
+          python packaging/smoke_sort.py "$PWD/$bin/graphfmt" || exit $?
       - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.target }}
