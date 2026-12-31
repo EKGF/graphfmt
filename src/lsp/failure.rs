@@ -6,8 +6,8 @@ use {
         DocumentBaseError,
         FormatError,
         ProjectError,
-        RelativeIris,
         Syntax,
+        relative_iris::ChoiceAdvice,
     },
     async_fs_io::FsError,
     async_lsp::{ErrorCode, ResponseError},
@@ -131,7 +131,10 @@ impl Failure {
     ) -> String {
         error
             .base_advice(syntax)
-            .or_else(|| error.choice_advice(RelativeIris::SETTING))
+            .or_else(|| {
+                let advice = error.choice_advice(ChoiceAdvice::EDITOR);
+                advice.map(str::to_owned)
+            })
             .unwrap_or_default()
     }
 

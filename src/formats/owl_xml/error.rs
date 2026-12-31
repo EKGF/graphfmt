@@ -9,10 +9,12 @@ use {
 /// The element of a rule in SWRL, which is no axiom of OWL 2.
 const RULE: &str = "DLSafeRule";
 
-/// Why the source could not be read, and where.
+/// Why the source could not be read, and where. `is_by_comment` tells whether
+/// the comment of the OWL API decided what relative IRIs mean.
 pub(super) fn unreadable(
     error: Error,
     position: Option<DocumentPosition>,
+    is_by_comment: bool,
 ) -> FormatError {
     match (error, position) {
         (Error::UnsupportedElement { name, .. }, Some(position))
@@ -22,8 +24,17 @@ pub(super) fn unreadable(
         },
         // The file does not tell which of the two its author has in mind.
         (Error::IriReadings(readings), _) => FormatError::TwoReadings(readings),
-        (Error::InvalidOwlApiIri(readings), _) => {
-            FormatError::NoReading(readings)
+        (
+            error @ (Error::InvalidOwlApiIri(_) |
+            Error::TwoBases(_) |
+            Error::EntityBase { .. }),
+            position,
+        ) => {
+            FormatError::NoReading {
+                error: Box::new(error),
+                position,
+                is_by_comment,
+            }
         },
         // The place of the wrong byte itself. A text can start long before.
         (
@@ -40,6 +51,21 @@ pub(super) fn unreadable(
         (error, position) => {
             FormatError::Read { error: error.into(), position }
         },
+    }
+}
+
+/// What is wrong with a relative IRI that has no clear meaning for the OWL API.
+pub(crate) fn no_reading(error: &Error) -> String {
+    match error {
+        Error::InvalidOwlApiIri(readings) => {
+            format!(
+                "\"{}\" is <{}> in Protégé, ROBOT and other programs with the \
+                 OWL API, and that is not a valid IRI, so the file stays as \
+                 it is; correct xml:base or the IRI",
+                readings.written, readings.owl_api
+            )
+        },
+        _ => error.to_string(),
     }
 }
 
@@ -63,8 +89,6 @@ pub(crate) const fn exit_code(error: &Error) -> ExitCode {
         Error::CommentLimit { .. } |
         Error::BlankNodeScopeLimit { .. } |
         Error::Prefix(PrefixDeclarationError::Limit { .. }) => ExitCode::Budget,
-        // The document is valid, and says other things to other programs.
-        Error::TwoBases(_) | Error::EntityBase { .. } => ExitCode::Form,
         _ => ExitCode::Parse,
     }
 }

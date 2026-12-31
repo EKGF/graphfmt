@@ -138,7 +138,6 @@ impl SourceRemark {
             Self::WiderForm { first, .. } |
             Self::HiddenNames { first, .. } |
             Self::UnquotedFacetNumbers { first, .. } |
-
             Self::RelativeIris { first, .. } => Some(*first),
         }
     }

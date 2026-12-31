@@ -126,7 +126,7 @@ address:
 graphfmt reads it as that program does, and tells you:
 
 ```text
-shop.owx:3:14: note: relative IRIs were read as Protégé, ROBOT and other programs with the OWL API read them: "/Teapot" became <http://example.com/shop/Teapot>
+shop.owx:3: note: relative IRIs were read as Protégé, ROBOT and other programs with the OWL API read them: "/Teapot" became <http://example.com/shop/Teapot>
 ```
 
 The new file has full IRIs or names with a prefix. Every program reads those in the same way, so you
@@ -157,8 +157,10 @@ The file then stays as it was.
 - **A relative IRI with two meanings**, if the file does not say which one it has and you do not choose.
 - **A relative IRI that Protégé cannot read**, in a file that is read as the OWL API does. With
   `xml:base="http://example.com/shop#"`, `#Teapot` is `http://example.com/shop##Teapot`, which is not
-  valid. Correct `xml:base` or the IRI. The same holds for relative IRIs under more than one
-  `xml:base`, and for a relative `ontologyIRI`.
+  valid. The same holds for a relative IRI with spaces around it, for a relative `ontologyIRI`, for
+  relative IRIs under more than one `xml:base`, and for a class or property with an `xml:base` of its
+  own. The OWL API does not write such files, but they can come from a change by hand. Correct the file,
+  or read it by the standard with `--relative-iris w3c`.
 - **Rules (SWRL)**, in a `DLSafeRule`. Protégé can add them to an ontology. They are not part of OWL 2,
   and graphfmt does not support them yet.
 - **An `rdf:PlainLiteral` with an `@` and no language**, such as `pl@fr`. It is the text `pl` in French

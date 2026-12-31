@@ -14,18 +14,34 @@ pub enum RelativeIris {
 }
 
 impl RelativeIris {
-    /// The name of the option of the command.
-    pub(crate) const OPTION: &'static str =
-        "--relative-iris owl-api or --relative-iris w3c";
-    /// The name of the setting in editors.
-    #[cfg(feature = "lsp")]
-    pub(crate) const SETTING: &'static str =
-        "the setting graphfmt.relativeIris";
-
     pub(crate) const fn reading(self) -> Reading {
         match self {
             Self::OwlApi => Reading::OwlApi,
             Self::W3c => Reading::W3c,
         }
     }
+}
+
+/// How a person says what relative IRIs mean, for the end of a message.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ChoiceAdvice {
+    /// If nobody knows it.
+    pub(crate) either: &'static str,
+    /// If the comment of the OWL API decided, and that does not work.
+    pub(crate) w3c:    &'static str,
+}
+
+impl ChoiceAdvice {
+    /// On the command line.
+    pub(crate) const COMMAND: Self = Self {
+        either: "; choose with --relative-iris owl-api or --relative-iris w3c",
+        w3c:    "; to read it by the standard, use --relative-iris w3c",
+    };
+    /// In an editor.
+    #[cfg(feature = "lsp")]
+    pub(crate) const EDITOR: Self = Self {
+        either: "; choose with the setting graphfmt.relativeIris",
+        w3c:    "; to read it by the standard, set graphfmt.relativeIris to \
+                 w3c",
+    };
 }
