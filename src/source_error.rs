@@ -10,6 +10,7 @@ use {
             lines,
             manchester,
             n3,
+            owl_json,
             owl_xml,
             rdf_xml,
             rdfa,
@@ -17,6 +18,7 @@ use {
         },
     },
     owl_functional_codec::ReadError as FunctionalReadError,
+    owl_json_codec::ReadError as OwlJsonReadError,
     owl_manchester_codec::ReadError as ManchesterReadError,
     owl_xml_codec::Error as OwlXmlReadError,
     rdf_jsonld_codec::DecodeError as JsonLdReadError,
@@ -55,6 +57,9 @@ pub enum SourceError {
     /// It is not in the Manchester syntax of OWL, or reading failed.
     #[error(transparent)]
     OwlManchester(Box<ManchesterReadError>),
+    /// It is not OWL/JSON, or reading failed.
+    #[error("{}", owl_json::Explained(.0))]
+    OwlJson(#[from] OwlJsonReadError),
     /// The page or its RDFa is not valid, or reading failed.
     #[error(transparent)]
     Rdfa(#[from] RdfaReadError),
@@ -79,7 +84,7 @@ impl From<FunctionalReadError> for SourceError {
 impl SourceError {
     /// The exit code for this failure.
     #[must_use]
-    pub const fn exit_code(&self) -> ExitCode {
+    pub fn exit_code(&self) -> ExitCode {
         match self {
             Self::Turtle(error) => turtle::exit_code(error),
             Self::RdfXml(error) => rdf_xml::exit_code(error),
@@ -89,6 +94,7 @@ impl SourceError {
             Self::OwlFunctional(error) => functional::exit_code(error),
             Self::OwlXml(error) => owl_xml::exit_code(error),
             Self::OwlManchester(error) => manchester::exit_code(error),
+            Self::OwlJson(error) => owl_json::exit_code(error),
             Self::Rdfa(error) => rdfa::exit_code(error),
         }
     }
@@ -106,6 +112,7 @@ impl SourceError {
             Self::Lines(_) |
             Self::N3(_) |
             Self::OwlFunctional(_) |
+            Self::OwlJson(_) |
             Self::OwlManchester(_) => None,
         }
     }

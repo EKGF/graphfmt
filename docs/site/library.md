@@ -90,10 +90,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `FormatError::KeepsShape`. The `ProjectPrefixes` know the local copies of
   [contexts](json-ld.md#contexts-that-are-not-in-the-file). `needs_keyword` refuses JSON that
   does not [look like JSON-LD](json-ld.md#files-that-end-in-json).
-- `Syntax::N3` is refused with `FormatError::NoGraph`, and `Syntax::OwlFunctional`, `Syntax::OwlXml` and
-  `Syntax::OwlManchester` with `FormatError::OnlyFormatted`. For now, only the command and the language server format
+- `Syntax::N3` is refused with `FormatError::NoGraph`, and `Syntax::OwlFunctional`, `Syntax::OwlXml`,
+  `Syntax::OwlManchester` and `Syntax::OwlJson` with `FormatError::OnlyFormatted`. For now, only the command and the language server format
   [Notation3](notation3.md), [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md),
-  [OWL Manchester syntax](owl-manchester.md), and
+  [OWL Manchester syntax](owl-manchester.md), [OWL/JSON](owl-json.md), and
   [JSON-LD](json-ld.md) in its own shape.
 - `base` is the address of the document, for its
   [relative IRIs](usage.md#relative-iris): `Some("https://example.com/file".parse()?)`. A

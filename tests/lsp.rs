@@ -198,6 +198,110 @@ async fn it_agrees_with_the_command_for_rdf_xml() {
     all_agree(root, fibo, &["--fibo"], Units::Utf16).await;
 }
 
+/// Those that can be formatted, and others.
+const ONTOLOGIES: [(&str, &str); 24] = [
+    (
+        "a.ofn",
+        include_str!("fixtures/functional/in/shop.ofn"),
+    ),
+    (
+        "b.ofn",
+        include_str!("fixtures/functional/in/owl_api.ofn"),
+    ),
+    (
+        "c.ofn",
+        "# \u{1F600}\nOntology(<http://e.x/o>\n\
+         SubClassOf(<http://e.x/\u{E9}> <http://e.x/A>) # \u{1F601}\n)",
+    ),
+    (
+        "d.ofn",
+        "Ontology(\nSubClassOf(<http://e.x/A> \u{1F600}))",
+    ),
+    (
+        "e.ofn",
+        "Ontology(\nDLSafeRule(Body() Head())\n)\n",
+    ),
+    ("f.ofn", ""),
+    (
+        "a.owx",
+        include_str!("fixtures/owl_xml/in/shop.owx"),
+    ),
+    (
+        "b.owx",
+        "<!-- \u{1F600} -->\n<Ontology \
+         xmlns='http://www.w3.org/2002/07/owl#'>\n\
+         <Declaration><Class IRI='http://e.x/\u{E9}'/></Declaration> \
+         <!-- \u{1F601} --></Ontology>",
+    ),
+    (
+        "c.owx",
+        "<Ontology xmlns='http://www.w3.org/2002/07/owl#'>\n\
+         <!-- \u{1F600} --><Teapot/></Ontology>",
+    ),
+    (
+        "d.owx",
+        "<Ontology xmlns='http://www.w3.org/2002/07/owl#'>\n\
+         <Declaration><Class IRI='#A'/></Declaration></Ontology>",
+    ),
+    (
+        "e.owx",
+        "<Ontology xmlns='http://www.w3.org/2002/07/owl#' \
+         xml:base='http://e.x/o#'>\n\
+         <Declaration><Class IRI='A'/></Declaration></Ontology>",
+    ),
+    (
+        "f.owx",
+        "<?page a?>\n<Ontology \
+         xmlns='http://www.w3.org/2002/07/owl#'/>",
+    ),
+    (
+        "a.omn",
+        include_str!("fixtures/owl_manchester/in/shop.omn"),
+    ),
+    (
+        "b.omn",
+        "# \u{1F600}\nOntology: <http://e.x/o>\nClass: \
+         <http://e.x/\u{E9}> # \u{1F601}\n    SubClassOf: \
+         <http://e.x/A>\n",
+    ),
+    (
+        "c.omn",
+        "Ontology:\nClass: <http://e.x/A>\n    # \u{1F600}\n    \
+         SubClassOf: \u{1F600}",
+    ),
+    (
+        "d.omn",
+        "Ontology:\nClass: <http://e.x/A>\n    SubClassOf: \
+         <http://e.x/p> some <http://e.x/A>",
+    ),
+    ("e.omn", "Ontology:\nRule: <http://e.x/A>(?x) ->"),
+    ("f.omn", ""),
+    (
+        "a.owj",
+        include_str!("fixtures/owl_json/in/shop.owj"),
+    ),
+    (
+        "b.owjl",
+        "{\"owlJson\":\"1\"}\n\
+         {\"Class\":\"<http://e.x/\u{1F600}>\"}\n\
+         {\"Class\":\"<http://e.x/\u{E9}>\"}\n",
+    ),
+    (
+        "c.owj",
+        "{\"owlJson\": \"1\", \"axioms\": [\n\
+         {\"\u{1F600}\": \"<http://e.x/A>\"}]}",
+    ),
+    (
+        "d.owjl",
+        "{\"owlJson\":\"1\"}\n{\"DLSafeRule\":[]}\n",
+    ),
+    (
+        "e.owjl",
+        "{\"owlJson\":\"1\",\"extensions\":[\"graph\"]}\n",
+    ),
+    ("f.owj", ""),
+];
+
 /// The prefixes, comments, errors and refusals.
 #[tokio::test]
 async fn it_agrees_with_the_command_for_ontologies() {
@@ -217,84 +321,7 @@ async fn it_agrees_with_the_command_for_ontologies() {
         let table = "store http://example.com/shop#\n";
         folder.write(".namespaces", table).await;
         let mut editor = Editor::start(&folder, settings, units).await;
-        for file in [
-            (
-                "a.ofn",
-                include_str!("fixtures/functional/in/shop.ofn"),
-            ),
-            (
-                "b.ofn",
-                include_str!("fixtures/functional/in/owl_api.ofn"),
-            ),
-            (
-                "c.ofn",
-                "# \u{1F600}\nOntology(<http://e.x/o>\n\
-                 SubClassOf(<http://e.x/\u{E9}> <http://e.x/A>) # \u{1F601}\n)",
-            ),
-            (
-                "d.ofn",
-                "Ontology(\nSubClassOf(<http://e.x/A> \u{1F600}))",
-            ),
-            (
-                "e.ofn",
-                "Ontology(\nDLSafeRule(Body() Head())\n)\n",
-            ),
-            ("f.ofn", ""),
-            (
-                "a.owx",
-                include_str!("fixtures/owl_xml/in/shop.owx"),
-            ),
-            (
-                "b.owx",
-                "<!-- \u{1F600} -->\n<Ontology \
-                 xmlns='http://www.w3.org/2002/07/owl#'>\n\
-                 <Declaration><Class IRI='http://e.x/\u{E9}'/></Declaration> \
-                 <!-- \u{1F601} --></Ontology>",
-            ),
-            (
-                "c.owx",
-                "<Ontology xmlns='http://www.w3.org/2002/07/owl#'>\n\
-                 <!-- \u{1F600} --><Teapot/></Ontology>",
-            ),
-            (
-                "d.owx",
-                "<Ontology xmlns='http://www.w3.org/2002/07/owl#'>\n\
-                 <Declaration><Class IRI='#A'/></Declaration></Ontology>",
-            ),
-            (
-                "e.owx",
-                "<Ontology xmlns='http://www.w3.org/2002/07/owl#' \
-                 xml:base='http://e.x/o#'>\n\
-                 <Declaration><Class IRI='A'/></Declaration></Ontology>",
-            ),
-            (
-                "f.owx",
-                "<?page a?>\n<Ontology \
-                 xmlns='http://www.w3.org/2002/07/owl#'/>",
-            ),
-            (
-                "a.omn",
-                include_str!("fixtures/owl_manchester/in/shop.omn"),
-            ),
-            (
-                "b.omn",
-                "# \u{1F600}\nOntology: <http://e.x/o>\nClass: \
-                 <http://e.x/\u{E9}> # \u{1F601}\n    SubClassOf: \
-                 <http://e.x/A>\n",
-            ),
-            (
-                "c.omn",
-                "Ontology:\nClass: <http://e.x/A>\n    # \u{1F600}\n    \
-                 SubClassOf: \u{1F600}",
-            ),
-            (
-                "d.omn",
-                "Ontology:\nClass: <http://e.x/A>\n    SubClassOf: \
-                 <http://e.x/p> some <http://e.x/A>",
-            ),
-            ("e.omn", "Ontology:\nRule: <http://e.x/A>(?x) ->"),
-            ("f.omn", ""),
-        ] {
+        for file in ONTOLOGIES {
             agrees(&mut editor, &folder, file, flags, units).await;
         }
         editor.quit().await;

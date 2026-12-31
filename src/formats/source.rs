@@ -75,9 +75,8 @@ impl<R: AsyncRead + Unpin + Send> Source<R> {
             Syntax::N3 |
             Syntax::OwlFunctional |
             Syntax::OwlXml |
-            Syntax::OwlManchester => {
-                return Err(FormatError::unconvertible(syntax))
-            },
+            Syntax::OwlManchester |
+            Syntax::OwlJson => return Err(FormatError::unconvertible(syntax)),
         })
     }
 

@@ -63,6 +63,7 @@ impl PrefixCollector {
             Syntax::OwlFunctional => NameSyntax::OwlFunctional,
             Syntax::OwlXml => NameSyntax::OwlXml,
             Syntax::OwlManchester => NameSyntax::OwlManchester,
+            Syntax::OwlJson => NameSyntax::OwlJson,
             _ if place == Some(PrefixUse::Elements) => NameSyntax::RdfXml,
             _ => NameSyntax::Turtle,
         };

@@ -75,7 +75,7 @@ impl Failure {
         Ok(Self::Format { error, place, advice })
     }
 
-    pub(super) const fn exit_code(&self) -> ExitCode {
+    pub(super) fn exit_code(&self) -> ExitCode {
         match self {
             Self::Format { error, .. } => error.exit_code(),
             Self::Project(error) => error.exit_code(),

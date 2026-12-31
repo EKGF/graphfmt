@@ -72,8 +72,9 @@ Most of the work is done in libraries of their own. Change them there:
 - [owl-functional-codec](https://github.com/legra-ai/owl-functional-codec) reads and writes OWL
   functional syntax, and [owl-canonical-form](https://github.com/legra-ai/owl-canonical-form)
   decides the order of the axioms. They never become statements;
-- [owl-xml-codec](https://github.com/legra-ai/owl-xml-codec) reads and writes OWL/XML, and
-  [owl-manchester-codec](https://github.com/legra-ai/owl-manchester-codec) OWL Manchester syntax;
+- [owl-xml-codec](https://github.com/legra-ai/owl-xml-codec) reads and writes OWL/XML,
+  [owl-manchester-codec](https://github.com/legra-ai/owl-manchester-codec) OWL Manchester syntax, and
+  [owl-json-codec](https://github.com/legra-ai/owl-json-codec) OWL/JSON;
 - [rdf-rdfa-codec](https://github.com/legra-ai/rdf-rdfa-codec) reads the RDFa in web
   pages;
 - [iri-namespace](https://github.com/legra-ai/iri-namespace) decides where an IRI

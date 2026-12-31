@@ -56,6 +56,7 @@ impl OntologySyntax for OwlXmlSyntax {
     type Ahead = ();
     type Generated = OwlApiSignature;
     type Reader<R: AsyncRead + Unpin + Send> = OwlXmlSource<R>;
+    type Shape = ();
     type Writer<W: AsyncWrite + Unpin + Send> = OwlXmlWriter<W>;
 
     const HAS_HEADER_FIRST: bool = true;
@@ -87,6 +88,7 @@ impl OntologySyntax for OwlXmlSyntax {
     fn writer<W: AsyncWrite + Unpin + Send>(
         sink: W,
         budget: &FormatBudget,
+        (): &(),
     ) -> Self::Writer<W> {
         budget
             .owl_xml_writer(sink)

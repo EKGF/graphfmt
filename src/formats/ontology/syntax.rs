@@ -38,6 +38,9 @@ pub(crate) trait OntologySyntax {
     /// What the reader has to know of the whole document before it starts.
     type Ahead: Default + Send;
     type Generated: GeneratedComments;
+    /// What a document has that is no part of its ontology, and that the new
+    /// one has to have too.
+    type Shape: Default + PartialEq + Send;
     type Reader<R: AsyncRead + Unpin + Send>: OntologyReader;
     type Writer<W: AsyncWrite + Unpin + Send>: OntologyWriter;
 
@@ -61,9 +64,17 @@ pub(crate) trait OntologySyntax {
         async { Ok(Self::Ahead::default()) }
     }
 
+    /// What `reader`, which is at its end, found.
+    fn shape<R: AsyncRead + Unpin + Send>(
+        _reader: &Self::Reader<R>,
+    ) -> Self::Shape {
+        Self::Shape::default()
+    }
+
     fn writer<W: AsyncWrite + Unpin + Send>(
         sink: W,
         budget: &FormatBudget,
+        shape: &Self::Shape,
     ) -> Self::Writer<W>;
 
     /// The error of a document that cannot be read.
@@ -123,4 +134,11 @@ pub(crate) trait GeneratedComments: Default + Send {
 
     /// Those that were left out.
     fn left_out(&self) -> LeftOutComments;
+}
+
+/// For a syntax without such comments.
+impl GeneratedComments for () {
+    fn sift(&mut self, _comments: &mut Vec<Comment>) {}
+
+    fn left_out(&self) -> LeftOutComments { LeftOutComments::NONE }
 }

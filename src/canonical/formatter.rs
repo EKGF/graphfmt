@@ -28,6 +28,7 @@ use {
             functional::FunctionalFormatter,
             jsonld::JsonLdFormatter,
             manchester::ManchesterFormatter,
+            owl_json::OwlJsonFormatter,
             owl_xml::OwlXmlFormatter,
         },
         notes::NoteTaker,
@@ -276,6 +277,12 @@ impl CanonicalFormatter {
         if syntax == Syntax::OwlManchester {
             let (sorter, scratch) = (self.sorter.clone(), self.scratch.clone());
             return ManchesterFormatter::new(sorter, scratch, self.budget)
+                .survey(source, name, project, survey)
+                .await;
+        }
+        if syntax == Syntax::OwlJson {
+            let (sorter, scratch) = (self.sorter.clone(), self.scratch.clone());
+            return OwlJsonFormatter::new(sorter, scratch, self.budget)
                 .survey(source, name, project, survey)
                 .await;
         }

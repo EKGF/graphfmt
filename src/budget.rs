@@ -10,6 +10,13 @@ use {
         StructureLimits,
         WriteLimits,
     },
+    owl_json_codec::{
+        GraphHandling,
+        Limits as OwlJsonLimits,
+        NestingDepth,
+        OwlJsonReader,
+        ReadOptions as OwlJsonReadOptions,
+    },
     owl_manchester_codec::{
         DocumentLimits,
         Limits as ManchesterLimits,
@@ -72,6 +79,9 @@ impl FormatBudget {
     /// How deep elements may nest in the source. The output never nests
     /// deeper than this for blank nodes within the ordering limits.
     const MAX_ELEMENT_DEPTH: usize = 8 * OrderingLimits::MAX_DEPTH;
+    /// The longest header or axiom in OWL/JSON. Its reader keeps the text of
+    /// one of them in memory.
+    const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
     /// The longest web page. Its reader has no smaller limit for the parts of
     /// it that can wait in memory.
     const MAX_PAGE_BYTES: usize = 64 * 1024 * 1024;
@@ -358,6 +368,27 @@ impl FormatBudget {
                 ManchesterLimits::MAX_DEPTH,
             ))
             .with_blank_scope(LabellingStage::scope())
+    }
+
+    /// A reader for an ontology in OWL/JSON. Anonymous individuals have the
+    /// scope that the ordering stage gives them. Named graphs are refused,
+    /// because no part of an ontology says in which graph it is.
+    pub(crate) fn owl_json_reader<R: AsyncRead + Unpin>(
+        &self,
+        source: R,
+    ) -> OwlJsonReader<R> {
+        let limits = OwlJsonLimits {
+            line_bytes: Self::nonzero(Self::MAX_LINE_BYTES),
+            nesting_depth: NestingDepth::MAX,
+            operands: Self::nonzero(Self::MAX_AXIOM_NODES),
+            prefixes: self.name_bytes() / Self::PREFIX_BYTES,
+            expanded_bytes: Self::nonzero(Self::MAX_AXIOM_BYTES),
+            ..OwlJsonLimits::default()
+        };
+        let options = OwlJsonReadOptions::default()
+            .with_graphs(GraphHandling::Reject)
+            .with_limits(limits);
+        OwlJsonReader::new(source, LabellingStage::scope(), options)
     }
 
     /// The most parts of an axiom, and how deep they may nest.

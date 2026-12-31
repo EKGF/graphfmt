@@ -30,8 +30,8 @@ const SECTION = 'graphfmt';
 const INSTALL_PAGE = 'https://ekgf.org/graphfmt/install/';
 
 /**
- * RDF/XML and OWL/XML by the name of the file, because most XML is neither. JSON-LD also by its name, for people
- * who told VS Code that it is JSON. OWL functional and Manchester syntax also by their names, because
+ * RDF/XML and OWL/XML by the name of the file, because most XML is neither. JSON-LD and OWL/JSON also by their names, for
+ * people who told VS Code that it is JSON. OWL functional and Manchester syntax also by their names, because
  * extensions do not agree on their languages. The others by their language.
  */
 const DOCUMENTS: DocumentFilter[] = [
@@ -51,7 +51,9 @@ const DOCUMENTS: DocumentFilter[] = [
   { scheme: 'untitled', language: 'owl-functional' },
   { scheme: 'file', language: 'owl-manchester' },
   { scheme: 'untitled', language: 'owl-manchester' },
-  { scheme: 'file', pattern: '**/*.{rdf,owl,ofn,owx,omn,jsonld}' },
+  { scheme: 'file', language: 'owl-json' },
+  { scheme: 'untitled', language: 'owl-json' },
+  { scheme: 'file', pattern: '**/*.{rdf,owl,ofn,owx,omn,owj,owjl,jsonld}' },
 ];
 
 /** Runs `graphfmt lsp` from the first graph file that is opened. */

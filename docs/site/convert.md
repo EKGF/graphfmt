@@ -24,8 +24,8 @@ Every format that graphfmt writes can become every other one. The new file is in
 [the canonical layout](canonical-layout.md), so formatting it again changes nothing.
 
 [Notation3](notation3.md) files are formatted but not converted, because the other formats
-cannot say what a rule says. [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
-[OWL Manchester syntax](owl-manchester.md) files are not converted yet.
+cannot say what a rule says. [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md),
+[OWL Manchester syntax](owl-manchester.md) and [OWL/JSON](owl-json.md) files are not converted yet.
 
 [JSON-LD](json-ld.md) files can become every other format, and every other format can [become
 JSON-LD](json-ld.md#make-json-ld). JSON-LD has a layout of its own.

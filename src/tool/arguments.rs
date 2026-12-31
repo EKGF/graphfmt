@@ -53,10 +53,10 @@ pub struct Arguments {
     /// `.ttl` is Turtle, `.trig` is TriG, `.nt` is N-Triples, `.nq` is
     /// N-Quads, `.n3` is Notation3, `.jsonld` and `.json` are JSON-LD,
     /// `.ofn` is OWL functional syntax, `.owx` is OWL/XML, `.omn` is OWL
-    /// Manchester syntax, `.rdf` and `.xml` are RDF/XML, and `.html`, `.htm`
-    /// and `.xhtml` are web pages with RDFa. An `.owl` file is RDF/XML,
-    /// OWL/XML, OWL functional syntax, OWL Manchester syntax or Turtle, by how
-    /// it starts
+    /// Manchester syntax, `.owj` and `.owjl` are OWL/JSON, `.rdf` and `.xml`
+    /// are RDF/XML, and `.html`, `.htm` and `.xhtml` are web pages with RDFa.
+    /// An `.owl` file is RDF/XML, OWL/XML, OWL functional syntax, OWL
+    /// Manchester syntax or Turtle, by how it starts
     #[arg(long, value_name = "SYNTAX", conflicts_with = "fibo")]
     pub syntax:            Option<Syntax>,
     /// Write the result to this file, or with `-` to standard output, and
@@ -70,8 +70,8 @@ pub struct Arguments {
     /// The address of the file that is read, such as
     /// `https://example.com/file`. Relative IRIs become full ones with it. A
     /// base in the file wins. Not for Notation3 and JSON-LD, which keep
-    /// relative IRIs, nor for N-Triples, N-Quads,
-    /// OWL functional syntax and OWL Manchester syntax, which have none
+    /// relative IRIs, nor for N-Triples, N-Quads, OWL functional syntax, OWL
+    /// Manchester syntax and OWL/JSON, which have none
     #[arg(long, value_name = "IRI", conflicts_with = "fibo")]
     pub base:              Option<DocumentBase>,
     /// Keep every comment as a comment. Without this option a remark above a

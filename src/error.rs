@@ -11,11 +11,18 @@ use {
         Syntax,
         VersionedPart,
         WiderForm,
-        formats::{ContextError, UnmappedNames, manchester, ontology},
+        formats::{
+            ContextError,
+            UnmappedNames,
+            manchester,
+            ontology,
+            owl_json,
+        },
     },
     async_fs_io::FsError,
     owl_canonical_form::OrderingError as AxiomOrderingError,
     owl_functional_codec::WriteError as FunctionalWriteError,
+    owl_json_codec::WriteError as OwlJsonWriteError,
     owl_manchester_codec::WriteError as ManchesterWriteError,
     owl_xml_codec::{IriReadings, WriteError as OwlXmlWriteError},
     rdf_canonical_form::OrderingError,
@@ -70,6 +77,9 @@ pub enum FormatError {
     /// The Manchester syntax of OWL cannot say what the ontology says.
     #[error(transparent)]
     OwlManchester(Box<ManchesterWriteError>),
+    /// OWL/JSON cannot say what the ontology says.
+    #[error(transparent)]
+    OwlJson(#[from] OwlJsonWriteError),
     /// A property in Manchester syntax without a frame.
     #[error(
         "{property} is not declared in this file, so it is not clear whether \
@@ -119,6 +129,15 @@ pub enum FormatError {
     #[error("rules (SWRL) are not supported yet, so the file stays as it is")]
     Rule {
         /// Where the first one starts.
+        position: DocumentPosition,
+    },
+    /// OWL/JSON with axioms in named graphs, which OWL 2 does not have.
+    #[error(
+        "axioms in named graphs are not supported yet, so the file stays as \
+         it is"
+    )]
+    OntologyGraphs {
+        /// Where the document says that it has them.
         position: DocumentPosition,
     },
     /// RDF/XML has a part of RDF 1.2, and does not say that it is RDF 1.2.
@@ -366,6 +385,7 @@ impl FormatError {
             Self::UndeclaredProperty { position, .. } |
             Self::PropertyOfTwoKinds { position, .. } |
             Self::WiderForm { position, .. } |
+            Self::OntologyGraphs { position } |
             Self::Rule { position } => Some(*position),
             Self::Content(_) => Some(DocumentPosition::START),
             _ => None,
@@ -387,7 +407,7 @@ impl FormatError {
 
     /// The exit code for this failure.
     #[must_use]
-    pub const fn exit_code(&self) -> ExitCode {
+    pub fn exit_code(&self) -> ExitCode {
         match self {
             Self::Read { error, .. } => error.exit_code(),
             Self::Context { error, .. } => error.exit_code(),
@@ -399,6 +419,7 @@ impl FormatError {
             Self::Content(_) => ExitCode::Parse,
             Self::AxiomOrder(error) => ontology::exit_code(error),
             Self::OwlManchester(error) => manchester::write_exit_code(error),
+            Self::OwlJson(error) => owl_json::write_exit_code(error),
             Self::ReadOnly(_) |
             Self::NoGraph(_) |
             Self::OnlyFormatted(_) |
@@ -425,6 +446,7 @@ impl FormatError {
             Self::OwlXml(_) |
             Self::TwoReadings(_) |
             Self::Rule { .. } |
+            Self::OntologyGraphs { .. } |
             Self::NeedsVersion { .. } |
             Self::WiderForm { .. } |
             Self::JsonLd(_) |

@@ -78,7 +78,7 @@ struct Names {
 }
 
 /// A document whose axioms are in their new order.
-struct Arranged {
+struct Arranged<T> {
     declarations: Declarations,
     chosen:       ChosenPrefixes,
     ontology:     OrderedOntology,
@@ -92,6 +92,7 @@ struct Arranged {
     directed:     DirectedComments,
     // bounded: one for each kind.
     remarks:      Vec<SourceRemark>,
+    shape:        T,
 }
 
 /// What was written to a store.
@@ -167,7 +168,11 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
                 return Err(FormatError::LostComments { read, written });
             }
         }
-        if self.sum_up(&mut result).await? != printed.digest.finish() {
+        let summary = self
+            .sum_up(&mut result)
+            .await
+            .map_err(FormatError::without_position)?;
+        if summary != (printed.digest.finish(), arranged.shape) {
             return Err(FormatError::Changed { position: None });
         }
         reporter
@@ -298,7 +303,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         source: impl AsyncRead + Unpin + Send,
         project: &ProjectPrefixes,
         options: OntologyOptions,
-    ) -> Result<Arranged, FormatError> {
+    ) -> Result<Arranged<S::Shape>, FormatError> {
         let OntologyOptions { base, comments, precedence } = options;
         let keeps_comments = comments != Comments::Remove;
         let limit = self.budget.comment_bytes().get();
@@ -382,6 +387,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
             generated: generated.left_out(),
             directed,
             remarks,
+            shape: S::shape(intake.reader()),
         })
     }
 
@@ -436,19 +442,20 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
     /// Write the document to a store.
     async fn print(
         &self,
-        arranged: &mut Arranged,
+        arranged: &mut Arranged<S::Shape>,
     ) -> Result<(Store, Written), FormatError> {
         let none = Declarations::new(0, S::STANDARD);
         let declarations = std::mem::replace(&mut arranged.declarations, none);
         let (mut text, rest) = tokio::io::duplex(Self::TEXT_BYTES);
         let above_end = std::mem::take(&mut arranged.above_end);
         let around_end = (above_end, arranged.below.as_slice());
+        let shape = &arranged.shape;
         let mut frames = Frames::new(&mut arranged.ontology, S::HAS_FRAMES);
         // The printer drops its end when it is done or fails.
         let printing = async {
             let opening = S::OPENING.as_bytes();
             text.write_all(opening).await.map_err(FormatError::Write)?;
-            let writer = S::writer(text, &self.budget);
+            let writer = S::writer(text, &self.budget, shape);
             Printer::new(writer, self.digest())
                 .print(
                     declarations,
@@ -471,11 +478,12 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
 
     fn digest(&self) -> Digest { Digest::new(self.limits, S::HAS_FRAMES) }
 
-    /// Read the new document, and sum up what it has.
+    /// Read the new document, and sum up what it has. Its shape is not in the
+    /// digest, which has only parts.
     async fn sum_up(
         &self,
         document: &mut Store,
-    ) -> Result<blake3::Hash, FormatError> {
+    ) -> Result<(blake3::Hash, S::Shape), FormatError> {
         let ahead = if S::LOOKS_AHEAD {
             S::look_ahead(document.read().await?, &self.budget).await?
         } else {
@@ -493,7 +501,7 @@ impl<S: OntologySyntax> OntologyFormatter<S> {
         for comment in intake.take_end() {
             digest.comment(&comment);
         }
-        Ok(digest.finish())
+        Ok((digest.finish(), S::shape(intake.reader())))
     }
 
     /// Find the first error for which [`Self::format`] refuses the document in

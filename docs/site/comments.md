@@ -123,7 +123,8 @@ If in doubt, graphfmt keeps the comment, [with what it belongs
 to](canonical-layout.md#comments).
 
 In [Notation3](notation3.md), [OWL functional syntax](owl-functional.md), [OWL/XML](owl-xml.md) and
-[OWL Manchester syntax](owl-manchester.md) files, all comments stay comments.
+[OWL Manchester syntax](owl-manchester.md) files, all comments stay comments. [JSON-LD](json-ld.md) and
+[OWL/JSON](owl-json.md) files have none.
 
 ## In your hands
 
