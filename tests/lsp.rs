@@ -1119,6 +1119,36 @@ async fn a_text_that_is_too_long_is_not_kept() {
     editor.quit().await;
 }
 
+/// The limit is that of the command, and the message says the same.
+#[tokio::test]
+async fn namespaces_that_are_too_long_are_refused() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let long = "n".repeat(64 * 1024);
+    let mut text = String::new();
+    for number in 0..260 {
+        writeln!(
+            text,
+            "@prefix p{number}: <http://e.x/{number}/{long}/> ."
+        )
+        .unwrap();
+    }
+    for (name, language) in [("a.ttl", "turtle"), ("a.trig", "trig")] {
+        let uri = uri(&folder, name);
+        editor.open(&uri, language, &text).await;
+        let error = editor.format(&uri).await.unwrap_err();
+        assert_eq!(error["code"], -32803);
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.starts_with("line 256, column "),
+            "{message}"
+        );
+        let reason = "namespaces exceed 16777216 bytes together";
+        assert!(message.contains(reason), "{message}");
+    }
+    editor.quit().await;
+}
+
 #[tokio::test]
 async fn no_errors_are_sent_after_shutdown() {
     let folder = Folder::new().await;

@@ -190,7 +190,8 @@ impl FormatBudget {
         let version = RdfVersion::V12;
         let reader =
             TurtleReader::new(source, syntax, version, Self::scope(), limits)
-                .with_nesting_limit(Self::MAX_ELEMENT_DEPTH);
+                .with_nesting_limit(Self::MAX_ELEMENT_DEPTH)
+                .with_namespace_limit(self.name_bytes());
         match length {
             Some(length) => {
                 let length = rdf_turtle_codec::LengthHint::new(length);
