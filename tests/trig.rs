@@ -200,6 +200,19 @@ async fn a_message_has_the_name_that_the_document_has() {
             "a.trig: error: the document has the graph _:x, and Turtle has no \
              named graphs\n",
         ),
+        // The reader itself calls the first `[]` so.
+        (
+            "_:_-0 { <urn:a> <urn:b> 1 }",
+            "a.ttl",
+            "a.trig: error: the document has the graph _:_-0, and Turtle has \
+             no named graphs\n",
+        ),
+        (
+            "_:_-0 { }",
+            "a.nq",
+            "a.trig: error: the graph _:_-0 has no statements, and N-Quads \
+             cannot say that a graph is empty\n",
+        ),
         (
             "[] { }",
             "a.nq",
@@ -229,6 +242,22 @@ async fn a_message_has_the_name_that_the_document_has() {
         let ran = folder.run(&["a.trig", "-o", output], "").await;
         assert_eq!(ran.code, ExitCode::Form as i32, "{text}");
         assert_eq!(ran.errors, expected, "{text}");
+    }
+}
+
+/// The readers of other formats call a node without a name `_:_-0`, but in
+/// N-Quads that is a name like any other.
+#[tokio::test]
+async fn a_message_has_the_label_that_n_quads_has() {
+    let folder = Folder::new().await;
+    folder.write(".git", "").await;
+    for label in ["_:x", "_:_-0", "_:_-d_-0"] {
+        let text = format!("<urn:a> <urn:b> <urn:c> {label} .\n");
+        folder.write("a.nq", &text).await;
+        let ran = folder.run(&["a.nq", "-o", "a.ttl"], "").await;
+        assert_eq!(ran.code, ExitCode::Form as i32, "{ran:?}");
+        let expected = format!("the document has the graph {label}, and");
+        assert!(ran.errors.contains(&expected), "{ran:?}");
     }
 }
 

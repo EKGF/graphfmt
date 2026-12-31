@@ -339,16 +339,9 @@ impl FormatError {
             Self::KeepsShape(_) |
             Self::UnusedBase(_) => ExitCode::Usage,
             Self::Order(error) if error.is_budget() => ExitCode::Budget,
-            Self::Order(OrderingError::Sort(
-                SorterError::Io(_) |
-                SorterError::Encode(_) |
-                SorterError::Decode(_) |
-                SorterError::SessionFailed |
-                SorterError::ReplaySourceFailed |
-                SorterError::ReplayInUse |
-                SorterError::Worker(_) |
-                SorterError::Gone,
-            )) |
+            // Without the ones that are about the budget, all are about its
+            // temporary files.
+            Self::Order(OrderingError::Sort(_)) |
             Self::Scratch(_) |
             Self::Write(_) => ExitCode::Io,
             Self::Fibo(RdfXmlDocumentError::Namespaces { .. }) |
@@ -374,6 +367,36 @@ impl FormatError {
             Self::Changed { .. } |
             Self::UnmappedNames { .. } |
             Self::Omissions { .. } => ExitCode::Form,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ExitCode, FormatError, SorterError};
+
+    /// A new kind of error may not become one about the document.
+    #[test]
+    fn an_error_of_the_sort_is_about_its_files_or_the_budget() {
+        let reserve = SorterError::DiskReserve {
+            requested: 3,
+            available: 2,
+            reserve:   1,
+        };
+        for (error, code) in [
+            (
+                SorterError::FileChanged("run".into()),
+                ExitCode::Io,
+            ),
+            (
+                SorterError::NoRandomKey("none".to_owned()),
+                ExitCode::Io,
+            ),
+            (reserve, ExitCode::Io),
+            (SorterError::SessionFailed, ExitCode::Io),
+            (SorterError::RunLimit, ExitCode::Budget),
+        ] {
+            assert_eq!(FormatError::from(error).exit_code(), code);
         }
     }
 }

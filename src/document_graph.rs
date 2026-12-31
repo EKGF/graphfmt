@@ -1,6 +1,9 @@
 //! [`DocumentGraph`] — how a message calls a graph.
 
-use {rdf_structural_model::GraphName, std::fmt};
+use {
+    rdf_structural_model::{BlankNodeLabel, GraphName},
+    std::fmt,
+};
 
 /// A named graph, as a person finds it in the document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,14 +16,16 @@ pub enum DocumentGraph {
 }
 
 impl DocumentGraph {
-    /// The graph with this name, as N-Quads writes it.
+    /// The graph that a reader calls `name`, as N-Quads writes it. This is not
+    /// for the readers of N-Triples and N-Quads: they keep every label as it
+    /// is, also one that another reader would have made.
     pub(crate) fn from_name(name: String) -> Self {
-        // No document can write such a label: the reader of TriG made it.
-        if name.starts_with("_:[") {
-            Self::Nameless
-        } else {
-            Self::Named(name)
-        }
+        let Some(label) = name.strip_prefix("_:") else {
+            return Self::Named(name);
+        };
+        BlankNodeLabel::document_label(label).map_or(Self::Nameless, |own| {
+            Self::Named(format!("_:{own}"))
+        })
     }
 
     /// The name of `graph` as N-Quads writes it, if it has one.

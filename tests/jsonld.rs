@@ -253,6 +253,35 @@ async fn what_cannot_be_formatted_stays_as_it_was() {
     );
 }
 
+/// Its value is no part of the layout. Converting the file is an error, as
+/// `tests/jsonld_convert.rs` shows.
+#[tokio::test]
+async fn a_language_tagged_string_without_a_language_stays_as_it_is() {
+    let kind = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
+    let text = format!(
+        "{{\n  \"@id\": \"urn:a\",\n  \"urn:p\": {{\"@value\": \"cup\", \
+         \"@type\": \"{kind}\"}}\n}}\n"
+    );
+    let once = formatted(&text).await;
+    assert!(
+        once.contains(kind) && once.contains("\"cup\""),
+        "{once}"
+    );
+    assert_eq!(formatted(&once).await, once);
+    let folder = repository(&[("a.jsonld", &once)]).await;
+    assert_eq!(
+        folder.run(&["--check", "a.jsonld"], "").await.code,
+        0
+    );
+    let converted = folder.run(&["a.jsonld", "--output", "a.ttl"], "").await;
+    assert_eq!(converted.code, 3);
+    let message = "\"cup\" is a language-tagged string without a language";
+    assert!(
+        converted.errors.contains(message),
+        "{converted:?}"
+    );
+}
+
 /// Most `.json` files are not JSON-LD, and the order of their members can
 /// matter to people.
 #[tokio::test]
