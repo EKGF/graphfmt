@@ -740,6 +740,52 @@ async fn what_would_be_lost_is_refused() {
     editor.quit().await;
 }
 
+/// RDF/XML has no meaning for these: one is an error, the other a warning.
+#[tokio::test]
+async fn what_rdf_xml_drops_is_told() {
+    let property = |attributes: &str| {
+        format!(
+            "<rdf:RDF \
+             xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" \
+             xmlns:its=\"http://www.w3.org/2005/11/its\" \
+             xmlns:e=\"http://e.x/\">\n<rdf:Description \
+             rdf:about=\"http://e.x/a\"><e:p \
+             {attributes}>x</e:p></rdf:Description>\n</rdf:RDF>\n"
+        )
+    };
+    let refused =
+        property("xml:lang=\"ar\" its:version=\"2.0\" its:dir=\"rtl\"");
+    let warned = property("xml:id=\"i\"");
+    let fibo = json!({ "layout": "fibo" });
+    for (settings, flags) in [(Value::Null, &[][..]), (fibo, &["--fibo"])] {
+        let folder = Folder::new().await;
+        folder.write(".git", "").await;
+        let mut editor = Editor::start(&folder, settings, Units::Utf16).await;
+        for text in [&refused, &warned] {
+            let file = ("a.rdf", text.as_str());
+            agrees(&mut editor, &folder, file, flags, Units::Utf16).await;
+        }
+        let name = uri(&folder, "b.rdf");
+        editor.open(&name, "xml", &refused).await;
+        let error = editor.format(&name).await.unwrap_err();
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("add rdf:version=\"1.2\" to rdf:RDF"),
+            "{message}"
+        );
+        let name = uri(&folder, "c.rdf");
+        editor.open(&name, "xml", &warned).await;
+        editor.sent.clear();
+        editor.format(&name).await.unwrap();
+        let logged = editor.texts("window/logMessage");
+        assert!(
+            logged.iter().any(|it| it.contains("`xml:id` is left out")),
+            "{logged:?}"
+        );
+        editor.quit().await;
+    }
+}
+
 #[tokio::test]
 async fn what_the_command_prints_is_in_the_log() {
     let folder = Folder::new().await;

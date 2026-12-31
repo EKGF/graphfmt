@@ -238,6 +238,28 @@ refuses a file that has them:
 shop.rdf:2:1: error: the document has 1 processing instruction, which would be lost; --remove-comments formats it without them, and without comments
 ```
 
+## What RDF/XML has no meaning for
+
+By the W3C's rules for RDF/XML, some parts of a file say nothing about the graph. Other tools drop them
+without a word. graphfmt does not.
+
+**Triple terms and base directions** belong to RDF 1.2, and count only in a file that says so. Without
+that, a property with `rdf:parseType="Triple"` is gone with all that is in it. So graphfmt stops with
+[exit code](exit-codes.md) 4, and leaves the file as it was:
+
+```text
+shop.rdf:4:5: error: a triple term (`rdf:parseType="Triple"`) has no meaning without rdf:version="1.2", so it would be lost; add rdf:version="1.2" to rdf:RDF
+```
+
+**Attributes without a place in the graph** are left out with a warning: `xml:lang` on a value with a
+datatype, `its:dir` on a text without a language, and others that start with `xml`, such as `xml:id`.
+
+```text
+shop.rdf:5: warning: 3 attributes are left out, because the graph has no place for them; the first is `xml:lang="en"` on a value with a datatype
+```
+
+Both are the same with `--fibo`, and when you [convert](convert.md) a file.
+
 ## Not the same as RDFC-1.0
 
 The W3C has a standard called

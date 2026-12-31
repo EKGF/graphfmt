@@ -7,16 +7,11 @@ use {
         FormatBudget,
         FormatError,
         Omissions,
-        formats::rdf_xml,
+        formats::rdf_xml::RdfXmlSource,
         literal::LiteralNormaliser,
     },
     rdf_canonical_form::{DocumentOrder, OrderingStage},
-    rdf_xml_codec::{
-        DocumentPrefixes,
-        DocumentWriter,
-        PropertyNamespaces,
-        RdfXmlReader,
-    },
+    rdf_xml_codec::{DocumentPrefixes, DocumentWriter, PropertyNamespaces},
     sort_governor::SorterHandle,
     tokio::io::AsyncRead,
 };
@@ -45,9 +40,9 @@ impl FiboFormatter {
     /// Format the document in `source`, of about `length` bytes if known.
     ///
     /// The layout does not keep every literal as it is; each one that
-    /// changes is reported to `changes`, and so is an encoding that changes. It
-    /// has no comments, and no processing instructions; what the document had
-    /// is returned.
+    /// changes is reported to `changes`, and so are an encoding that changes
+    /// and attributes that are left out. It has no comments, and no processing
+    /// instructions; what the document had is returned.
     ///
     /// # Errors
     ///
@@ -61,7 +56,7 @@ impl FiboFormatter {
         changes: &mut impl ChangeObserver,
     ) -> Result<Omissions, FormatError> {
         let config = self.budget.reader(length, None);
-        let mut reader = RdfXmlReader::new(source, config);
+        let mut reader = RdfXmlSource::new(source, config);
         let mut stage = OrderingStage::open(
             self.sorter.clone(),
             DocumentOrder::RdfToolkit,
@@ -69,29 +64,21 @@ impl FiboFormatter {
         )
         .await?;
         let mut properties = PropertyNamespaces::new(self.budget.name_bytes());
-        loop {
-            let triple = match reader.next_triple().await {
-                Ok(Some(triple)) => triple,
-                Ok(None) => break,
-                Err(error) => {
-                    let position = reader.error_position();
-                    return Err(rdf_xml::failure(error, position));
-                },
-            };
+        while let Some(triple) = reader.next_triple().await? {
             properties.observe(triple.predicate())?;
             let triple = LiteralNormaliser::normalise(triple, changes)
                 .await
                 .map_err(FormatError::Write)?;
             stage.insert(triple).await?;
         }
-        if let Some(remark) = rdf_xml::remark(&reader) {
+        for remark in reader.remarks() {
             changes
                 .source_remarked(&remark)
                 .await
                 .map_err(FormatError::Write)?;
         }
-        let prefixes =
-            DocumentPrefixes::new(reader.declared_prefixes(), &properties)?;
+        let declared = reader.reader().declared_prefixes();
+        let prefixes = DocumentPrefixes::new(declared, &properties)?;
         let mut graph = Box::pin(stage.finish()).await?;
         let mut writer = DocumentWriter::new(&prefixes);
         // `--infer-base-iri`: the base is the first ontology.
@@ -104,7 +91,7 @@ impl FiboFormatter {
         }
         writer.end();
         Self::send(sink, &mut writer).await?;
-        Ok(Omissions::from(reader.omissions()))
+        Ok(Omissions::from(reader.reader().omissions()))
     }
 
     async fn send(

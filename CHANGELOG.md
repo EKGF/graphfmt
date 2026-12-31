@@ -8,6 +8,11 @@
   know the format too. Files can have the triple terms, annotations and base directions of
   RDF 1.2, such as `:cup :price 6 {| :since 2026 |} .` See
   [Notation3](https://ekgf.org/graphfmt/notation3/).
+- **Nothing in RDF/XML goes missing without a word.** A triple term or a base direction in a file
+  without `rdf:version="1.2"` has no meaning in RDF/XML, and graphfmt dropped it. Now this is an error
+  with exit code 4, which says what to add. Attributes that have no place in the graph, such as `xml:lang`
+  on a value with a datatype, are still left out, with a warning that says how many. See
+  [The canonical layout](https://ekgf.org/graphfmt/canonical-layout/#what-rdfxml-has-no-meaning-for).
 - **TriG.** graphfmt formats `.trig` files, on the command line and in editors: Turtle
   with a block for each named graph. `--output` converts TriG to Turtle or RDF/XML and
   back. A file with named graphs has no place in those two, so that is an error with exit
