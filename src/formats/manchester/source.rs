@@ -3,6 +3,7 @@
 use {
     super::{
         error::Unreadable,
+        facets::FacetQuotes,
         opening::Opening,
         trailing::Trailing,
         wider::FoundForms,
@@ -32,17 +33,20 @@ pub(crate) struct ManchesterSource<R> {
     names:    ShownNames,
     trailing: Trailing,
     forms:    FoundForms,
+    quotes:   FacetQuotes,
     /// Never writes. It tells what the OWL API opens of what it would write.
     writer:   ManchesterWriter<Sink>,
 }
 
 impl<R: AsyncRead + Unpin + Send> ManchesterSource<R> {
     /// A source that reads with `reader`, which adds the forms that the
-    /// standard does not have to `forms`. `writer` has the options with which
+    /// standard does not have to `forms`, and the numbers in facets to
+    /// `quotes`. `writer` has the options with which
     /// the new document is written.
     pub(super) fn new(
         reader: ManchesterReader<R>,
         forms: FoundForms,
+        quotes: FacetQuotes,
         writer: ManchesterWriter<Sink>,
     ) -> Self {
         Self {
@@ -50,9 +54,12 @@ impl<R: AsyncRead + Unpin + Send> ManchesterSource<R> {
             names: ShownNames::new(NameSyntax::OwlManchester, []),
             trailing: Trailing::default(),
             forms,
+            quotes,
             writer,
         }
     }
+
+    pub(super) const fn quotes(&self) -> &FacetQuotes { &self.quotes }
 
     /// Refuse a frame about a class expression that the OWL API does not open
     /// in any order.
@@ -111,7 +118,11 @@ impl<R: AsyncRead + Unpin + Send> OntologyReader for ManchesterSource<R> {
 
     fn comments(&self) -> u64 { self.reader.comments().count() }
 
-    fn remarks(&self) -> Vec<SourceRemark> { self.forms.remarks() }
+    fn remarks(&self) -> Vec<SourceRemark> {
+        let mut remarks = self.forms.remarks();
+        remarks.extend(self.quotes.remark());
+        remarks
+    }
 
     fn hides_its_name(&self, part: &OntologyPart) -> bool {
         matches!(part, OntologyPart::Axiom(axiom)

@@ -2,9 +2,10 @@
 
 use {
     crate::WiderForm,
+    owl_structural_model::EntityKind,
     rdf_structural_model::DocumentPosition,
     rdf_xml_codec::CharacterEncoding,
-    std::fmt,
+    std::{fmt, num::NonZeroU64},
 };
 
 /// What a person should know about a source that could be read.
@@ -64,9 +65,24 @@ pub enum SourceRemark {
     HiddenNames {
         /// The first one, as the document writes it.
         name:  Box<str>,
+        /// What the first one is.
+        kind:  EntityKind,
         /// How many there are.
         count: u64,
         /// Where the first frame is.
+        first: DocumentPosition,
+    },
+    /// An ontology in Manchester syntax has numbers in facets with quotes, such
+    /// as `"5"^^xsd:integer` in a restriction of `xsd:double`, and others
+    /// without. The new document has none with quotes. By the standard that is
+    /// the same, but the OWL API reads another datatype.
+    UnquotedFacetNumbers {
+        /// The first lines that have some with quotes.
+        // bounded: by `FacetQuotes::LINES`.
+        lines: Vec<NonZeroU64>,
+        /// How many more such lines there are.
+        more:  u64,
+        /// Where the first one is.
         first: DocumentPosition,
     },
     /// The source is in this encoding. The new document is in UTF-8.
@@ -109,7 +125,8 @@ impl SourceRemark {
             Self::LostAttributes { first, .. } |
             Self::UnframedNames { first, .. } |
             Self::WiderForm { first, .. } |
-            Self::HiddenNames { first, .. } => Some(*first),
+            Self::HiddenNames { first, .. } |
+            Self::UnquotedFacetNumbers { first, .. } => Some(*first),
         }
     }
 
@@ -122,7 +139,8 @@ impl SourceRemark {
                 Self::JsonLdScripts { .. } |
                 Self::LostAttributes { .. } |
                 Self::UnframedNames { .. } |
-                Self::HiddenNames { .. }
+                Self::HiddenNames { .. } |
+                Self::UnquotedFacetNumbers { .. }
         )
     }
 }
@@ -138,6 +156,77 @@ impl fmt::Display for AndOthers<'_> {
             2 => write!(f, "{name} and another name"),
             _ => write!(f, "{name} and {} other names", count - 1),
         }
+    }
+}
+
+/// The keyword that starts a frame.
+struct FrameKeyword(EntityKind);
+
+impl fmt::Display for FrameKeyword {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.0 {
+            EntityKind::Class => "Class:",
+            EntityKind::Datatype => "Datatype:",
+            EntityKind::ObjectProperty => "ObjectProperty:",
+            EntityKind::DataProperty => "DataProperty:",
+            EntityKind::AnnotationProperty => "AnnotationProperty:",
+            EntityKind::NamedIndividual => "Individual:",
+        })
+    }
+}
+
+/// Some lines, and how many more there are.
+struct Lines<'a>(&'a [NonZeroU64], u64);
+
+impl fmt::Display for Lines<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(lines, more) = *self;
+        f.write_str(if lines.len() == 1 { "line" } else { "lines" })?;
+        for (index, line) in lines.iter().enumerate() {
+            let before = match index {
+                0 => "",
+                _ if more == 0 && index + 1 == lines.len() => " and",
+                _ => ",",
+            };
+            write!(f, "{before} {line}")?;
+        }
+        match more {
+            0 => Ok(()),
+            _ => write!(f, " and {more} more"),
+        }
+    }
+}
+
+/// Names that the OWL API does not find, and the kind of the first one.
+struct Hidden<'a>(AndOthers<'a>, EntityKind);
+
+impl fmt::Display for Hidden<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(names @ AndOthers(first, _), kind) = self;
+        let frame = FrameKeyword(*kind);
+        write!(
+            f,
+            "no version of the OWL API that we tried, the library in Protégé \
+             and ROBOT, opens a file with a language or a datatype in the \
+             annotations before {names}; one more line such as `{frame} \
+             {first}` helps"
+        )
+    }
+}
+
+/// Numbers in facets that lose their quotes, by their lines.
+struct Unquoted<'a>(Lines<'a>);
+
+impl fmt::Display for Unquoted<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "this file has numbers in facets with quotes and without, as in \
+             `xsd:double[>= 5]`, and all are written without. The standard \
+             makes no difference, but programs with the OWL API, such as \
+             Protégé, then read another datatype in {}",
+            self.0
+        )
     }
 }
 
@@ -192,9 +281,9 @@ impl fmt::Display for SourceRemark {
                 write!(f, "{names} {has} no frame in this file")?;
                 f.write_str(
                     ", so some versions of Protégé do not open it; a line \
-                     such as `Class: ",
+                     that says what it is helps, such as `Class: ",
                 )?;
-                write!(f, "{name}` helps")
+                write!(f, "{name}` for a class")
             },
             Self::WiderForm { form: WiderForm::KeyCommas, .. } => {
                 f.write_str(
@@ -214,14 +303,11 @@ impl fmt::Display for SourceRemark {
                      Protégé, read it, others do not",
                 )
             },
-            Self::HiddenNames { name, count, .. } => {
-                f.write_str(
-                    "no version of the OWL API that we tried, the library in \
-                     Protégé and ROBOT, opens a file with a language or a \
-                     datatype in the annotations before ",
-                )?;
-                write!(f, "{}", AndOthers(name, *count))?;
-                write!(f, "; one more line such as `Class: {name}` helps")
+            Self::HiddenNames { name, kind, count, .. } => {
+                Hidden(AndOthers(name, *count), *kind).fmt(f)
+            },
+            Self::UnquotedFacetNumbers { lines, more, .. } => {
+                Unquoted(Lines(lines, *more)).fmt(f)
             },
             Self::Encoding(encoding) => {
                 write!(

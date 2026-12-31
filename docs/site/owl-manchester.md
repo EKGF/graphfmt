@@ -97,7 +97,7 @@ syntax](owl-functional.md#prefixes). The names of OWL 2 itself, such as `owl:Thi
 OWL API reads nothing else there. The same goes for `Domain:` and `Range:` of an annotation property.
 
 **Numbers.** `"1.5"^^xsd:decimal` becomes `1.5`, `"3"^^xsd:integer` becomes `3`, and `"2.5"^^xsd:float`
-becomes `2.5f`.
+becomes `2.5f`. For a limit such as `xsd:double[>= 5]`, see [numbers in facets](#numbers-in-facets).
 
 **Labels of individuals without a name** are made from what the ontology says about them, so they
 stay the same.
@@ -212,12 +212,35 @@ shop.omn:11: warning: no version of the OWL API that we tried, the library in Pr
 ```
 
 This is about `Class: Annotations: rdfs:comment "new"@en ex:Jug`. graphfmt formats the file, and does
-not add the line itself. If the file has a frame `Class: ex:Jug` too, both stay, and there is no warning.
+not add the line itself. The message has the frame that helps, such as `ObjectProperty: ex:pours` for an
+object property. If the file has a frame `Class: ex:Jug` too, both stay, and there is no warning.
+
+## Numbers in facets
+
+"At least 5 kilos" is a limit, or facet, on a datatype:
+
+```text
+Datatype: ex:Heavy
+    EquivalentTo: xsd:double[>= 5]
+```
+
+By the standard, `5` and `"5"^^xsd:integer` are the same here: an integer. But the OWL API, the library in
+Protégé and ROBOT, reads `5` as a double, because of the `xsd:double` before it, and only the one with
+quotes as an integer. It does the same with the number in `xsd:string[length 5]`. So graphfmt keeps what
+your file has, and every program reads the same as before.
+
+If a file has both, all are written without quotes, and graphfmt tells you which lines had them:
+
+```text
+shop.omn:14: warning: this file has numbers in facets with quotes and without, as in `xsd:double[>= 5]`, and all are written without. The standard makes no difference, but programs with the OWL API, such as Protégé, then read another datatype in lines 14 and 22
+```
+
+It names at most 20 lines, and how many more there are.
 
 ## Names without a frame
 
 ```text
-shop.omn:6: warning: ex:Ware and 2 other names have no frame in this file, so some versions of Protégé do not open it; a line such as `Class: ex:Ware` helps
+shop.omn:6: warning: ex:Ware and 2 other names have no frame in this file, so some versions of Protégé do not open it; a line that says what it is helps, such as `Class: ex:Ware` for a class
 ```
 
 graphfmt formats this file, because the standard allows it. But the OWL API, and so Protégé, needs a

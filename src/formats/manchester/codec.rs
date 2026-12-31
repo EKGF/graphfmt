@@ -4,6 +4,7 @@
 use {
     super::{
         error::Unreadable,
+        facets::{BareFacetNumbers, FacetQuotes},
         opening::Opening,
         source::ManchesterSource,
         wider::FoundForms,
@@ -52,7 +53,7 @@ impl OntologySyntax for ManchesterSyntax {
     /// The OWL API writes no comments of its own in this syntax.
     type Generated = ();
     type Reader<R: AsyncRead + Unpin + Send> = ManchesterSource<R>;
-    type Shape = ();
+    type Shape = BareFacetNumbers;
     type Writer<W: AsyncWrite + Unpin + Send> = ManchesterWriter<W>;
 
     const HAS_FRAMES: bool = true;
@@ -71,9 +72,12 @@ impl OntologySyntax for ManchesterSyntax {
     ) -> Self::Reader<R> {
         let forms = FoundForms::default();
         let found = forms.clone();
+        let quotes = FacetQuotes::default();
+        let numbers = quotes.clone();
         let reader = budget
             .manchester_reader(source)
             .with_owl_api_forms(move |it| found.add(&it))
+            .with_facet_numbers(move |it| numbers.add(it))
             .with_declared_properties(
                 budget.manchester_expressions(),
                 None,
@@ -86,7 +90,12 @@ impl OntologySyntax for ManchesterSyntax {
                 reader
             },
             forms,
-            Self::writer(tokio::io::sink(), budget, &()),
+            quotes,
+            Self::writer(
+                tokio::io::sink(),
+                budget,
+                &BareFacetNumbers::default(),
+            ),
         )
     }
 
@@ -105,17 +114,28 @@ impl OntologySyntax for ManchesterSyntax {
         })
     }
 
+    fn shape<R: AsyncRead + Unpin + Send>(
+        reader: &Self::Reader<R>,
+    ) -> BareFacetNumbers {
+        reader.quotes().bare()
+    }
+
     fn writer<W: AsyncWrite + Unpin + Send>(
         sink: W,
         budget: &FormatBudget,
-        (): &(),
+        &BareFacetNumbers(is_bare): &BareFacetNumbers,
     ) -> Self::Writer<W> {
-        budget
+        let writer = budget
             .manchester_writer(sink)
             .with_line_width(Self::LINE_WIDTH)
             .with_short_numbers()
             .with_owl_api_forms()
-            .with_commas_in_keys()
+            .with_commas_in_keys();
+        if is_bare {
+            writer.with_short_numbers_in_facets()
+        } else {
+            writer
+        }
     }
 
     fn unreadable(error: io::Error) -> SourceError {

@@ -61,6 +61,8 @@ pub(super) struct Unframed {
 pub(super) struct FoundNames {
     /// The first name in the document.
     pub(super) first:    Iri<String>,
+    /// The kind of its frame. A name without a frame has none.
+    pub(super) kind:     Option<EntityKind>,
     pub(super) position: DocumentPosition,
     /// How many names there are.
     pub(super) count:    u64,
@@ -70,23 +72,29 @@ pub(super) struct FoundNames {
 #[derive(Default)]
 struct Tally {
     count: u64,
-    first: Option<((u64, NonZeroU64), String)>,
+    first: Option<((u64, NonZeroU64), Option<EntityKind>, String)>,
 }
 
 impl Tally {
-    fn add(&mut self, name: &str, place: (u64, NonZeroU64)) {
+    fn add(
+        &mut self,
+        name: &str,
+        kind: Option<EntityKind>,
+        place: (u64, NonZeroU64),
+    ) {
         self.count += 1;
-        if self.first.as_ref().is_none_or(|(at, _)| place < *at) {
-            self.first = Some((place, name.to_owned()));
+        if self.first.as_ref().is_none_or(|(at, ..)| place < *at) {
+            self.first = Some((place, kind, name.to_owned()));
         }
     }
 
     fn found(self) -> Option<FoundNames> {
-        let ((byte, line), name) = self.first?;
+        let ((byte, line), kind, name) = self.first?;
         Some(FoundNames {
-            first:    Iri::parse_owned(name).expect("it was an IRI before"),
+            first: Iri::parse_owned(name).expect("it was an IRI before"),
+            kind,
             position: DocumentPosition::new(byte, line),
-            count:    self.count,
+            count: self.count,
         })
     }
 }
@@ -157,6 +165,7 @@ impl UnframedNames {
         Ok(())
     }
 
+    /// The number of `kind` in a row.
     const fn kind(kind: EntityKind) -> u8 {
         match kind {
             EntityKind::Class => 0,
@@ -166,6 +175,20 @@ impl UnframedNames {
             EntityKind::AnnotationProperty => 4,
             EntityKind::NamedIndividual => 5,
         }
+    }
+
+    /// The kind that has this number in a row.
+    fn kind_of(number: u8) -> Option<EntityKind> {
+        [
+            EntityKind::Class,
+            EntityKind::Datatype,
+            EntityKind::ObjectProperty,
+            EntityKind::DataProperty,
+            EntityKind::AnnotationProperty,
+            EntityKind::NamedIndividual,
+        ]
+        .into_iter()
+        .find(|it| Self::kind(*it) == number)
     }
 
     /// Whether `bit` of this name says something that is not sorted yet, as
@@ -215,12 +238,12 @@ impl UnframedNames {
                 None => frames |= 1 << kind,
                 Some(place) if sight == Sight::HiddenFrame as u8 => {
                     if !is_counted && frames & (1 << kind) == 0 {
-                        hidden.add(&name, place);
+                        hidden.add(&name, Self::kind_of(kind), place);
                         is_counted = true;
                     }
                 },
                 // The first row of a name tells whether it has a frame.
-                Some(place) if is_first => unframed.add(&name, place),
+                Some(place) if is_first => unframed.add(&name, None, place),
                 Some(_) => {},
             }
             last = name;

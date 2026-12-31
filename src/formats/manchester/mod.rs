@@ -12,6 +12,7 @@
 
 mod codec;
 mod error;
+mod facets;
 mod format;
 mod opening;
 mod source;

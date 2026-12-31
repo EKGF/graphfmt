@@ -2,7 +2,11 @@
 //! large expressions.
 
 use {
-    super::{codec::ManchesterSyntax, opening::Opening},
+    super::{
+        codec::ManchesterSyntax,
+        facets::BareFacetNumbers,
+        opening::Opening,
+    },
     crate::{
         FormatBudget,
         formats::ontology::{Digest, Intake, OntologySyntax},
@@ -84,7 +88,11 @@ async fn the_digest_shows_every_difference() {
 }
 
 fn writer() -> ManchesterWriter<tokio::io::Sink> {
-    ManchesterSyntax::writer(tokio::io::sink(), &FormatBudget::default(), &())
+    ManchesterSyntax::writer(
+        tokio::io::sink(),
+        &FormatBudget::default(),
+        &BareFacetNumbers::default(),
+    )
 }
 
 fn class(name: &str) -> ClassExpression {
