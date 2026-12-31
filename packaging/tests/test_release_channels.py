@@ -53,6 +53,17 @@ class ReleaseChannelsTests(unittest.TestCase):
         self.assertIn(f'rust-toolchain: {channel}', workflow)
         self.assertIn(f'toolchain: {channel}', workflow)
 
+    def test_nothing_replaces_the_flags_for_windows(self):
+        import tomllib
+        targets = tomllib.loads((ROOT / '.cargo/config.toml').read_text())['target']
+        self.assertEqual(targets['cfg(all(windows, target_env = "msvc"))']['rustflags'],
+                         ['-C', 'target-feature=+crt-static'])
+        self.assertEqual(targets['aarch64-pc-windows-msvc']['rustflags'],
+                         ['-C', 'target-feature=+aes'])
+        # Cargo ignores those when the environment has RUSTFLAGS, even an empty one.
+        for workflow in (ROOT / '.github/workflows').glob('*.yml'):
+            self.assertNotIn('RUSTFLAGS', workflow.read_text(), workflow.name)
+
 
 if __name__ == '__main__':
     unittest.main()

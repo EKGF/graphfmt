@@ -45,12 +45,18 @@ not compile instead.
 Code (`editors/vscode`), one `.vsix` file for each platform. The extension has the
 version of graphfmt.
 
+`.cargo/config.toml` has the compiler flags for Windows. The executable for ARM64
+needs a processor with the AES instructions. We know of none without them on
+Microsoft's lists for Windows 11.
+
 Pull requests build all of this. On each of the five platforms, CI installs the
-wheel, the ZIP and the npm packages, formats a file with each and compares
-every byte of the result. On macOS and both Linux platforms, the same machine also
-installs the ZIP with Homebrew, from the formula of a release
-(`packaging/homebrew_smoke.py`). CI also compiles the packaged crate, runs the
-pre-commit hook, and formats files in VS Code with the extension for Linux.
+wheel, the ZIP and the npm packages, formats a file with each and compares every
+byte of the result. With the wheel it also formats a file that is large enough
+to be sorted on disk (`packaging/smoke_sort.py`). On macOS and both Linux
+platforms, the same machine also installs the ZIP with Homebrew, from the
+formula of a release (`packaging/homebrew_smoke.py`). CI also compiles the
+packaged crate, runs the pre-commit hook, and formats files in VS Code with the
+extension for Linux.
 
 GitHub has few macOS machines. A pull request asks for them only after the Linux
 tests have passed, in the jobs `test-macos` and `wheel-macos`, and does not package
