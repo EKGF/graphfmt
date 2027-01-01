@@ -193,7 +193,7 @@ failed.
 Files do not have to fit in memory. graphfmt sorts the statements in up to 256 MiB
 of memory, and on disk beyond that, in the directory for temporary files. One
 subject, with everything nested in it, has to fit in 64 MiB. Blank nodes can nest up to
-512 levels deep. In Turtle, TriG and RDF/XML, all prefixes and their namespaces together can have
+512 levels deep. In Turtle, TriG, Notation3 and RDF/XML, all prefixes and their namespaces together can have
 16 MiB.
 
 [Notation3](notation3.md) keeps your order, so nothing is sorted, and one statement can be as

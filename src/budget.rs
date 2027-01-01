@@ -214,6 +214,7 @@ impl FormatBudget {
         N3TokenReader::new(source, limits)
             .with_relative_iris(RelativeIris::Kept)
             .with_nesting_limit(Self::MAX_ELEMENT_DEPTH)
+            .with_namespace_limit(self.name_bytes())
     }
 
     /// A reader for the tokens of a JSON document.

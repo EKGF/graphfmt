@@ -6,13 +6,7 @@ use {crate::ExitCode, rdf_n3_codec::ReadError};
 pub(crate) const fn exit_code(error: &ReadError) -> ExitCode {
     match error {
         ReadError::Io(_) => ExitCode::Io,
-        ReadError::TokenLimit { .. } |
-        ReadError::PrefixLimit { .. } |
-        ReadError::NestingLimit { .. } |
-        ReadError::HeldTextLimit { .. } |
-        ReadError::QuantifierLimit { .. } |
-        ReadError::KeywordLimit { .. } |
-        ReadError::CommentLimit { .. } => ExitCode::Budget,
+        error if error.is_limit() => ExitCode::Budget,
         _ => ExitCode::Parse,
     }
 }

@@ -55,10 +55,9 @@ async fn is_refused(name: &str, text: &str, to: &[&str], reason: &str) {
 /// They may take 16 MiB together, as in RDF/XML.
 #[tokio::test]
 async fn the_namespaces_of_a_document_have_a_limit() {
-    let reason =
-        "error: prefixes and their namespaces exceed 16777216 bytes together";
+    let reason = "error: prefixes and their namespaces exceed 16777216 bytes";
     let (written, refused) = (long_namespaces(80), long_namespaces(260));
-    for name in ["a.ttl", "a.trig"] {
+    for name in ["a.ttl", "a.trig", "a.n3"] {
         is_refused(name, &refused, &[], reason).await;
         is_refused(name, &refused, &["--check"], reason).await;
 
