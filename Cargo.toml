@@ -45,19 +45,19 @@ imara-diff = { version = "0.2.0", default-features = false, optional = true }
 iri-namespace = "0.2.54"
 iri-rfc3987 = "0.3.34"
 owl-canonical-form = "0.0.13"
-owl-functional-codec = "0.0.30"
+owl-functional-codec = "0.0.31"
 owl-json-codec = "0.0.20"
 owl-manchester-codec = "0.0.41"
 owl-structural-model = "2.3.63"
 owl-xml-codec = "0.0.39"
 rdf-canonical-form = "0.0.20"
-rdf-jsonld-codec = { version = "0.0.59", features = ["document-writer"] }
+rdf-jsonld-codec = { version = "0.0.66", features = ["document-writer"] }
 rdf-line-codec = "0.0.42"
-rdf-n3-codec = "0.0.21"
-rdf-rdfa-codec = "0.0.35"
+rdf-n3-codec = "0.0.23"
+rdf-rdfa-codec = "0.0.36"
 rdf-structural-model = "0.7.51"
-rdf-turtle-codec = { version = "0.0.70", features = ["document-writer"] }
-rdf-xml-codec = { version = "0.0.62", features = ["document-writer"] }
+rdf-turtle-codec = { version = "0.0.71", features = ["document-writer"] }
+rdf-xml-codec = { version = "0.0.64", features = ["document-writer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", optional = true }
 sort-governor = "0.4.38"
