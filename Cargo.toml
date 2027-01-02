@@ -44,23 +44,23 @@ ignore = "0.4.35"
 imara-diff = { version = "0.2.0", default-features = false, optional = true }
 iri-namespace = "0.2.54"
 iri-rfc3987 = "0.3.34"
-owl-canonical-form = "0.0.13"
-owl-functional-codec = "0.0.31"
-owl-json-codec = "0.0.20"
-owl-manchester-codec = "0.0.41"
+owl-canonical-form = "0.0.14"
+owl-functional-codec = "0.0.33"
+owl-json-codec = "0.0.22"
+owl-manchester-codec = "0.0.43"
 owl-structural-model = "2.3.63"
-owl-xml-codec = "0.0.39"
+owl-xml-codec = "0.0.40"
 rdf-canonical-form = "0.0.20"
 rdf-jsonld-codec = { version = "0.0.66", features = ["document-writer"] }
 rdf-line-codec = "0.0.42"
-rdf-n3-codec = "0.0.23"
-rdf-rdfa-codec = "0.0.36"
+rdf-n3-codec = "0.0.24"
+rdf-rdfa-codec = "0.0.37"
 rdf-structural-model = "0.7.51"
-rdf-turtle-codec = { version = "0.0.71", features = ["document-writer"] }
-rdf-xml-codec = { version = "0.0.64", features = ["document-writer"] }
+rdf-turtle-codec = { version = "0.0.72", features = ["document-writer"] }
+rdf-xml-codec = { version = "0.0.66", features = ["document-writer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", optional = true }
-sort-governor = "0.4.38"
+sort-governor = "0.4.39"
 thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "rt-multi-thread"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["compat", "rt"], optional = true }

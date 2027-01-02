@@ -9,6 +9,7 @@ pub(crate) const fn exit_code(error: &ReadError) -> ExitCode {
         ReadError::TokenLimit { .. } |
         ReadError::PrefixLimit { .. } |
         ReadError::NamespaceLimit { .. } |
+        ReadError::BaseLimit { .. } |
         ReadError::NestingLimit { .. } |
         ReadError::NestedTextLimit { .. } |
         ReadError::CommentLimit { .. } |

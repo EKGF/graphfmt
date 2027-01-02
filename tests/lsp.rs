@@ -1149,6 +1149,23 @@ async fn namespaces_that_are_too_long_are_refused() {
     editor.quit().await;
 }
 
+/// The server gives the reader a text in small parts. A name that is in many
+/// of them takes no longer than other text.
+#[tokio::test]
+async fn a_long_namespace_is_formatted() {
+    let folder = Folder::new().await;
+    let mut editor = Editor::plain(&folder).await;
+    let long = "n".repeat(8 * 1024 * 1024);
+    let text = format!("@prefix p: <urn:{long}/> .\np:s <urn:b>   1 .\n");
+    for (name, language) in [("a.ttl", "turtle"), ("a.trig", "trig")] {
+        let uri = uri(&folder, name);
+        editor.open(&uri, language, &text).await;
+        let edits = editor.format(&uri).await.unwrap();
+        assert_ne!(edits.len(), 0, "{name}");
+    }
+    editor.quit().await;
+}
+
 #[tokio::test]
 async fn no_errors_are_sent_after_shutdown() {
     let folder = Folder::new().await;

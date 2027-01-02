@@ -55,10 +55,14 @@ async fn is_refused(name: &str, text: &str, to: &[&str], reason: &str) {
 /// They may take 16 MiB together, as in RDF/XML.
 #[tokio::test]
 async fn the_namespaces_of_a_document_have_a_limit() {
-    let reason =
-        "error: prefixes and their namespaces exceed 16777216 bytes together";
+    let reader = "error: prefixes and their namespaces exceed 16777216 bytes";
+    // For Notation3, graphfmt counts them itself before the reader does.
+    let survey =
+        "error: the namespaces of the document take more than 16777216 bytes";
     let (written, refused) = (long_namespaces(80), long_namespaces(260));
-    for name in ["a.ttl", "a.trig"] {
+    for (name, reason) in
+        [("a.ttl", reader), ("a.trig", reader), ("a.n3", survey)]
+    {
         is_refused(name, &refused, &[], reason).await;
         is_refused(name, &refused, &["--check"], reason).await;
 
@@ -70,6 +74,33 @@ async fn the_namespaces_of_a_document_have_a_limit() {
         let check = folder.run(&["--check", name], "").await;
         assert_eq!(check.code, 0, "{name}");
     }
+}
+
+/// Only a conversion reads the graph. The names count, also those of an object
+/// at the top of the file.
+#[tokio::test]
+async fn a_node_in_json_ld_has_a_limit() {
+    let mut text = String::from("{\"@id\": \"http://e.x/a\"");
+    for number in 0..250_000 {
+        write!(text, ",\n\"http://e.x/p{number:07}\": 1").unwrap();
+    }
+    text.push_str("}\n");
+    let to = ["--to", "turtle", "--output", "-"];
+    let reason = "item exceeds 16777216 bytes";
+    is_refused("a.jsonld", &text, &to, reason).await;
+}
+
+/// Each term is defined with the next one.
+#[tokio::test]
+async fn a_chain_of_terms_in_json_ld_has_a_limit() {
+    let mut text = String::from("{\"@context\": {\n");
+    for number in 0..300 {
+        writeln!(text, "\"t{number}\": \"t{}:a\",", number + 1).unwrap();
+    }
+    text.push_str("\"t300\": \"http://e.x/\"},\n");
+    text.push_str("\"@id\": \"http://e.x/a\", \"t0\": 1}\n");
+    let to = ["--to", "turtle", "--output", "-"];
+    is_refused("a.jsonld", &text, &to, "more than 256 terms").await;
 }
 
 /// Each element outside another one in an XML literal declares its namespace,
