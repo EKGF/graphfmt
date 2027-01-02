@@ -233,6 +233,7 @@ line, and writes no file:
 - **IRIs and language tags that are not valid**, and the same name twice in one object.
 - **One node longer than 16 MiB**, with all that is nested in it. The file itself can have any
   length.
+- **A term of a context that is defined through more than 256 others**, each with the next.
 
 ## Make JSON-LD
 

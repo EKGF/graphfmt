@@ -1,10 +1,13 @@
 # Changelog
 
 ## Unreleased
-- **Long names are fast in the editor.** In a Turtle or TriG file with one name or text of a megabyte or
-  more, the language server could take minutes. Now it reads such a file about as fast as any other.
-- **A limit for namespaces in Notation3.** All prefixes and their namespaces together can have
-  16 MiB, as in Turtle. A file with more stays as it is, with exit code 6.
+- **Faster in the editor with many very long names.** For a Turtle file with 16 namespaces of almost a
+  megabyte each, the language server took almost 4 seconds. Now it takes 0.2 seconds.
+- **Two limits when you convert JSON-LD.** `graphfmt shop.jsonld --output shop.ttl` now also counts the names
+  that are directly in an object at the top of the file, such as `"price"`, towards the 16 MiB for one
+  node. In our test, an object with 200,000 different names was still converted, and one with 250,000 was not.
+  And a term of a context can be defined through at most 256 others. A file with more stays as it is, with
+  exit code 6. Formatting JSON-LD has neither limit.
 
 ## 0.0.3 (2026-12-31)
 - **Notation3 files, with their rules.** `graphfmt rules.n3` puts a rule such as

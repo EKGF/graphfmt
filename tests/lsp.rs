@@ -1160,7 +1160,8 @@ async fn a_long_namespace_is_formatted() {
     for (name, language) in [("a.ttl", "turtle"), ("a.trig", "trig")] {
         let uri = uri(&folder, name);
         editor.open(&uri, language, &text).await;
-        assert!(!editor.format(&uri).await.unwrap().is_empty());
+        let edits = editor.format(&uri).await.unwrap();
+        assert_ne!(edits.len(), 0, "{name}");
     }
     editor.quit().await;
 }
